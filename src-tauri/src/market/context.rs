@@ -274,10 +274,13 @@ pub async fn fetch_market_context(
     today: &str,
 ) -> Result<MarketContextPayload, String> {
     let tasks = INDEX_CATALOG.iter().map(|meta| {
+        // Indices have no Netease code; pass None so the fallback chain skips
+        // the Netease leg (the for_index signature now takes 4 args).
         let target = client::KlineTarget::for_index(
             meta.em_secid,
             meta.sina_symbol,
             meta.tencent_symbol,
+            None,
         );
         let today = today.to_string();
         async move {

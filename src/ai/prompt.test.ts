@@ -42,14 +42,19 @@ const instrument: Instrument = {
   currency: "CNY",
 };
 
-function templateWith(params: Partial<TemplateParams>): AnalysisTemplate {
+function templateWith(params: Partial<TemplateParams>, style?: "default" | "beginner"): AnalysisTemplate {
   return {
     version: 7,
     params: { ...DEFAULT_ANALYSIS_TEMPLATE.params, ...params },
+    style,
   };
 }
 
-async function buildInput(template: AnalysisTemplate, withContext: boolean) {
+async function buildInput(
+  template: AnalysisTemplate,
+  withContext: boolean,
+  style?: "default" | "beginner",
+) {
   const bars = barsFor(instrument.id);
   const recommendation = buildRecommendation(instrument, bars);
   const intelligence = buildSignalIntelligence(recommendation, bars);
@@ -69,7 +74,7 @@ async function buildInput(template: AnalysisTemplate, withContext: boolean) {
     research: [],
     memory: [],
     marketContext,
-    template,
+    template: style ? { ...template, style } : template,
   };
 }
 
@@ -122,5 +127,29 @@ describe("buildAnalysisMessages", () => {
     expect(system.content).toContain("置信度: 0-100 的整数");
     expect(system.content).toContain("核心依据");
     expect(system.content).toContain("风险提示");
+  });
+
+  it("uses the beginner system prompt when style is beginner", async () => {
+    const input = await buildInput(templateWith({}), false, "beginner");
+    const [system] = buildAnalysisMessages(input);
+    // Beginner prompt is intentionally short and plain-spoken.
+    expect(system.content).toContain("像聊天一样自然");
+    expect(system.content).toContain("不要列一堆数字表格");
+    expect(system.content).toContain("置信度: 0-100 的整数");
+    // Beginner prompt does NOT carry the heavy research-style format rules.
+    expect(system.content).not.toContain("缺一不可");
+    // Word cap is bounded (120-180) regardless of verbosity.
+    expect(system.content).toMatch(/总字数控制在 \d+ 字以内/);
+    const capMatch = system.content.match(/(\d+) 字以内/);
+    expect(capMatch).not.toBeNull();
+    expect(Number(capMatch![1])).toBeGreaterThanOrEqual(120);
+    expect(Number(capMatch![1])).toBeLessThanOrEqual(180);
+  });
+
+  it("does not switch to beginner prompt for default template", async () => {
+    const input = await buildInput(templateWith({}), false);
+    const [system] = buildAnalysisMessages(input);
+    expect(system.content).not.toContain("像聊天一样自然");
+    expect(system.content).toContain("核心依据");
   });
 });

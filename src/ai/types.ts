@@ -42,7 +42,7 @@ export interface IndexSnapshot {
   id: string;
   name: string;
   region: "domestic" | "global";
-  /** 实际提供数据的免费源：eastmoney / sina / tencent。 */
+  /** 实际提供数据的免费源：eastmoney / sina / tencent / netease。 */
   provider: string;
   asOfDate: string;
   close: number;
@@ -80,9 +80,13 @@ export interface TemplateParams {
 }
 
 /** 一个版本的提示词模板。 */
+export type AnalysisTemplateStyle = "default" | "beginner";
+
 export interface AnalysisTemplate {
   version: number;
   params: TemplateParams;
+  /** 模板风格：default = 研究助手，beginner = 新手友好模式。缺省走 default。 */
+  style?: AnalysisTemplateStyle;
 }
 
 export interface WebResearchProvider {

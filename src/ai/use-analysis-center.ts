@@ -96,6 +96,10 @@ export async function executeIntelligentScan(
     );
     const repository = getRepository();
     const templateState = getTemplateRepository().read();
+    const template = {
+      ...stateToTemplate(templateState),
+      style: state.beginnerMode ? "beginner" as const : "default" as const,
+    };
     const result = await runIntelligentScan({
       provider: createCachedMarketDataProvider(
         configuredProvider(),
@@ -110,7 +114,7 @@ export async function executeIntelligentScan(
       listInstruments: () => configuredProvider().listInstruments(),
       listMemory: (instrumentId) => repository.listByInstrument(instrumentId),
       marketContextProvider: createInvokeMarketContextProvider(),
-      template: stateToTemplate(templateState),
+      template,
       seed,
       trigger,
     });

@@ -71,6 +71,7 @@ export function IntelligencePage() {
   const enabledProviderCount = useAppStore(
     (s) => s.aiProviders.filter((p) => p.enabled && p.apiKey).length,
   );
+  const beginnerMode = useAppStore((s) => s.beginnerMode);
   const [dimension, setDimension] = useState<TimeDimension>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // localStorage 读取廉价，直接每次渲染读取即可让徽章跟随模板自迭代更新。
@@ -125,6 +126,15 @@ export function IntelligencePage() {
                 <Sparkle size={11} className="text-primary" />
                 模板 v{templateState.version}
               </Badge>
+              {beginnerMode && (
+                <Badge
+                  variant="outline"
+                  className="gap-1 font-mono text-[9px] text-accent-emerald"
+                  title="AI 将使用短句、口语化解释和明确的操作方向"
+                >
+                  新手模式
+                </Badge>
+              )}
               <Badge
                 variant="outline"
                 className="hidden font-mono text-[9px] text-foreground-muted sm:inline-flex"

@@ -34,7 +34,7 @@ function Get-TargetFiles {
     if ($All) {
         $ignored = @(
             'node_modules', 'target', 'dist', 'dist-ssr',
-            '\.git', 'sidecar\.build', 'test-results', 'playwright-report'
+            '\.git', 'sidecar[\\/]\.build', 'test-results', 'playwright-report'
         )
         Get-ChildItem -Path $projectRoot -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object {

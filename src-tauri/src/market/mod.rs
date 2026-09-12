@@ -182,7 +182,7 @@ pub async fn eastmoney_get_daily_bars(
     let limit = limit.clamp(1, 500);
     let client = http_client()?;
     let today = shanghai_today();
-    // 数据源选择：auto（智能回退，默认）/ eastmoney / sina / tencent。
+    // 数据源选择：auto（智能回退，默认）/ eastmoney / sina / tencent / netease。
     // 场外基金净值只有东财链路，指定源对净值无效。
     let source = source.as_deref().unwrap_or("auto");
     let source = if client::KLINE_SOURCES.contains(&source) {
@@ -267,9 +267,10 @@ async fn check_kline_source(
     id: &'static str,
     label: &'static str,
     fetcher: Fetcher,
+    parser: fn(&str) -> Result<Vec<KlineRow>, String>,
 ) -> SourceCheck {
     let outcome = match tokio::time::timeout(std::time::Duration::from_secs(10), fetcher).await {
-        Ok(Ok(body)) => match parse_kline_response(&body) {
+        Ok(Ok(body)) => match parser(&body) {
             Ok(rows) => Ok(format!(
                 "OK，{} 条日线（最新 {}）",
                 rows.len(),
@@ -315,7 +316,7 @@ async fn check_nav_source(
     }
 }
 
-/// 执行一次完整的数据源体检（K 线三源 + 净值两源 + 搜索）。
+/// 执行一次完整的数据源体检（K 线四源 + 净值两源 + 搜索）。
 async fn run_source_checks() -> Vec<SourceCheck> {
     let client = match http_client() {
         Ok(client) => client,
@@ -338,6 +339,7 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     let today_em = today.clone();
     let em_sina = em.clone();
     let em_tencent = em.clone();
+    let em_netease = em.clone();
 
     let kline_checks = futures::future::join_all(vec![
         check_kline_source(
@@ -347,16 +349,25 @@ async fn run_source_checks() -> Vec<SourceCheck> {
                 client::fetch_eastmoney_kline_body(client, &em_em, 5, &today_em).await
             }
             .boxed(),
+            parse_kline_response,
         ),
         check_kline_source(
             "sina",
             "新浪财经 K 线",
             async move { client::fetch_sina_kline_body(client, &em_sina, 5).await }.boxed(),
+            parse::parse_sina_kline_response,
         ),
         check_kline_source(
             "tencent",
             "腾讯行情 K 线",
             async move { client::fetch_tencent_kline_body(client, &em_tencent, 5).await }.boxed(),
+            parse::parse_tencent_kline_response,
+        ),
+        check_kline_source(
+            "netease",
+            "网易财经 K 线",
+            async move { client::fetch_netease_kline_body(client, &em_netease, 5).await }.boxed(),
+            parse::parse_netease_kline_response,
         ),
     ])
     .await;

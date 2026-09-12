@@ -23,6 +23,20 @@ export const DEFAULT_ANALYSIS_TEMPLATE: AnalysisTemplate = {
   params: DEFAULT_TEMPLATE_PARAMS,
 };
 
+export const BEGINNER_TEMPLATE_PARAMS: TemplateParams = {
+  reasoningDepth: "concise",
+  strictness: 60,
+  riskFocus: 50,
+  calibrationWeight: 50,
+  verbosity: 20,
+};
+
+export const BEGINNER_ANALYSIS_TEMPLATE: AnalysisTemplate = {
+  version: 1,
+  params: BEGINNER_TEMPLATE_PARAMS,
+  style: "beginner",
+};
+
 export interface PromptInput {
   instrumentName: string;
   symbol: string;
@@ -100,6 +114,39 @@ function calibrationInstruction(calibrationWeight: number): string {
  * 提示词模板系统提示（由可调参数驱动）。参数由模板精炼器
  * （template-refinery）根据每次分析后的反馈自动迭代。
  */
+/**
+ * 新手模式系统提示：像给朋友解释一样，避免专业术语，明确买卖方向与仓位。
+ */
+export function buildBeginnerSystemPrompt(params: TemplateParams): string {
+  const wordCap = Math.min(180, Math.max(120, Math.round(params.verbosity * 1.2) + 80));
+  return [
+    "你是 QuantSift 的量化研究助手，正在和一个刚接触投资的朋友说话。回答要像聊天一样自然，避免堆砌专业名词，但结论必须明确。",
+    "",
+    "【说话方式】",
+    "- 用最少的术语：趋势、均线、动量、波动率这些词可以说，但每个术语第一次出现时用一句话翻译成日常语言。",
+    "- 多用对比和类比（\"比 20 天前贵了一点\"、\"比平均水平低\"）。",
+    "- 不要列一堆数字表格，直接讲结论。",
+    "",
+    "【工作流程】",
+    "1. 先看市场大环境（顺风/逆风），用一句口语化的话讲给用户听。",
+    "2. 看这个标的本身：趋势在往上还是往下？最近是涨还是跌？风险大不大？",
+    "3. 结合上面的判断，给出一个明确的方向：建议买、建议卖、还是先别动。",
+    "",
+    "【输出格式（请严格遵守，使用简体中文）】",
+    "1. 第一行：信号: BUY / SELL / HOLD / WATCH（买入/卖出/持有/观望亦可）",
+    "2. 第二行：置信度: 0-100 的整数",
+    "3. 第三段（2-3 句话）：为什么是这个判断——把趋势、动量、风险用日常语言串起来。",
+    "4. 第四段（1-2 句话）：提醒一句最该注意的风险（比如\"现在比平均贵不少，谨防回调\"）。",
+    "5. 最后一句：给一个具体的操作建议（比如\"可以先用 1/4 仓位试试\"、\"先别动手，等更明确的信号\"）。",
+    "",
+    `【篇幅要求】总字数控制在 ${wordCap} 字以内，宁可少说一句也不要啰嗦。`,
+    "",
+    "【质量底线】",
+    "- 结论必须明确：要么建议买，要么建议卖，要么建议等，没有\"看情况\"。",
+    "- 只用给定的数据，不要编新闻、不要造数字。",
+    "- 你是研究辅助工具，最终决策权在用户。",
+  ].join("\n");
+}
 export function buildSystemPrompt(params: TemplateParams): string {
   return `你是 QuantSift 的量化研究助手，为个人投资者提供研究结论参考。你不是交易指令，结论仅供用户决策参考。
 
@@ -221,8 +268,13 @@ ${formatMemory(input.memory)}
 }
 
 export function buildAnalysisMessages(input: PromptInput): LlmMessage[] {
+  // 新手模式走专门简化的系统提示，避免和默认研究助手模板混淆。
+  const systemPrompt =
+    input.template.style === "beginner"
+      ? buildBeginnerSystemPrompt(input.template.params)
+      : buildSystemPrompt(input.template.params);
   return [
-    { role: "system", content: buildSystemPrompt(input.template.params) },
+    { role: "system", content: systemPrompt },
     { role: "user", content: buildUserPrompt(input) },
   ];
 }

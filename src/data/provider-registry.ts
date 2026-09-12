@@ -10,8 +10,8 @@ import { useAppStore } from "@/store/app-store";
 
 /**
  * 数据源标识。
- * - "auto"：智能回退（东财 → 新浪 → 腾讯），默认与推荐；
- * - "eastmoney" / "sina" / "tencent"：固定使用单一免费源，失败即报错；
+ * - "auto"：智能回退（东财 → 新浪 → 腾讯 → 网易），默认与推荐；
+ * - "eastmoney" / "sina" / "tencent" / "netease"：固定使用单一免费源，失败即报错；
  * - "recorded"：离线样本（演示/测试）。
  */
 export type DataSourceId =
@@ -19,6 +19,7 @@ export type DataSourceId =
   | "eastmoney"
   | "sina"
   | "tencent"
+  | "netease"
   | "recorded";
 
 /** 所有实时（免费）源，供偏好页切换与连通性检测使用。 */
@@ -27,6 +28,7 @@ export const LIVE_SOURCE_IDS: readonly DataSourceId[] = [
   "eastmoney",
   "sina",
   "tencent",
+  "netease",
 ];
 
 export interface LiveSourceMeta {
@@ -59,6 +61,11 @@ export const LIVE_SOURCE_META: Record<
     label: "腾讯行情",
     detail: "固定使用腾讯免费行情接口",
   },
+  netease: {
+    id: "netease",
+    label: "网易财经",
+    detail: "固定使用网易财经免费行情接口（用作东财/新浪/腾讯的兜底）",
+  },
 };
 /**
  * Registers the providers available to the application.
@@ -81,6 +88,8 @@ export class ProviderRegistry {
         providers.sina ?? createEastMoneyMarketDataProvider(undefined, "sina"),
       tencent:
         providers.tencent ?? createEastMoneyMarketDataProvider(undefined, "tencent"),
+      netease:
+        providers.netease ?? createEastMoneyMarketDataProvider(undefined, "netease"),
       recorded: providers.recorded ?? recordedMarketDataProvider,
     };
   }

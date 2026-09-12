@@ -28,6 +28,8 @@ interface AppState {
   contentPadding: PagePadding;
   marketDataSource: DataSourceId;
   allowOfflineFallback: boolean;
+  /** 面向新手的简洁解释模式：影响 AI 输出，不改变底层量化计算。 */
+  beginnerMode: boolean;
 
   // AI analysis config (persisted; keys stay local)
   aiProviders: LlmProviderConfig[];
@@ -53,6 +55,7 @@ interface AppState {
   resetContentPadding: () => void;
   setMarketDataSource: (source: DataSourceId) => void;
   setAllowOfflineFallback: (allow: boolean) => void;
+  setBeginnerMode: (enabled: boolean) => void;
   setAiProviders: (providers: LlmProviderConfig[]) => void;
   setAiFactorConfig: (config: FactorConfig) => void;
   setAiFactorCatalog: (catalog: FactorTag[]) => void;
@@ -185,17 +188,27 @@ export function migrateAppState(
     }
   }
 
+  // ---- v13 ----
+  // 新手模式只影响展示与 AI 提示词，默认关闭以保持既有用户体验。
+  if (fromVersion < 13 && typeof p.beginnerMode !== "boolean") {
+    p.beginnerMode = false;
+  }
+
   if (
     p.marketDataSource !== "auto" &&
     p.marketDataSource !== "eastmoney" &&
     p.marketDataSource !== "sina" &&
     p.marketDataSource !== "tencent" &&
+    p.marketDataSource !== "netease" &&
     p.marketDataSource !== "recorded"
   ) {
     p.marketDataSource = "auto";
   }
   if (typeof p.allowOfflineFallback !== "boolean") {
     p.allowOfflineFallback = true;
+  }
+  if (typeof p.beginnerMode !== "boolean") {
+    p.beginnerMode = false;
   }
 
   // ---- v8 ----
@@ -236,6 +249,7 @@ export const useAppStore = create<AppState>()(
       contentPadding: DEFAULT_PADDING,
       marketDataSource: "auto",
       allowOfflineFallback: true,
+      beginnerMode: false,
       aiProviders: defaultAiProviders(),
       aiFactorConfig: defaultFactorConfig(DEFAULT_FACTOR_TAGS),
       aiFactorCatalog: [],
@@ -269,6 +283,7 @@ export const useAppStore = create<AppState>()(
       setMarketDataSource: (marketDataSource) => set({ marketDataSource }),
       setAllowOfflineFallback: (allowOfflineFallback) =>
         set({ allowOfflineFallback }),
+      setBeginnerMode: (beginnerMode) => set({ beginnerMode }),
       setAiProviders: (aiProviders) => set({ aiProviders }),
       setAiFactorConfig: (aiFactorConfig) => set({ aiFactorConfig }),
       setAiFactorCatalog: (aiFactorCatalog) => set({ aiFactorCatalog }),
@@ -280,7 +295,7 @@ export const useAppStore = create<AppState>()(
     {
       name: "quantsift.app-state.v1",
       storage: createJSONStorage(() => localStorage),
-      version: 12,
+      version: 13,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,
@@ -288,6 +303,7 @@ export const useAppStore = create<AppState>()(
         contentPadding: s.contentPadding,
         marketDataSource: s.marketDataSource,
         allowOfflineFallback: s.allowOfflineFallback,
+        beginnerMode: s.beginnerMode,
         aiProviders: s.aiProviders,
         aiFactorConfig: s.aiFactorConfig,
         aiFactorCatalog: s.aiFactorCatalog,

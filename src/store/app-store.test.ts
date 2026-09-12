@@ -60,7 +60,7 @@ describe("app store migration", () => {
   });
 
   it("preserves pinned live sources across the v10 migration", () => {
-    for (const source of ["sina", "tencent", "recorded"]) {
+    for (const source of ["sina", "tencent", "netease", "recorded"]) {
       const migrated = migrateAppState(
         { marketDataSource: source, allowOfflineFallback: true },
         9,
@@ -96,6 +96,28 @@ describe("app store migration", () => {
     expect(
       config.tags.find((setting) => setting.tagId === "ai_extra")?.enabled,
     ).toBe(true);
+  });
+
+  it("adds beginner mode default to pre-v13 state", () => {
+    const migrated = migrateAppState(
+      { marketDataSource: "auto", allowOfflineFallback: true },
+      12,
+    );
+
+    expect(migrated).toMatchObject({ beginnerMode: false });
+  });
+
+  it("preserves a valid beginner mode preference", () => {
+    const migrated = migrateAppState(
+      {
+        marketDataSource: "auto",
+        allowOfflineFallback: true,
+        beginnerMode: true,
+      },
+      13,
+    );
+
+    expect(migrated).toMatchObject({ beginnerMode: true });
   });
 
   it("adds v8 AI configuration defaults to pre-v8 state", () => {

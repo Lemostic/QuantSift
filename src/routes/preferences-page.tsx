@@ -76,10 +76,12 @@ export function PreferencesPage() {
   const recentModules = useAppStore((s) => s.recentModules);
   const marketDataSource = useAppStore((s) => s.marketDataSource);
   const allowOfflineFallback = useAppStore((s) => s.allowOfflineFallback);
+  const beginnerMode = useAppStore((s) => s.beginnerMode);
   const setMarketDataSource = useAppStore((s) => s.setMarketDataSource);
   const setAllowOfflineFallback = useAppStore(
     (s) => s.setAllowOfflineFallback,
   );
+  const setBeginnerMode = useAppStore((s) => s.setBeginnerMode);
   const aiProviders = useAppStore((s) => s.aiProviders);
   const setAiProviders = useAppStore((s) => s.setAiProviders);
   const aiFactorConfig = useAppStore((s) => s.aiFactorConfig);
@@ -121,6 +123,11 @@ export function PreferencesPage() {
       <BarCacheSettings />
 
       <LlmProviderSettings providers={aiProviders} onChange={setAiProviders} />
+
+      <BeginnerModeSettings
+        enabled={beginnerMode}
+        onChange={setBeginnerMode}
+      />
 
       <AiFactorSettings
         config={aiFactorConfig}
@@ -347,6 +354,37 @@ function LlmProviderSettings({
           </div>
         ))}
       </div>
+    </SettingsGroup>
+  );
+}
+
+function BeginnerModeSettings({
+  enabled,
+  onChange,
+}: {
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  return (
+    <SettingsGroup
+      title="新手模式"
+      description="让 AI 用更短、更口语化的方式解释结论，并明确给出买入、卖出或继续观察的方向。只改变解释方式，不改变量化评分与行情数据。"
+      icon={<Brain className="h-4 w-4" />}
+    >
+      <label className="flex items-center justify-between gap-4 py-2">
+        <span>
+          <span className="block text-xs font-medium">启用新手友好解释</span>
+          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+            AI 会解释术语、减少数字堆叠，并给出分批仓位思路；K 线图仍保留完整指标供复核。
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className="h-4 w-4 shrink-0 accent-primary"
+        />
+      </label>
     </SettingsGroup>
   );
 }
@@ -781,7 +819,7 @@ function MarketDataSettings({
       const klineOk = checks.filter((check) => check.kind === "kline" && check.ok).length;
       setStatus({
         cachedAt: new Date().toISOString(),
-        summary: `${checks.filter((check) => check.ok).length}/${checks.length} 数据源可用（K 线源 ${klineOk}/3）`,
+        summary: `${checks.filter((check) => check.ok).length}/${checks.length} 数据源可用（K 线源 ${klineOk}/4）`,
         checks,
       });
     } catch (cause) {

@@ -95,7 +95,7 @@ function normalizeError(cause: unknown): EastMoneyError {
  * UI and strategy code keep depending on the provider contract; they never
  * talk to vendor endpoints directly.
  *
- * @param source 数据源选择："auto"（智能回退，默认）/ "eastmoney" / "sina" / "tencent"。
+ * @param source 数据源选择："auto"（智能回退，默认）/ "eastmoney" / "sina" / "tencent" / "netease"。
  *               指定单一源时不静默回退，失败即报错。
  */
 export function createEastMoneyMarketDataProvider(

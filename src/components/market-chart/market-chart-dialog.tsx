@@ -8,6 +8,8 @@ import type { DailyBar, Instrument, RecommendationSignal } from "@/quant/types";
 import { ProfessionalMarketChart } from "./professional-market-chart";
 import { sourceLabel } from "@/data/source-labels";
 import { buildKeyPoints } from "@/quant/key-points";
+import { buildBeginnerSignal } from "@/quant/beginner-signal";
+import { BeginnerSignalCard } from "./beginner-signal-card";
 import { useAppStore } from "@/store/app-store";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -86,6 +88,20 @@ export function MarketChartDialog({
   const keyPoints = useMemo(
     () => (keyPointSetting.enabled ? buildKeyPoints(bars) : []),
     [bars, keyPointSetting.enabled],
+  );
+  const beginnerSignal = useMemo(
+    () =>
+      instrument && recommendation
+        ? buildBeginnerSignal({
+            instrument,
+            bars,
+            recommendation,
+            buyMarkers: markers,
+            sellMarkers,
+            keyPoints,
+          })
+        : null,
+    [instrument, recommendation, bars, markers, keyPoints],
   );
   const intelligence = useMemo(
     () =>
@@ -181,6 +197,9 @@ export function MarketChartDialog({
             </div>
           ) : visibleBars.length > 0 ? (
             <>
+              {beginnerSignal && (
+                <BeginnerSignalCard signal={beginnerSignal} />
+              )}
               <ProfessionalMarketChart
                 bars={visibleBars}
                 markers={visibleMarkers}

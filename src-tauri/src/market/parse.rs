@@ -189,6 +189,54 @@ pub fn parse_tencent_kline_response(body: &str) -> Result<Vec<KlineRow>, String>
 }
 
 // ---------------------------------------------------------------------------
+// Netease Money kline
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+struct NeteaseResponse {
+    data: Option<Vec<serde_json::Value>>,
+}
+
+/// Netease row layout: [date, open, close, high, low, volume, ...]. The trailing
+/// columns (amount, change %, turnover) vary across deployments; we ignore them.
+fn parse_netease_row(row: &serde_json::Value) -> Option<KlineRow> {
+    let parts = row.as_array()?;
+    let date = parts.first()?.as_str()?.trim();
+    if date.is_empty() || parts.len() < 6 {
+        return None;
+    }
+    Some(KlineRow {
+        trade_date: date.to_string(),
+        open: parse_f64(parts.get(1)?.as_str()?)?,
+        close: parse_f64(parts.get(2)?.as_str()?)?,
+        high: parse_f64(parts.get(3)?.as_str()?)?,
+        low: parse_f64(parts.get(4)?.as_str()?)?,
+        volume: parse_f64(parts.get(5)?.as_str()?)?,
+    })
+}
+
+/// Parses a Netease `img1.money.126.net/data/hs/kline/day/times/{code}.json`
+/// body. The endpoint returns a top-level JSON object with a `data` array
+/// of `[date, open, close, high, low, volume, amount, change%, ...]` arrays; rows
+/// that fail to parse are skipped, and the final list is sorted ascending.
+pub fn parse_netease_kline_response(body: &str) -> Result<Vec<KlineRow>, String> {
+    let response: NeteaseResponse =
+        serde_json::from_str(body).map_err(|e| format!("网易行情响应解析失败: {e}"))?;
+    let mut out: Vec<KlineRow> = response
+        .data
+        .unwrap_or_default()
+        .iter()
+        .filter_map(parse_netease_row)
+        .collect();
+    out.sort_by(|a, b| a.trade_date.cmp(&b.trade_date));
+    out.dedup_by(|a, b| a.trade_date == b.trade_date);
+    if out.is_empty() {
+        return Err("网易无行情数据".to_string());
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
 // Fund NAV (EastMoney lsjz + fundmobapi fallback)
 // ---------------------------------------------------------------------------
 
@@ -276,6 +324,22 @@ mod tests {
         assert!(first.open > 0.0 && first.close > 0.0 && first.volume > 0.0);
         // high/low envelopes are sane
         assert!(first.high >= first.low);
+        // ascending trade dates
+        for pair in rows.windows(2) {
+            assert!(pair[0].trade_date < pair[1].trade_date);
+        }
+    }
+
+    #[test]
+    fn parses_netease_stock_kline_fixture() {
+        // The fixture mirrors EastMoney dates/OHLCV so the parser can be
+        // verified against the same window.
+        let body = include_str!("fixtures/kline_netease_600519.json");
+        let rows = parse_netease_kline_response(body).expect("netease fixture must parse");
+        assert!(rows.len() >= 20, "expected a full month, got {}", rows.len());
+        assert_eq!(rows[0].trade_date, "2026-07-01");
+        assert!(rows[0].open > 0.0 && rows[0].close > 0.0 && rows[0].volume > 0.0);
+        assert!(rows[0].high >= rows[0].low);
         // ascending trade dates
         for pair in rows.windows(2) {
             assert!(pair[0].trade_date < pair[1].trade_date);
@@ -398,5 +462,57 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].trade_date, "2026-07-01");
         assert_eq!(rows[1].close, 20.0);
+    }
+
+    #[test]
+    fn parses_netease_kline_body() {
+        // Netease returns `{ data: [[date, open, close, high, low, volume, amount, ...], ...] }`
+        // in ascending date order. Trailing columns vary by deployment and are ignored.
+        let body = r#"{"data":[
+            ["2026-07-01","1420.00","1425.00","1435.00","1410.00","28710.00","40816000","0.42"],
+            ["2026-07-02","1426.00","1445.00","1450.00","1420.00","31200.00","44352000","1.40"]
+        ]}"#;
+        let rows = parse_netease_kline_response(body).expect("netease body must parse");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].trade_date, "2026-07-01");
+        assert_eq!(rows[0].open, 1420.00);
+        assert_eq!(rows[0].close, 1425.00);
+        assert_eq!(rows[0].high, 1435.00);
+        assert_eq!(rows[0].low, 1410.00);
+        assert_eq!(rows[0].volume, 28710.00);
+    }
+
+    #[test]
+    fn netease_sorts_ascending_and_skips_malformed_rows() {
+        let body = r#"{"data":[
+            ["2026-07-02","10.0","11.0","12.0","9.0","100.0","1000","5.0"],
+            ["","","","","","","",""],
+            ["2026-07-01","10.0","10.5","10.6","9.9","100.0","1000","0.5"]
+        ]}"#;
+        let rows = parse_netease_kline_response(body).expect("parses");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].trade_date, "2026-07-01");
+        assert_eq!(rows[1].trade_date, "2026-07-02");
+        // empty payload + bad JSON are errors.
+        assert!(parse_netease_kline_response("not json").is_err());
+        assert!(parse_netease_kline_response(r#"{"data":[]}"#).is_err());
+    }
+
+    #[test]
+    fn netease_documents_expected_row_layout() {
+        // The parser pins the `[date, open, close, high, low, volume]` order (same
+        // shape as Tencent). A row in that layout must round-trip into a row with
+        // sane OHLCV envelopes. If Netease changes the column order, update the
+        // parser deliberately rather than letting the field mapping silently shift.
+        let body = r#"{"data":[
+            ["2026-07-01","1420.00","1425.00","1435.00","1410.00","28710.00"]
+        ]}"#;
+        let rows = parse_netease_kline_response(body).expect("parses");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].open, 1420.00);
+        assert_eq!(rows[0].close, 1425.00);
+        assert_eq!(rows[0].high, 1435.00);
+        assert_eq!(rows[0].low, 1410.00);
+        assert!(rows[0].high >= rows[0].low);
     }
 }

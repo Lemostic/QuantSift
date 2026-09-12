@@ -17,6 +17,7 @@ const KLINE_EASTMONEY_URL: &str = "https://push2his.eastmoney.com/api/qt/stock/k
 const KLINE_TOKEN: &str = "fa5fd1943c7b386f172d6893dbfba10b";
 const KLINE_SINA_URL: &str = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData";
 const KLINE_TENCENT_URL: &str = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get";
+const KLINE_NETEASE_URL: &str = "http://img1.money.126.net/data/hs/kline/day/times/";
 const NAV_URL: &str = "https://api.fund.eastmoney.com/f10/lsjz";
 const NAV_MOB_URL: &str = "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList";
 
@@ -29,25 +30,36 @@ pub struct KlineTarget {
     pub sina_symbol: Option<String>,
     /// Tencent symbol, e.g. "sh600519" / "hkHSI" / "usDJI"; missing when unsupported.
     pub tencent_symbol: Option<String>,
+    /// Netease symbol, e.g. "0600519" (SSE) or "1000001" (SZSE); missing when unsupported.
+    pub netease_symbol: Option<String>,
 }
 
 impl KlineTarget {
     /// Builds the target for a catalog entry (A-shares/ETF with a market prefix).
     pub fn for_market(market: u8, symbol: &str) -> Self {
         let prefix = if market == 1 { "sh" } else { "sz" };
+        // Netease inverts the market prefix vs Sina/Tencent (沪市 0+code, 深市 1+code).
+        let netease_prefix = if market == 1 { "0" } else { "1" };
         KlineTarget {
             em_secid: format!("{market}.{symbol}"),
             sina_symbol: Some(format!("{prefix}{symbol}")),
             tencent_symbol: Some(format!("{prefix}{symbol}")),
+            netease_symbol: Some(format!("{netease_prefix}{symbol}")),
         }
     }
 
     /// Builds the target for a global/domestic index.
-    pub fn for_index(em_secid: &str, sina_symbol: Option<&str>, tencent_symbol: Option<&str>) -> Self {
+    pub fn for_index(
+        em_secid: &str,
+        sina_symbol: Option<&str>,
+        tencent_symbol: Option<&str>,
+        netease_symbol: Option<&str>,
+    ) -> Self {
         KlineTarget {
             em_secid: em_secid.to_string(),
             sina_symbol: sina_symbol.map(|s| s.to_string()),
             tencent_symbol: tencent_symbol.map(|s| s.to_string()),
+            netease_symbol: netease_symbol.map(|s| s.to_string()),
         }
     }
 }
@@ -91,6 +103,16 @@ pub fn tencent_kline_url(target: &KlineTarget, limit: u32) -> String {
         .as_deref()
         .unwrap_or(target.em_secid.as_str());
     format!("{KLINE_TENCENT_URL}?param={symbol},day,,,{limit},qfq")
+}
+
+pub fn netease_kline_url(target: &KlineTarget, limit: u32) -> String {
+    let symbol = target
+        .netease_symbol
+        .as_deref()
+        .unwrap_or(target.em_secid.as_str());
+    // Netease returns at most ~`limit` rows via a single GET; the API is
+    // tolerant of larger `rows` requests (truncates to the latest count).
+    format!("{KLINE_NETEASE_URL}{symbol}.json?rows={limit}&order=1")
 }
 
 pub fn fund_nav_url(fund_code: &str, page_index: u32) -> String {
@@ -158,6 +180,23 @@ pub async fn fetch_tencent_kline_body(
     get_text(client, &tencent_kline_url(target, limit), "https://gu.qq.com/").await
 }
 
+/// Netease Money daily kline. Free public endpoint, no token, returns
+/// daily bars. The data array follows the `[date, open, close, high, low,
+/// volume, amount]` layout; the parser is defensive against the column
+/// shifts documented across Netease deployments.
+pub async fn fetch_netease_kline_body(
+    client: &Client,
+    target: &KlineTarget,
+    limit: u32,
+) -> Result<String, String> {
+    get_text(
+        client,
+        &netease_kline_url(target, limit),
+        "https://money.126.com/",
+    )
+    .await
+}
+
 /// EastMoney desktop fund NAV page (primary NAV source).
 pub async fn fetch_fund_nav_body(
     client: &Client,
@@ -186,7 +225,7 @@ pub async fn fetch_fund_mob_nav_body(
 // ---------------------------------------------------------------------------
 
 /// Fetches klines through the free-source fallback chain:
-/// EastMoney (one retry) then Sina then Tencent. Returns the normalized rows
+/// EastMoney (one retry) then Sina, Tencent, and Netease. Returns the normalized rows
 /// and the name of the source that actually served them.
 pub async fn fetch_kline_with_fallback(
     client: &Client,
@@ -231,15 +270,27 @@ pub async fn fetch_kline_with_fallback(
         }
     }
 
+    // Fallback 3: Netease Money. Skipped for instruments without a netease
+    // code (global/domestic indices never use this path).
+    if target.netease_symbol.is_some() {
+        match fetch_netease_kline_body(client, target, limit).await {
+            Ok(body) => match super::parse::parse_netease_kline_response(&body) {
+                Ok(rows) => return Ok((rows, "netease")),
+                Err(err) => last_error = format!("网易解析失败: {err}"),
+            },
+            Err(err) => last_error = format!("网易不可用: {err}"),
+        }
+    }
+
     Err(format!("所有免费行情源均失败（{last_error}）"))
 }
 
 /// The kline sources a caller can pin explicitly.
-pub const KLINE_SOURCES: &[&str] = &["auto", "eastmoney", "sina", "tencent"];
+pub const KLINE_SOURCES: &[&str] = &["auto", "eastmoney", "sina", "tencent", "netease"];
 
 /// Fetches klines using the requested source.
-/// - "auto" (default): EastMoney with one retry, then Sina, then Tencent.
-/// - "eastmoney" / "sina" / "tencent": pinned source only; a failure is an
+/// - "auto" (default): EastMoney with one retry, then Sina, Tencent, Netease.
+/// - "eastmoney" / "sina" / "tencent" / "netease": pinned source only; a failure is an
 ///   error, never a silent fallback.
 pub async fn fetch_kline_with_source(
     client: &Client,
@@ -260,7 +311,7 @@ pub async fn fetch_kline_with_source(
                 .as_deref()
                 .ok_or_else(|| "该市场不支持新浪行情".to_string())?;
             let body = fetch_sina_kline_body(client, &KlineTarget::for_index(
-                &target.em_secid, Some(symbol), target.tencent_symbol.as_deref(),
+                &target.em_secid, Some(symbol), target.tencent_symbol.as_deref(), target.netease_symbol.as_deref(),
             ), limit).await?;
             let rows = super::parse::parse_sina_kline_response(&body)?;
             Ok((rows, "sina"))
@@ -271,10 +322,21 @@ pub async fn fetch_kline_with_source(
                 .as_deref()
                 .ok_or_else(|| "该市场不支持腾讯行情".to_string())?;
             let body = fetch_tencent_kline_body(client, &KlineTarget::for_index(
-                &target.em_secid, target.sina_symbol.as_deref(), Some(symbol),
+                &target.em_secid, target.sina_symbol.as_deref(), Some(symbol), target.netease_symbol.as_deref(),
             ), limit).await?;
             let rows = super::parse::parse_tencent_kline_response(&body)?;
             Ok((rows, "tencent"))
+        }
+        "netease" => {
+            let symbol = target
+                .netease_symbol
+                .as_deref()
+                .ok_or_else(|| "该市场不支持网易行情".to_string())?;
+            let body = fetch_netease_kline_body(client, &KlineTarget::for_index(
+                &target.em_secid, target.sina_symbol.as_deref(), target.tencent_symbol.as_deref(), Some(symbol),
+            ), limit).await?;
+            let rows = super::parse::parse_netease_kline_response(&body)?;
+            Ok((rows, "netease"))
         }
         _ => fetch_kline_with_fallback(client, target, limit, today).await,
     }
@@ -349,15 +411,35 @@ mod tests {
 
     #[test]
     fn builds_index_target_urls() {
-        let hsi = KlineTarget::for_index("100.HSI", None, Some("hkHSI"));
+        let hsi = KlineTarget::for_index("100.HSI", None, Some("hkHSI"), None);
         assert_eq!(eastmoney_kline_url(&hsi, 70, "2026-08-14").contains("secid=100.HSI"), true);
         assert_eq!(
             tencent_kline_url(&hsi, 70),
             format!("{KLINE_TENCENT_URL}?param=hkHSI,day,,,70,qfq")
         );
-        // sina unavailable for the index -> falls back to the em secid string
-        let ndx = KlineTarget::for_index("100.NDX", None, Some("usNDX"));
+        // sina/netease unavailable for the index -> falls back to the em secid string
+        let ndx = KlineTarget::for_index("100.NDX", None, Some("usNDX"), None);
         assert!(sina_kline_url(&ndx, 70).ends_with("symbol=100.NDX&scale=240&ma=no&datalen=70"));
+        assert!(netease_kline_url(&ndx, 70).ends_with(".NDX.json?rows=70&order=1"));
+    }
+
+    #[test]
+    fn builds_netease_kline_url_for_a_shares() {
+        let sse = KlineTarget::for_market(1, "600519");
+        assert_eq!(
+            netease_kline_url(&sse, 60),
+            format!("{KLINE_NETEASE_URL}0600519.json?rows=60&order=1")
+        );
+        let szse = KlineTarget::for_market(0, "159915");
+        assert_eq!(
+            netease_kline_url(&szse, 60),
+            format!("{KLINE_NETEASE_URL}1159915.json?rows=60&order=1")
+        );
+        // Market prefix inverts vs Sina/Tencent.
+        let sina = sina_kline_url(&sse, 60);
+        let netease = netease_kline_url(&sse, 60);
+        assert!(sina.contains("sh600519"));
+        assert!(netease.contains("0600519"));
     }
 
     #[test]

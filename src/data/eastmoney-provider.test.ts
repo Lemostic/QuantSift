@@ -101,11 +101,13 @@ describe("eastMoneyMarketDataProvider", () => {
       eastmoney: createEastMoneyMarketDataProvider(handler, "eastmoney"),
       sina: createEastMoneyMarketDataProvider(handler, "sina"),
       tencent: createEastMoneyMarketDataProvider(handler, "tencent"),
+      netease: createEastMoneyMarketDataProvider(handler, "netease"),
     });
     await reg.provider("eastmoney").getDailyBars("CN:600519", 30);
     await reg.provider("sina").getDailyBars("CN:600519", 30);
     await reg.provider("tencent").getDailyBars("CN:600519", 30);
-    expect([...seen.keys()].sort()).toEqual(["eastmoney", "sina", "tencent"]);
+    await reg.provider("netease").getDailyBars("CN:600519", 30);
+    expect([...seen.keys()].sort()).toEqual(["eastmoney", "netease", "sina", "tencent"]);
   });
 
   it("classifies network failures as EastMoneyError", async () => {
