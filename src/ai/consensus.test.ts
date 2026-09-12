@@ -65,6 +65,26 @@ const intelligence: SignalIntelligence = {
   upsideRoomPct: 4.8,
   nextChecks: [],
   uncertainties: [],
+  technicalScore: {
+    composite: 72,
+    trendStrength: { key: "trend_strength", score: 75, strength: "strong", note: "趋势强劲" },
+    momentumQuality: { key: "momentum_quality", score: 70, strength: "strong", note: "动能良好" },
+    volumePrice: { key: "volume_price", score: 65, strength: "moderate", note: "量价配合" },
+    volatilityStructure: { key: "volatility_structure", score: 60, strength: "moderate", note: "波动正常" },
+    patternStrength: { key: "pattern_strength", score: 55, strength: "moderate", note: "形态中性" },
+    strengths: [],
+    weaknesses: [],
+  },
+  multiTimeframe: {
+    daily: { timeframe: "daily", bars: [], ma5: null, ma20: null, trend: "range", momentumUp: false, trendScore: 0 },
+    weekly: { timeframe: "weekly", bars: [], ma5: null, ma20: null, trend: "range", momentumUp: false, trendScore: 0 },
+    monthly: { timeframe: "monthly", bars: [], ma5: null, ma20: null, trend: "range", momentumUp: false, trendScore: 0 },
+    alignment: "mixed",
+  },
+  backtest: null,
+  positionPlan: null,
+  technicalStrengths: [],
+  technicalWeaknesses: [],
 };
 
 describe("parseAdviceReply", () => {
