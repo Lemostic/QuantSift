@@ -177,6 +177,19 @@ export interface CompositeReport {
   action: string;
 }
 
+import type {
+  TechnicalScore,
+} from "@/quant/technical-score";
+import type {
+  TimeframeSnapshot,
+} from "@/quant/multi-timeframe";
+import type {
+  SignalBacktestResult,
+} from "@/quant/backtest-recommendation";
+import type {
+  PositionSizingPlan,
+} from "@/quant/position-sizing";
+
 export interface AnalysisSession {
   id: string;
   instrumentId: string;
@@ -201,6 +214,24 @@ export interface AnalysisSession {
   templateVersion?: number;
   /** 本次分析时的市场环境校准数据（可选）。 */
   marketContext?: MarketContext;
+  /** 5 维技术评分（确定性）。 */
+  technicalScore?: TechnicalScore;
+  /** 多时间框架对齐（确定性）。 */
+  multiTimeframe?: {
+    daily: TimeframeSnapshot;
+    weekly: TimeframeSnapshot;
+    monthly: TimeframeSnapshot;
+    alignment:
+      | "all_up"
+      | "all_down"
+      | "mixed"
+      | "weekly_up_only"
+      | "weekly_down_only";
+  };
+  /** 历史回测摘要。 */
+  backtest?: SignalBacktestResult | null;
+  /** 仓位建议。 */
+  positionPlan?: PositionSizingPlan | null;
 }
 
 export interface IntradaySchedule {

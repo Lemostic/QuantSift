@@ -192,6 +192,86 @@ function formatVariation(variation: FactorVariation): string {
     .join("；");
 }
 
+function formatTechnicalScore(score: SignalIntelligence["technicalScore"]): string {
+  const dims = [
+    score.trendStrength,
+    score.momentumQuality,
+    score.volumePrice,
+    score.volatilityStructure,
+    score.patternStrength,
+  ];
+  const lines = [
+    "综合分 " + score.composite + "/100",
+  ];
+  for (const d of dims) {
+    lines.push("- " + labelForKey(d.key) + " " + d.score + "/100 (" + strengthLabel(d.strength) + ")：" + d.note);
+  }
+  return lines.join("\n");
+}
+
+function labelForKey(key: string): string {
+  switch (key) {
+    case "trend_strength": return "趋势强度";
+    case "momentum_quality": return "动量质量";
+    case "volume_price": return "量价配合";
+    case "volatility_structure": return "波动结构";
+    case "pattern_strength": return "形态强度";
+    default: return key;
+  }
+}
+
+function strengthLabel(s: string): string {
+  switch (s) {
+    case "strong": return "强";
+    case "moderate": return "中";
+    case "weak": return "弱";
+    default: return "无";
+  }
+}
+
+function formatMultiTimeframe(tf: SignalIntelligence["multiTimeframe"]): string {
+  return [
+    "对齐状态：" + alignmentLabel(tf.alignment),
+    "- 日线 " + tf.daily.trend + "（MA5 " + formatNumber(tf.daily.ma5) + " / MA20 " + formatNumber(tf.daily.ma20) + "）",
+    "- 周线 " + tf.weekly.trend + "（MA5 " + formatNumber(tf.weekly.ma5) + " / MA20 " + formatNumber(tf.weekly.ma20) + "）",
+    "- 月线 " + tf.monthly.trend + "（MA5 " + formatNumber(tf.monthly.ma5) + " / MA20 " + formatNumber(tf.monthly.ma20) + "）",
+  ].join("\n");
+}
+
+function alignmentLabel(alignment: string): string {
+  switch (alignment) {
+    case "all_up": return "全周期上行";
+    case "all_down": return "全周期下行";
+    case "weekly_up_only": return "仅周线支持上行";
+    case "weekly_down_only": return "仅周线偏空";
+    default: return "周线/月线与日线不一致";
+  }
+}
+
+function formatNumber(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  return value.toFixed(2);
+}
+
+function formatBacktest(bt: SignalIntelligence["backtest"]): string {
+  if (!bt || bt.samples === 0) return "（历史回测数据不足）";
+  return [
+    "样本 " + bt.samples + " 个交易日（buy_watch " + bt.signalDistribution.buy_watch + " 次）",
+    "累计收益 " + bt.cumulativeReturnPct.toFixed(2) + "%（基准 " + bt.benchmarkReturnPct.toFixed(2) + "%，α " + bt.alphaPct.toFixed(2) + "%）",
+    "最大回撤 " + bt.maxDrawdownPct.toFixed(2) + "%",
+    "胜率 " + bt.winRate.toFixed(0) + "%（平均持仓 " + bt.avgHoldDays.toFixed(1) + " 天）",
+  ].join("\n");
+}
+
+function formatPositionPlan(plan: SignalIntelligence["positionPlan"]): string {
+  if (!plan) return "（仓位建议数据不足）";
+  return [
+    "ATR(14) " + plan.atr14.toFixed(3) + "，止损距离 " + plan.stopDistancePct.toFixed(2) + "%",
+    "建议仓位 " + plan.recommendedPositionPct.toFixed(2) + "%（估算单笔亏损 " + plan.estimatedLossPct.toFixed(2) + "%）",
+    "1R 目标价 " + plan.oneRTarget.toFixed(3) + "（止损 1R、目标 2R）",
+  ].join("\n");
+}
+
 function formatResearch(research: ResearchBrief[]): string {
   if (research.length === 0) return "（无网络研究简报）";
   return research
@@ -254,6 +334,20 @@ ${formatFactors(input.recommendation)}
 【智能研判】
 市场状态：${input.intelligence.regimeLabel}；一致性置信度：${input.intelligence.confidence}/100
 支撑位 ${input.intelligence.support}，压力位 ${input.intelligence.resistance}
+
+【5 维技术评分】
+${formatTechnicalScore(input.intelligence.technicalScore)}
+${input.intelligence.technicalStrengths.length > 0 ? "强项：" + input.intelligence.technicalStrengths.map(d => d.key + "(" + d.score + ")").join("、") : ""}
+${input.intelligence.technicalWeaknesses.length > 0 ? "弱项：" + input.intelligence.technicalWeaknesses.map(d => d.key + "(" + d.score + ")").join("、") : ""}
+
+【多时间框架对齐】
+${formatMultiTimeframe(input.intelligence.multiTimeframe)}
+
+【历史回测摘要】
+${formatBacktest(input.intelligence.backtest)}
+
+【仓位建议】
+${formatPositionPlan(input.intelligence.positionPlan)}
 
 【市场环境校准】
 ${formatMarketContext(input.marketContext)}

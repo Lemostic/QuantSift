@@ -21,6 +21,7 @@ import {
   type TimeDimension,
 } from "@/ai/session-repository";
 import { useAnalysisCenter } from "@/ai/use-analysis-center";
+import { TechnicalAnalysisPanel } from "@/components/intelligence/technical-analysis-panel";
 import { useAppStore } from "@/store/app-store";
 import { readTemplateState } from "@/ai/use-analysis-center";
 import { sourceLabel } from "@/data/source-labels";
@@ -372,6 +373,15 @@ function SessionDetail({
 
           {session.marketContext && (
             <MarketContextPanel context={session.marketContext} />
+          )}
+
+          {session.technicalScore && session.multiTimeframe && (
+            <TechnicalAnalysisPanel
+              technicalScore={session.technicalScore}
+              multiTimeframe={session.multiTimeframe}
+              backtest={session.backtest ?? null}
+              positionPlan={session.positionPlan ?? null}
+            />
           )}
 
           <div>

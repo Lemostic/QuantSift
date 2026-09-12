@@ -157,6 +157,10 @@ export async function runAnalysis(
     baseScore: request.recommendation.score,
     templateVersion: template.version,
     marketContext: request.marketContext,
+    technicalScore: intelligence.technicalScore,
+    multiTimeframe: intelligence.multiTimeframe,
+    backtest: intelligence.backtest,
+    positionPlan: intelligence.positionPlan,
   };
 
   return session;
