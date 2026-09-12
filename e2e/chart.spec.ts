@@ -66,3 +66,32 @@ test("expanded K-line dialog exposes the trading-decision HUD", async ({
   // 信号强度
   await expect(dialog.getByText(/信号强度/)).toBeVisible();
 });
+
+test("legend indicators expose interactive hover triggers with focus", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+  await page.getByRole("button", { name: "全屏查看 K 线" }).click();
+
+  const dialog = page.locator('[role="dialog"]');
+  await expect(dialog).toBeVisible();
+  // 每个技术指标 legend 都包成 Radix Tooltip trigger（带 cursor-help）。
+  for (const label of ["MA5", "MA20", "BOLL", "MACD", "KDJ", "RSI", "振幅"]) {
+    const trigger = dialog
+      .locator('.cursor-help')
+      .filter({ hasText: label })
+      .first();
+    await expect(trigger, `${label} 应是 hover trigger`).toBeVisible();
+  }
+
+  // 鼠标移上去后，Radix 把 trigger 的 data-state 切到 delayed-open /
+  // instant-open 之一，证明 tooltip 联动正常（具体气泡内容由单元测试覆盖）。
+  const ma5 = dialog.locator('.cursor-help').filter({ hasText: "MA5" }).first();
+  await ma5.hover({ force: true });
+  await expect(ma5).toHaveAttribute(
+    "data-state",
+    /^(instant-open|delayed-open)$/,
+    { timeout: 5_000 },
+  );
+});

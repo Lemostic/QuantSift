@@ -17,6 +17,22 @@ import { buildBuyTimingMarkers, buildSellTimingMarkers } from "@/quant/buy-timin
 import type { KeyPoint } from "@/quant/key-points";
 import { computeFillBarSpace, computeLegendStats, filterBarsUpToToday } from "@/quant/indicators";
 import { KeyPointPanel } from "./key-point-panel";
+import {
+  INDICATOR_GUIDES,
+  type IndicatorReading,
+  readAmplitude,
+  readBoll,
+  readKdj,
+  readMa,
+  readMacd,
+  readRsi,
+  toneForLevel,
+} from "@/quant/indicator-glossary";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /* 指标配色：图例与图表线条共用同一套色值，保证所见即所注。 */
 export const CHART_COLORS = {
@@ -326,22 +342,117 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
 /* ------------------------------------------------------------------ */
 /*  Legend bar                                                        */
 /* ------------------------------------------------------------------ */
+function toneClass(tone: "positive" | "warn" | "negative" | "neutral"): string {
+  switch (tone) {
+    case "positive":
+      return "border-accent-emerald/40 bg-accent-emerald/[0.06] text-accent-emerald";
+    case "negative":
+      return "border-accent-rose/40 bg-accent-rose/[0.06] text-accent-rose";
+    case "warn":
+      return "border-accent-amber/40 bg-accent-amber/[0.06] text-accent-amber";
+    default:
+      return "border-border bg-background-overlay/80 text-foreground-muted";
+  }
+}
+
+function IndicatorTooltip({
+  guide,
+  reading,
+  currentValue,
+  children,
+}: {
+  guide: (typeof INDICATOR_GUIDES)["ma5"];
+  reading: IndicatorReading | null;
+  currentValue: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip delayDuration={120}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="start"
+        className="max-w-[320px] border-border/70 bg-background-overlay/95 px-3.5 py-2.5 text-left shadow-diffusion"
+      >
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-foreground">
+              {guide.displayName}
+            </span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+              {guide.glossaryId}
+            </span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-foreground">
+            {guide.summary}
+          </p>
+          {reading && (
+            <div className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 ${toneClass(toneForLevel(reading.level))}`}>
+              <span className="font-mono text-[10px] uppercase tracking-wider">
+                当前值
+              </span>
+              <span className="font-mono text-[11px] font-semibold">
+                {currentValue}
+              </span>
+              <span className="font-mono text-[10px]">{reading.label}</span>
+            </div>
+          )}
+          <div>
+            <div className="mb-1 font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+              新手指引 · 重点关注
+            </div>
+            <ul className="space-y-0.5 text-[11px] leading-snug text-foreground-muted">
+              {guide.focusPoints.map((tip) => (
+                <li key={tip} className="flex items-start gap-1.5">
+                  <span aria-hidden className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                  <span>{tip}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="border-t border-border/60 pt-1.5 font-mono text-[9px] text-foreground-subtle">
+            术语手册中查看完整定义 → /glossary?term={guide.glossaryId}
+          </p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function LegendItem({
   color,
   label,
   value,
+  indicatorKey,
+  reading,
 }: {
   color: string;
   label: string;
   value: number | string | null;
+  indicatorKey?: keyof typeof INDICATOR_GUIDES;
+  reading?: IndicatorReading | null;
 }) {
   if (value === null) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-1">
+  const formatted =
+    typeof value === "number" ? value.toFixed(2) : value;
+  const guide =
+    indicatorKey !== undefined ? INDICATOR_GUIDES[indicatorKey] : undefined;
+  const content = (
+    <span className="flex shrink-0 cursor-help items-center gap-1 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
       <i className="inline-block h-[3px] w-3 rounded-full" style={{ background: color }} />
       <span className="text-foreground-muted">{label}</span>
-      <strong>{typeof value === "number" ? value.toFixed(2) : value}</strong>
+      <strong>{formatted}</strong>
     </span>
+  );
+  if (!guide) return content;
+  return (
+    <IndicatorTooltip
+      guide={guide}
+      reading={reading ?? null}
+      currentValue={formatted}
+    >
+      {content}
+    </IndicatorTooltip>
   );
 }
 
@@ -353,6 +464,32 @@ function LegendBar({ bars }: { bars: DailyBar[] }) {
   const previousClose = stats.close - stats.changeAmount;
   const amplitudePct =
     previousClose > 0 ? ((stats.high - stats.low) / previousClose) * 100 : 0;
+  // 新手指引：把每个指标的当前数值转成"看什么 / 现在怎么样"的解读。
+  const ma5Reading = useMemo(
+    () =>
+      bars.length >= 2
+        ? readMa(
+            stats.ma5 ?? 0,
+            computeLegendStats(bars.slice(0, -1))?.ma5 ?? null,
+          )
+        : null,
+    [bars, stats.ma5],
+  );
+  const ma20Reading = useMemo(
+    () =>
+      bars.length >= 2
+        ? readMa(
+            stats.ma20 ?? 0,
+            computeLegendStats(bars.slice(0, -1))?.ma20 ?? null,
+          )
+        : null,
+    [bars, stats.ma20],
+  );
+  const bollReading = readBoll(stats.close, stats.bollUpper, stats.bollLower);
+  const macdReading = readMacd(stats.macdDif, stats.macdDea, stats.macdHist);
+  const kdjReading = readKdj(stats.kdjK, stats.kdjD);
+  const rsiReading = readRsi(stats.rsi);
+  const amplitudeReading = readAmplitude(amplitudePct);
 
   return (
     <div className="flex h-9 items-center gap-x-3 gap-y-0 overflow-x-auto whitespace-nowrap border-b border-border/70 bg-background-elevated/75 px-3 font-mono text-[10px] text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
@@ -367,15 +504,21 @@ function LegendBar({ bars }: { bars: DailyBar[] }) {
         {up ? "+" : ""}
         {stats.changePct.toFixed(2)}%
       </span>
-      <span className="shrink-0 text-foreground-subtle">
-        振幅 <strong>{amplitudePct.toFixed(2)}%</strong>
-      </span>
-      <LegendItem color={CHART_COLORS.ma5} label="MA5" value={stats.ma5} />
-      <LegendItem color={CHART_COLORS.ma20} label="MA20" value={stats.ma20} />
-      <LegendItem color={CHART_COLORS.boll} label="BOLL" value={`${stats.bollUpper ?? "--"} / ${stats.bollLower ?? "--"}`} />
-      <LegendItem color={CHART_COLORS.macdDif} label="MACD" value={`${stats.macdDif ?? "--"} · ${stats.macdDea ?? "--"} · ${stats.macdHist ?? "--"}`} />
-      <LegendItem color={CHART_COLORS.kdjK} label="KDJ" value={`${stats.kdjK ?? "--"} · ${stats.kdjD ?? "--"} · ${stats.kdjJ ?? "--"}`} />
-      <LegendItem color={CHART_COLORS.rsi} label="RSI" value={stats.rsi} />
+      <IndicatorTooltip
+        guide={INDICATOR_GUIDES.amplitude}
+        reading={amplitudeReading}
+        currentValue={amplitudePct.toFixed(2) + "%"}
+      >
+        <span className="shrink-0 cursor-help text-foreground-subtle transition-colors hover:bg-primary/[0.06]">
+          振幅 <strong>{amplitudePct.toFixed(2)}%</strong>
+        </span>
+      </IndicatorTooltip>
+      <LegendItem color={CHART_COLORS.ma5} label="MA5" value={stats.ma5} indicatorKey="ma5" reading={ma5Reading} />
+      <LegendItem color={CHART_COLORS.ma20} label="MA20" value={stats.ma20} indicatorKey="ma20" reading={ma20Reading} />
+      <LegendItem color={CHART_COLORS.boll} label="BOLL" value={`${stats.bollUpper ?? "--"} / ${stats.bollLower ?? "--"}`} indicatorKey="boll" reading={bollReading} />
+      <LegendItem color={CHART_COLORS.macdDif} label="MACD" value={`${stats.macdDif ?? "--"} · ${stats.macdDea ?? "--"} · ${stats.macdHist ?? "--"}`} indicatorKey="macd" reading={macdReading} />
+      <LegendItem color={CHART_COLORS.kdjK} label="KDJ" value={`${stats.kdjK ?? "--"} · ${stats.kdjD ?? "--"} · ${stats.kdjJ ?? "--"}`} indicatorKey="kdj" reading={kdjReading} />
+      <LegendItem color={CHART_COLORS.rsi} label="RSI" value={stats.rsi} indicatorKey="rsi" reading={rsiReading} />
       <span className="shrink-0 text-foreground-subtle">
         量 <strong>{formatVolume(stats.volume)}</strong>
       </span>
