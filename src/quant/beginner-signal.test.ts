@@ -225,4 +225,27 @@ describe("buildBeginnerSignal", () => {
     });
     expect(out.caution).toMatch(/波动偏大/);
   });
+
+  it("attaches triggers and invalidations for each verdict", () => {
+    const cases = [
+      { signal: "buy_watch" as const, score: 80, expectTriggers: 2 },
+      { signal: "buy_watch" as const, score: 62, expectTriggers: 2 },
+      { signal: "hold" as const, score: 55, expectTriggers: 2 },
+      { signal: "avoid" as const, score: 30, expectTriggers: 2 },
+    ];
+    for (const item of cases) {
+      const out = buildBeginnerSignal({
+        instrument,
+        bars: makeBars(),
+        recommendation: recommendation({ signal: item.signal, score: item.score }),
+        buyMarkers: [],
+      });
+      expect(out.triggers.length).toBeGreaterThan(0);
+      expect(out.invalidations.length).toBeGreaterThan(0);
+      // 短句约束 <= 28 字
+      for (const t of out.triggers) expect(t.length).toBeLessThanOrEqual(28);
+      for (const t of out.invalidations) expect(t.length).toBeLessThanOrEqual(28);
+    }
+  });
+
 });

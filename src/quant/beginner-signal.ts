@@ -33,6 +33,16 @@ export interface BeginnerSignal {
   caution: string | null;
   /** 给卡片配色用：green / amber / rose / muted。 */
   tone: "positive" | "neutral" | "warn" | "negative";
+  /**
+   * 动作触发条件：告诉新手"看到什么再动手"。
+   * 由 verdict 派生，最多 2 条；卡片可不渲染（trading-header 会更完整地展示）。
+   */
+  triggers: string[];
+  /**
+   * 失效条件：告诉新手"出现什么要立即退出 / 暂停"。
+   * 由 verdict + recommendation 派生，最多 2 条。
+   */
+  invalidations: string[];
 }
 
 export interface BeginnerSignalInput {
@@ -186,6 +196,63 @@ export function buildBeginnerSignal(
     caution = trimReason(recommendation.risks[0], 32);
   }
 
+  // 触发条件 / 失效条件：根据 verdict 派生（短句，<= 28 字）。
+  // 详细版本（含具体价位）由 trading-header 提供；这里只用定性描述。
+  let triggers: string[];
+  let invalidations: string[];
+  switch (verdict) {
+    case "consider_buy":
+      triggers = [
+        "放量上穿近期高点后小仓位试水",
+        "回踩不再破支撑时再补仓",
+      ];
+      invalidations = [
+        "跌破支撑下方 ~1.5% 立即止损",
+        "连续 3 日收阴且 MA5 下穿 MA20",
+      ];
+      break;
+    case "consider_sell":
+      triggers = [
+        "跌破近 10 日低点先减一半",
+        "反弹无法回到压力位上方时全部离场",
+      ];
+      invalidations = [
+        "重新站上压力位 + MA5 上穿 MA20",
+        "成交量连续 3 日放大且收阳",
+      ];
+      break;
+    case "hold":
+      triggers = [
+        "突破近 10 日高点才考虑加仓",
+        "跌破支撑位先止损一半",
+      ];
+      invalidations = [
+        "跌破支撑位 + 风险因子 < 40",
+        "连续 3 日收阴且 MA5 下穿 MA20",
+      ];
+      break;
+    case "cautious_watch":
+      triggers = [
+        "等价格触及支撑且不破位",
+        "等 MA5 重新上穿 MA20 再观察",
+      ];
+      invalidations = [
+        "放量突破压力位 → 重新评估买入",
+        "风险因子评分回到 50 以上",
+      ];
+      break;
+    case "avoid":
+      triggers = [
+        "先等风险评分回到 50 以上",
+        "等大环境从逆风转中性",
+      ];
+      invalidations = [
+        "价格突破压力位 + 成交量放大",
+        "MA5 / MA20 重新同向且连续 3 日收阳",
+      ];
+      break;
+  }
+
   return {
     verdict,
     verdictLabel,
@@ -193,5 +260,7 @@ export function buildBeginnerSignal(
     reasons: reasons.slice(0, 3),
     caution,
     tone,
+    triggers,
+    invalidations,
   };
 }

@@ -236,7 +236,19 @@ export function migrateAppState(
     }
   }
 
-  return p;
+    // ---- v14 ----
+  // 新增交易决策 HUD（不引入新的用户态字段；纯派生视图），无需迁移。
+  // 仅确保 chartKeyPointAnalysis 形状完整，避免旧版缺字段导致 UI 报错。
+  if (fromVersion < 14) {
+    if (
+      !p.chartKeyPointAnalysis ||
+      typeof p.chartKeyPointAnalysis !== "object"
+    ) {
+      p.chartKeyPointAnalysis = { ...DEFAULT_CHART_KEY_POINT_ANALYSIS };
+    }
+  }
+
+return p;
 }
 
 export const useAppStore = create<AppState>()(
@@ -295,7 +307,7 @@ export const useAppStore = create<AppState>()(
     {
       name: "quantsift.app-state.v1",
       storage: createJSONStorage(() => localStorage),
-      version: 13,
+      version: 14,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,

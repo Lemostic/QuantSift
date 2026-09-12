@@ -10,6 +10,8 @@ import { sourceLabel } from "@/data/source-labels";
 import { buildKeyPoints } from "@/quant/key-points";
 import { buildBeginnerSignal } from "@/quant/beginner-signal";
 import { BeginnerSignalCard } from "./beginner-signal-card";
+import { buildTradingHeader } from "@/quant/trading-header";
+import { TradingHeaderCard } from "./trading-header-card";
 import { useAppStore } from "@/store/app-store";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -110,6 +112,19 @@ export function MarketChartDialog({
         : null,
     [bars, recommendation],
   );
+  const tradingHeader = useMemo(
+    () =>
+      instrument && recommendation && beginnerSignal
+        ? buildTradingHeader({
+            instrument,
+            bars,
+            recommendation,
+            intelligence,
+            beginnerSignal,
+          })
+        : null,
+    [instrument, bars, recommendation, intelligence, beginnerSignal],
+  );
   const visibleBars = bars.slice(-range);
   const visibleDates = new Set(visibleBars.map((bar) => bar.tradeDate));
   const visibleMarkers = markers.filter((marker) =>
@@ -197,6 +212,9 @@ export function MarketChartDialog({
             </div>
           ) : visibleBars.length > 0 ? (
             <>
+              {tradingHeader && (
+                <TradingHeaderCard view={tradingHeader} />
+              )}
               {beginnerSignal && (
                 <BeginnerSignalCard signal={beginnerSignal} />
               )}

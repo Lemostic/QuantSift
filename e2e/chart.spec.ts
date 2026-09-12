@@ -43,3 +43,26 @@ test("expanded K-line dialog is vertically centered with legend", async ({
   await expect(dialog.getByText("MA5").first()).toBeVisible();
   await expect(dialog.getByText("BOLL").first()).toBeVisible();
 });
+
+
+test("expanded K-line dialog exposes the trading-decision HUD", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+  await page.getByRole("button", { name: "全屏查看 K 线" }).click();
+
+  const dialog = page.locator('[role="dialog"]');
+  await expect(dialog).toBeVisible();
+  // 顶部 HUD：当前动作 / 触发条件 / 失效条件
+  await expect(dialog.getByText(/触发条件/)).toBeVisible();
+  await expect(dialog.getByText(/失效条件/)).toBeVisible();
+  // 关键价位：现价 / 支撑 / 压力 / 止损 / 目标
+  await expect(dialog.getByText("现价").first()).toBeVisible();
+  await expect(dialog.getByText("支撑").first()).toBeVisible();
+  await expect(dialog.getByText("压力").first()).toBeVisible();
+  await expect(dialog.getByText("止损").first()).toBeVisible();
+  await expect(dialog.getByText("目标").first()).toBeVisible();
+  // 信号强度
+  await expect(dialog.getByText(/信号强度/)).toBeVisible();
+});

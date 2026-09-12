@@ -152,4 +152,21 @@ describe("buildAnalysisMessages", () => {
     expect(system.content).not.toContain("像聊天一样自然");
     expect(system.content).toContain("核心依据");
   });
+
+  it("default prompt now asks for trigger / invalidation / next observation", async () => {
+    const input = await buildInput(templateWith({}), false);
+    const [system] = buildAnalysisMessages(input);
+    expect(system.content).toContain("触发条件");
+    expect(system.content).toContain("失效条件");
+    expect(system.content).toContain("下一步观察");
+  });
+
+  it("beginner prompt keeps plain-spoken guidance and adds trigger / invalidation", async () => {
+    const input = await buildInput(templateWith({}), false, "beginner");
+    const [system] = buildAnalysisMessages(input);
+    expect(system.content).toContain("什么时候该真正动手");
+    expect(system.content).toContain("跌破 X 元就要止损");
+    expect(system.content).toContain("像聊天一样自然");
+  });
+
 });
