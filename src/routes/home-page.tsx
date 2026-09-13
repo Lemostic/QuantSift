@@ -47,6 +47,7 @@ import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog
 import { ProfessionalMarketChart } from "@/components/market-chart/professional-market-chart";
 import { buildKeyPoints } from "@/quant/key-points";
 import { useAppStore } from "@/store/app-store";
+import { Link } from "react-router-dom";
 
 const signalMeta: Record<
   RecommendationSignal,
@@ -291,6 +292,10 @@ export function HomePage() {
         degraded={cacheError !== null}
         onRefresh={() => void runManualScan()}
       />
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-primary/25 bg-primary/[0.04] px-3 py-2.5 sm:px-4">
+        <div><div className="font-mono text-[8px] font-semibold text-primary">OPENING 90 SECONDS</div><div className="mt-0.5 text-xs font-medium">今天最值得复核的研究任务</div><div className="mt-0.5 text-[10px] text-foreground-muted">把当前信号、历史验证、反方观点和风险一次串起来</div></div>
+        <Link to="/mission" className="inline-flex h-8 items-center border border-primary/40 bg-primary/[0.1] px-3 text-[10px] font-medium text-primary hover:bg-primary/[0.16]">开始研究任务 →</Link>
+      </div>
 
       {loading && recommendations.length === 0 ? (
         <DashboardSkeleton />
