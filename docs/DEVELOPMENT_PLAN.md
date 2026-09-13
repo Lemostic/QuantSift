@@ -412,6 +412,38 @@ Acceptance criteria:
 - Empty, loading and provider-error states do not block editing or saving.
 - `pnpm test`, `pnpm lint`, `pnpm build`, and `pnpm tauri build` pass.
 
+## Slice 15: Portfolio Decision Center (v0.9.0)
+
+Status: implemented.
+
+Goal: move from instrument-level review to an auditable portfolio-level decision
+center without adding execution or broker connectivity.
+
+Deliverables:
+
+- Concentration, exposure, completeness and volatility-proxy overview derived
+  from normalized position snapshots.
+- Deterministic stress lab with market drawdown, volatility spike and single-
+  instrument gap scenarios.
+- Versioned local research snapshot repository capped at 20 entries, with
+  Markdown projection and copy/delete actions.
+- Responsive portfolio UI with loading, empty, partial-data and error states.
+
+Public test seams:
+
+- `buildPortfolioRiskOverview`
+- `runStressScenario`
+- `LocalPortfolioSnapshotRepository` and `snapshotToMarkdown`
+
+Acceptance criteria:
+
+- Portfolio page exposes concentration, current risk and most fragile scenario
+  in the first viewport.
+- Future market data cannot mutate saved snapshots or prior scenario results.
+- Snapshot text contains no model keys or phone numbers and remains local-only.
+- `pnpm test`, `pnpm test:e2e`, `pnpm lint`, `pnpm build`, `cargo test --lib`,
+  and `pnpm tauri build` pass with a 0.9 installer under the release bundle.
+
 - SQLite adapter for `BarCacheStore` and cache size management.
 - OS startup/background scheduling.
 - Provider-specific SMS adapters after selecting a vendor and confirming terms.

@@ -16,6 +16,10 @@ import {
   Trash,
   Warning,
   Wallet,
+  Copy,
+  DownloadSimple,
+  Gauge,
+  TrendDown,
 } from "@phosphor-icons/react";
 import { configuredProvider } from "@/data/provider-registry";
 import { loadRecommendations } from "@/data/recommendation-service";
@@ -39,6 +43,9 @@ import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
 import { buildPositionSizing, type PositionSizingPlan } from "@/quant/position-sizing";
 import { buildMultiTimeframeSnapshots, type TimeframeSnapshot } from "@/quant/multi-timeframe";
+import { buildPortfolioRiskOverview, type PortfolioRiskOverview } from "@/portfolio/overview";
+import { runStressScenario, type StressResult, type StressScenarioKind } from "@/portfolio/stress";
+import { LocalPortfolioSnapshotRepository, snapshotToMarkdown, type PortfolioResearchSnapshot } from "@/portfolio/snapshot-repository";
 
 const riskMeta: Record<
   PositionRiskSignal,
@@ -96,6 +103,10 @@ export function PortfolioPage() {
   const [chartInstrument, setChartInstrument] = useState<Instrument | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [marketLoading, setMarketLoading] = useState(true);
+  const [stressKind, setStressKind] = useState<StressScenarioKind>("market_drawdown");
+  const [shockPct, setShockPct] = useState(10);
+  const [savedSnapshots, setSavedSnapshots] = useState<PortfolioResearchSnapshot[]>(() => snapshotRepository.list());
+  const [selectedSnapshot, setSelectedSnapshot] = useState<PortfolioResearchSnapshot | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,6 +160,19 @@ export function PortfolioPage() {
     [snapshots],
   );
   const summary = useMemo(() => summarizePortfolio(snapshots), [snapshots]);
+  const overview = useMemo(
+    () => buildPortfolioRiskOverview(snapshots, portfolio.positions.length, recommendations.map((item) => item.asOfDate)),
+    [portfolio.positions.length, recommendations, snapshots],
+  );
+  const stressResult = useMemo<StressResult | null>(() => {
+    if (snapshots.length === 0) return null;
+    return runStressScenario(snapshots, {
+      kind: stressKind,
+      label: stressKind === "market_drawdown" ? "市场回撤" : stressKind === "volatility_spike" ? "波动放大" : "单标的跳空",
+      shockPct,
+      ...(stressKind === "single_gap" ? { instrumentId: selectedId ?? snapshots[0]?.position.instrumentId } : {}),
+    });
+  }, [selectedId, shockPct, snapshots, stressKind]);
   const selectedPosition = portfolio.positions.find(
     (item) => item.instrumentId === selectedId,
   );
@@ -268,6 +292,47 @@ export function PortfolioPage() {
           topOnMobile
         />
       </section>
+
+      <PortfolioDecisionCenter
+        overview={overview}
+        stress={stressResult}
+        stressKind={stressKind}
+        shockPct={shockPct}
+        onStressKindChange={setStressKind}
+        onShockChange={setShockPct}
+        snapshots={snapshots}
+        savedSnapshots={savedSnapshots}
+        selectedSnapshot={selectedSnapshot}
+        onSaveSnapshot={() => {
+          if (!stressResult || snapshots.length === 0) return;
+          const next: PortfolioResearchSnapshot = {
+            id: `snapshot-${Date.now().toString(36)}`,
+            createdAt: new Date().toISOString(),
+            asOfDate: overview.asOfDate,
+            provider: configuredProvider().id,
+            summary,
+            overview,
+            stress: stressResult,
+            positions: snapshots.map((item) => ({
+              instrumentId: item.position.instrumentId,
+              price: item.price,
+              marketValue: item.marketValue,
+              unrealizedPnlPct: item.unrealizedPnlPct,
+              riskSignal: item.riskSignal,
+              riskReason: item.riskReason,
+            })),
+          };
+          snapshotRepository.add(next);
+          setSavedSnapshots(snapshotRepository.list());
+          setSelectedSnapshot(next);
+        }}
+        onSelectSnapshot={setSelectedSnapshot}
+        onDeleteSnapshot={(id) => {
+          snapshotRepository.remove(id);
+          setSavedSnapshots(snapshotRepository.list());
+          setSelectedSnapshot((current) => (current?.id === id ? null : current));
+        }}
+      />
 
       <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.6fr)]">
         <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
@@ -398,6 +463,83 @@ export function PortfolioPage() {
       />
     </div>
   );
+}
+
+function PortfolioDecisionCenter({
+  overview,
+  stress,
+  stressKind,
+  shockPct,
+  onStressKindChange,
+  onShockChange,
+  snapshots,
+  savedSnapshots,
+  selectedSnapshot,
+  onSaveSnapshot,
+  onSelectSnapshot,
+  onDeleteSnapshot,
+}: {
+  overview: PortfolioRiskOverview;
+  stress: StressResult | null;
+  stressKind: StressScenarioKind;
+  shockPct: number;
+  onStressKindChange: (kind: StressScenarioKind) => void;
+  onShockChange: (value: number) => void;
+  snapshots: PositionSnapshot[];
+  savedSnapshots: PortfolioResearchSnapshot[];
+  selectedSnapshot: PortfolioResearchSnapshot | null;
+  onSaveSnapshot: () => void;
+  onSelectSnapshot: (snapshot: PortfolioResearchSnapshot | null) => void;
+  onDeleteSnapshot: (id: string) => void;
+}) {
+  const concentrationLabel = overview.concentrationRisk === "high" ? "高集中" : overview.concentrationRisk === "medium" ? "需关注" : "分散良好";
+  const copySnapshot = async () => {
+    if (!selectedSnapshot) return;
+    await navigator.clipboard?.writeText(snapshotToMarkdown(selectedSnapshot));
+  };
+  return (
+    <section className="grid gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
+      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+        <div className="flex items-center justify-between">
+          <div><div className="font-mono text-[8px] font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
+          <Gauge size={18} className="text-primary" />
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
+          <MetricMini label="波动代理" value={`${overview.volatilityProxyPct.toFixed(1)}%`} />
+          <MetricMini label="最大权重" value={`${overview.maxWeightPct.toFixed(1)}%`} tone={overview.maxWeightPct > 35 ? "warning" : "neutral"} />
+          <MetricMini label="集中度" value={concentrationLabel} tone={overview.concentrationRisk === "high" ? "negative" : "neutral"} />
+          <MetricMini label="数据完整度" value={`${overview.completeCount}/${overview.completeCount + overview.missingCount}`} />
+        </div>
+        <div className="mt-3 space-y-1.5">
+          {overview.exposures.slice(0, 4).map((exposure) => (
+            <div key={exposure.instrumentId}>
+              <div className="flex justify-between text-[9px]"><span>{exposure.instrumentId}</span><span className="font-mono">{exposure.weightPct.toFixed(1)}%</span></div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", exposure.concentration === "elevated" ? "bg-accent-amber" : "bg-primary")} style={{ width: `${Math.min(100, exposure.weightPct)}%` }} /></div>
+            </div>
+          ))}
+        </div>
+        {overview.missingCount > 0 && <p className="mt-2 text-[9px] text-accent-amber">{overview.missingCount} 个持仓暂无行情，风险摘要未假设其价值。</p>}
+      </div>
+      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+        <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">STRESS LAB</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {(["market_drawdown", "volatility_spike", "single_gap"] as const).map((kind) => <button key={kind} type="button" onClick={() => onStressKindChange(kind)} className={cn("rounded border px-2 py-1 text-[9px]", stressKind === kind ? "border-primary/50 bg-primary/[0.08] text-primary" : "border-border/60 text-foreground-muted")}>{kind === "market_drawdown" ? "市场回撤" : kind === "volatility_spike" ? "波动放大" : "单标的跳空"}</button>)}
+        </div>
+        <label className="mt-3 block text-[9px] text-foreground-muted">冲击幅度 {shockPct}%<input aria-label="压力测试冲击幅度" type="range" min={1} max={30} value={shockPct} onChange={(event) => onShockChange(Number(event.target.value))} className="mt-1 w-full accent-primary" /></label>
+        {stress ? <div className="mt-3 border-l-2 border-accent-rose px-2"><div className="text-[9px] text-foreground-muted">预计组合影响</div><div className="mt-0.5 font-mono text-lg font-semibold text-accent-rose">{formatMoney(stress.totalImpact)} <span className="text-xs">({stress.impactPct.toFixed(1)}%)</span></div><div className="mt-1 text-[9px]">风险等级：<span className="font-medium">{stress.riskLevel === "high" ? "高" : stress.riskLevel === "medium" ? "中" : "低"}</span></div></div> : <p className="mt-4 text-[9px] text-foreground-muted">添加持仓后可运行压力测试。</p>}
+      </div>
+      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+        <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">RESEARCH SNAPSHOTS</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
+        <p className="mt-2 text-[9px] leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
+        <div className="mt-3 flex gap-1.5"><Button size="sm" onClick={onSaveSnapshot} disabled={!stress || snapshots.length === 0}>保存快照</Button><Button size="sm" variant="outline" onClick={() => void copySnapshot()} disabled={!selectedSnapshot}><Copy size={13} />复制 Markdown</Button></div>
+        <div className="mt-3 max-h-20 space-y-1 overflow-y-auto">{savedSnapshots.length === 0 ? <div className="text-[9px] text-foreground-subtle">还没有保存的快照</div> : savedSnapshots.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 text-[9px]"><button type="button" onClick={() => onSelectSnapshot(item)} className={cn("truncate text-left hover:text-primary", selectedSnapshot?.id === item.id && "text-primary")}>{item.asOfDate ?? "未知日期"} · {item.stress.scenario.label}</button><button type="button" onClick={() => onDeleteSnapshot(item.id)} className="text-foreground-subtle hover:text-accent-rose" aria-label="删除研究快照"><Trash size={12} /></button></div>)}</div>
+      </div>
+    </section>
+  );
+}
+
+function MetricMini({ label, value, tone = "neutral" }: { label: string; value: string; tone?: "neutral" | "warning" | "negative" }) {
+  return <div className="rounded border border-border/60 bg-background/50 px-2 py-1.5"><div className="text-foreground-subtle">{label}</div><div className={cn("mt-0.5 font-mono font-semibold", tone === "warning" ? "text-accent-amber" : tone === "negative" ? "text-accent-rose" : "text-foreground")}>{value}</div></div>;
 }
 
 function PortfolioMetric({
@@ -921,6 +1063,8 @@ function PositionEditor({
     </motion.div>
   );
 }
+
+const snapshotRepository = new LocalPortfolioSnapshotRepository(window.localStorage);
 
 function ResearchAssistPanel({
   loading,
