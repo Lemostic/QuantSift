@@ -35,7 +35,7 @@ export function TopBar({ appInfo, error }: TopBarProps) {
   const online = !error && appInfo != null;
 
   return (
-    <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-xl sm:px-6">
+    <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-border/70 bg-background/72 px-4 backdrop-blur-2xl sm:px-7">
       <motion.div
         key={location.pathname}
         initial={{ opacity: 0, x: -8 }}
@@ -43,7 +43,8 @@ export function TopBar({ appInfo, error }: TopBarProps) {
         transition={{ type: "spring", stiffness: 130, damping: 20 }}
         className="min-w-0"
       >
-        <div className="font-mono text-[9px] font-semibold text-primary">
+        <div className="flex items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_0_3px_var(--primary-glow)]" />
           {current.section} / 01
         </div>
         <div className="mt-1 truncate text-sm font-semibold text-foreground">

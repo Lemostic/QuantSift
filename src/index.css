@@ -187,8 +187,32 @@
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
     text-rendering: optimizeLegibility;
-    background-image: none;
+    background-image:
+      radial-gradient(
+        900px 420px at 100% -10%,
+        var(--ambient-blue),
+        transparent 68%
+      ),
+      radial-gradient(
+        720px 380px at -12% 108%,
+        var(--ambient-emerald),
+        transparent 66%
+      );
     transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(
+        900px 420px at 100% -10%,
+        var(--ambient-blue),
+        transparent 68%
+      ),
+      radial-gradient(
+        720px 380px at -12% 108%,
+        var(--ambient-emerald),
+        transparent 66%
+      );
   }
 
   /* Form controls */
@@ -204,6 +228,11 @@
   }
   button {
     border-radius: var(--radius-md);
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 
   /* Cursor states — explicit so WebView2 doesn't strip defaults. */

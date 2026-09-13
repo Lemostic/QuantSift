@@ -56,13 +56,13 @@ export function AppShell() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="flex h-[100dvh] min-h-[100dvh] w-screen overflow-hidden bg-background text-foreground"
+        className="relative flex h-[100dvh] min-h-[100dvh] w-screen overflow-hidden bg-background text-foreground"
       >
         <NavRail />
         <div className="flex flex-1 flex-col overflow-hidden">
           <TopBar appInfo={appInfo} error={backendError} />
           <main
-            className="flex-1 overflow-auto"
+            className="relative flex-1 overflow-auto"
             style={{ overscrollBehavior: "contain" }}
           >
             <Suspense fallback={<RouteLoadingState />}>

@@ -40,14 +40,14 @@ const WORKSPACE_NAV: NavItem[] = [
 
 export function NavRail() {
   return (
-    <aside className="relative flex h-full w-[68px] shrink-0 flex-col border-r border-border/80 bg-background-elevated/70 sm:w-[82px]">
-      <div className="grid h-[72px] place-items-center border-b border-border/70">
+    <aside className="relative flex h-full w-[72px] shrink-0 flex-col border-r border-border/70 bg-background/72 shadow-[1px_0_0_rgba(255,255,255,0.35)] backdrop-blur-2xl sm:w-[88px]">
+      <div className="grid h-[68px] place-items-center border-b border-border/70">
         <Tooltip>
           <TooltipTrigger asChild>
             <NavLink
               to="/"
               aria-label="QuantSift 研究工作台"
-              className="relative grid h-10 w-10 place-items-center rounded-md bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-transform active:scale-[0.96]"
+              className="relative grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-[0_8px_20px_-10px_var(--primary-glow),inset_0_1px_0_rgba(255,255,255,0.28)] transition-transform active:scale-[0.96]"
             >
               <Pulse size={22} weight="bold" />
               <motion.span
@@ -61,13 +61,13 @@ export function NavRail() {
         </Tooltip>
       </div>
 
-      <nav className="flex flex-1 flex-col items-center gap-2 px-2 py-4">
+      <nav className="flex flex-1 flex-col items-center gap-1.5 px-2.5 py-4">
         {WORKSPACE_NAV.map((item) => (
           <RailLink key={item.to} item={item} />
         ))}
       </nav>
 
-      <div className="border-t border-border/70 px-2 py-3">
+      <div className="border-t border-border/70 px-2.5 py-3">
         <RailLink
           item={{
             to: "/modules/preferences",
@@ -92,9 +92,9 @@ function RailLink({ item }: { item: NavItem }) {
           aria-label={item.label}
           className={({ isActive }) =>
             cn(
-              "group relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-md text-[9px] font-medium transition-colors active:scale-[0.98] sm:h-[56px]",
+              "group relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-medium transition-colors active:scale-[0.98] sm:h-[56px]",
               isActive
-                ? "bg-primary/[0.11] text-primary"
+                ? "bg-primary/[0.10] text-primary shadow-[inset_0_0_0_1px_var(--primary-glow)]"
                 : "text-foreground-subtle hover:bg-accent/70 hover:text-foreground",
             )
           }

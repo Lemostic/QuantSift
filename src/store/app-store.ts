@@ -256,7 +256,9 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       sidebarCollapsed: false,
       activeCategory: "all",
-      theme: "dark",
+      // Light-first default: an airy research canvas for new users. Existing
+      // persisted preferences continue to win through Zustand hydration.
+      theme: "light",
       recentModules: [],
       contentPadding: DEFAULT_PADDING,
       marketDataSource: "auto",
