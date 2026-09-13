@@ -46,17 +46,24 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-/* 指标配色：图例与图表线条共用同一套色值，保证所见即所注。 */
+/* 指标配色：图例与图表线条共用同一套色值，保证所见即所注。
+ *
+ * Main-pane lines intentionally use clearly separated hues.  Avoid reusing
+ * yellow for unrelated indicators: on a dense K-line chart, color is the
+ * fastest way for a beginner to map a legend item back to a line.
+ */
 export const CHART_COLORS = {
-  ma5: "#f0b90b",
-  ma20: "#3b82f6",
-  boll: "#c084fc",
-  macdDif: "#f0b90b",
-  macdDea: "#3b82f6",
-  kdjK: "#c084fc",
-  kdjD: "#fbbf24",
-  kdjJ: "#60a5fa",
-  rsi: "#f0b90b",
+  ma5: "#f97316",
+  ma20: "#2563eb",
+  bollUpper: "#7c3aed",
+  bollMid: "#db2777",
+  bollLower: "#0f766e",
+  macdDif: "#d97706",
+  macdDea: "#0891b2",
+  kdjK: "#7c3aed",
+  kdjD: "#e11d48",
+  kdjJ: "#16a34a",
+  rsi: "#ea580c",
   up: "#22c58b",
   down: "#ef5350",
 } as const;
@@ -439,12 +446,16 @@ function LegendItem({
   value,
   indicatorKey,
   reading,
+  swatchStyle = "solid",
+  swatches,
 }: {
   color: string;
   label: string;
   value: number | string | null;
   indicatorKey?: keyof typeof INDICATOR_GUIDES;
   reading?: IndicatorReading | null;
+  swatchStyle?: "solid" | "dashed" | "dotted";
+  swatches?: Array<{ color: string; label: string }>;
 }) {
   if (value === null) return null;
   const formatted =
@@ -453,7 +464,31 @@ function LegendItem({
     indicatorKey !== undefined ? INDICATOR_GUIDES[indicatorKey] : undefined;
   const content = (
     <span className="inline-flex min-w-0 max-w-full flex-wrap cursor-help items-center gap-1 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
-      <i className="inline-block h-[3px] w-3 rounded-full" style={{ background: color }} />
+      {swatches ? (
+        <span className="inline-flex items-center gap-1" aria-label={`${label}各线颜色`}>
+          {swatches.map((swatch) => (
+            <span
+              key={swatch.label}
+              className="inline-flex items-center gap-0.5 font-mono text-[8px] font-semibold"
+              style={{ color: swatch.color }}
+              title={`${label}${swatch.label}`}
+            >
+              <i
+                aria-hidden
+                className="inline-block h-0 w-3.5 border-t-2"
+                style={{ borderColor: swatch.color, borderStyle: swatchStyle }}
+              />
+              {swatch.label}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <i
+          aria-hidden
+          className="inline-block h-0 w-3.5 border-t-2"
+          style={{ borderColor: color, borderStyle: swatchStyle }}
+        />
+      )}
       <span className="text-foreground-muted">{label}</span>
       <strong className="break-words">{formatted}</strong>
     </span>
@@ -530,7 +565,19 @@ function LegendBar({ bars }: { bars: DailyBar[] }) {
       </IndicatorTooltip>
       <LegendItem color={CHART_COLORS.ma5} label="MA5" value={stats.ma5} indicatorKey="ma5" reading={ma5Reading} />
       <LegendItem color={CHART_COLORS.ma20} label="MA20" value={stats.ma20} indicatorKey="ma20" reading={ma20Reading} />
-      <LegendItem color={CHART_COLORS.boll} label="BOLL" value={`${stats.bollUpper ?? "--"} / ${stats.bollLower ?? "--"}`} indicatorKey="boll" reading={bollReading} />
+      <LegendItem
+        color={CHART_COLORS.bollMid}
+        label="BOLL"
+        value={`上 ${stats.bollUpper ?? "--"} · 中 ${stats.bollMid ?? "--"} · 下 ${stats.bollLower ?? "--"}`}
+        indicatorKey="boll"
+        reading={bollReading}
+        swatchStyle="dashed"
+        swatches={[
+          { color: CHART_COLORS.bollUpper, label: "上" },
+          { color: CHART_COLORS.bollMid, label: "中" },
+          { color: CHART_COLORS.bollLower, label: "下" },
+        ]}
+      />
       <LegendItem color={CHART_COLORS.macdDif} label="MACD" value={`${stats.macdDif ?? "--"} · ${stats.macdDea ?? "--"} · ${stats.macdHist ?? "--"}`} indicatorKey="macd" reading={macdReading} />
       <LegendItem color={CHART_COLORS.kdjK} label="KDJ" value={`${stats.kdjK ?? "--"} · ${stats.kdjD ?? "--"} · ${stats.kdjJ ?? "--"}`} indicatorKey="kdj" reading={kdjReading} />
       <LegendItem color={CHART_COLORS.rsi} label="RSI" value={stats.rsi} indicatorKey="rsi" reading={rsiReading} />
@@ -820,9 +867,9 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       paneId: "candle_pane",
       styles: {
         lines: [
-          { color: CHART_COLORS.boll },
-          { color: CHART_COLORS.boll },
-          { color: CHART_COLORS.boll },
+          { color: CHART_COLORS.bollUpper },
+          { color: CHART_COLORS.bollMid },
+          { color: CHART_COLORS.bollLower },
         ],
       },
     } as never);
