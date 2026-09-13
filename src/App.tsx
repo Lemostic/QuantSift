@@ -32,6 +32,8 @@ const IntelligencePage = lazy(() =>
     default: module.IntelligencePage,
   })),
 );
+const ReplayPage = lazy(() => import("@/routes/replay-page").then((module) => ({ default: module.ReplayPage })));
+const ExperimentsPage = lazy(() => import("@/routes/experiments-page").then((module) => ({ default: module.ExperimentsPage })));
 const GlossaryPage = lazy(() =>
   import("@/routes/glossary-page").then((module) => ({
     default: module.GlossaryPage,
@@ -58,6 +60,8 @@ const router = createBrowserRouter([
       { path: "portfolio", element: <PortfolioPage /> },
       { path: "backtest", element: <BacktestPage /> },
       { path: "intelligence", element: <IntelligencePage /> },
+      { path: "replay", element: <ReplayPage /> },
+      { path: "experiments", element: <ExperimentsPage /> },
       { path: "glossary", element: <GlossaryPage /> },
       { path: "scans", element: <ScansPage /> },
       { path: "alerts", element: <AlertsPage /> },

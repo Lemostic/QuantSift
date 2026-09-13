@@ -379,6 +379,19 @@ Acceptance criteria:
 
 ## Later Slices
 
+## Slice 16: Research Evidence Chain and Factor Lab (v1.0)
+
+Status: implemented as the first 1.0 vertical slice.
+
+Goal: turn each A-share/public-fund judgement into a replayable, verifiable and reviewable local evidence chain.
+
+Deliverables:
+
+- Signal Replay timeline combining prefix-only recommendation history with evidence metadata and 1/5/20 trading-day outcomes.
+- Local decision cards for adopted/ignored/review-later judgements and Markdown export without credentials.
+- Personal Factor Lab with no-code weight/threshold/holding-period controls, deterministic experiment metrics and immutable saved versions.
+- Lazy `/replay` and `/experiments` routes with compact, loading, empty and insufficient-data states.
+
 ## Slice 14: Multi-timeframe Position Guardrails (v0.8.0)
 
 Status: implemented.
