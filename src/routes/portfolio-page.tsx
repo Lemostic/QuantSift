@@ -533,6 +533,7 @@ function PortfolioDecisionCenter({
         <p className="mt-2 text-[9px] leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
         <div className="mt-3 flex gap-1.5"><Button size="sm" onClick={onSaveSnapshot} disabled={!stress || snapshots.length === 0}>保存快照</Button><Button size="sm" variant="outline" onClick={() => void copySnapshot()} disabled={!selectedSnapshot}><Copy size={13} />复制 Markdown</Button></div>
         <div className="mt-3 max-h-20 space-y-1 overflow-y-auto">{savedSnapshots.length === 0 ? <div className="text-[9px] text-foreground-subtle">还没有保存的快照</div> : savedSnapshots.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 text-[9px]"><button type="button" onClick={() => onSelectSnapshot(item)} className={cn("truncate text-left hover:text-primary", selectedSnapshot?.id === item.id && "text-primary")}>{item.asOfDate ?? "未知日期"} · {item.stress.scenario.label}</button><button type="button" onClick={() => onDeleteSnapshot(item.id)} className="text-foreground-subtle hover:text-accent-rose" aria-label="删除研究快照"><Trash size={12} /></button></div>)}</div>
+        {selectedSnapshot && <pre aria-label="研究快照内容" className="mt-2 max-h-28 overflow-auto rounded border border-border/60 bg-background/70 p-2 whitespace-pre-wrap text-[8px] leading-3 text-foreground-muted">{snapshotToMarkdown(selectedSnapshot)}</pre>}
       </div>
     </section>
   );
