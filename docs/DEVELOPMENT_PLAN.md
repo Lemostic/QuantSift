@@ -379,6 +379,39 @@ Acceptance criteria:
 
 ## Later Slices
 
+## Slice 14: Multi-timeframe Position Guardrails (v0.8.0)
+
+Status: implemented.
+
+Goal: make an existing position review actionable without turning it into an
+execution terminal. The position inspector now combines daily/weekly/monthly
+trend alignment with the existing ATR-based risk-budget calculator.
+
+Deliverables:
+
+- Fetch a deterministic 120-bar context for the selected holding through the
+  configured `MarketDataProvider`.
+- Render daily, weekly and monthly trend/momentum snapshots and an explicit
+  alignment label (resonance, conflict, or confirmation pending).
+- Show ATR14, risk-budget position ceiling and 2R reference target using the
+  user's stop-loss review threshold.
+- Keep provider failures non-destructive: the editor remains usable and shows
+  an insufficient-data state; no position record is changed.
+
+Public seams reused:
+
+- `buildMultiTimeframeSnapshots`
+- `buildPositionSizing`
+
+Acceptance criteria:
+
+- A selected position shows all three timeframe states with the recommendation
+  market date and no future-bar look-ahead.
+- Position sizing is bounded by the existing risk budget and max-position
+  guardrails and is clearly labelled as research-only.
+- Empty, loading and provider-error states do not block editing or saving.
+- `pnpm test`, `pnpm lint`, `pnpm build`, and `pnpm tauri build` pass.
+
 - SQLite adapter for `BarCacheStore` and cache size management.
 - OS startup/background scheduling.
 - Provider-specific SMS adapters after selecting a vendor and confirming terms.

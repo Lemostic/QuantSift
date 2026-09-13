@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import { configuredProvider } from "@/data/provider-registry";
 import { loadRecommendations } from "@/data/recommendation-service";
-import type { Instrument, Recommendation } from "@/quant/types";
+import type { DailyBar, Instrument, Recommendation } from "@/quant/types";
 import { usePortfolio } from "@/portfolio/use-portfolio";
 import { useWatchlist } from "@/watchlist/use-watchlist";
 import {
@@ -37,6 +37,8 @@ import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
+import { buildPositionSizing, type PositionSizingPlan } from "@/quant/position-sizing";
+import { buildMultiTimeframeSnapshots, type TimeframeSnapshot } from "@/quant/multi-timeframe";
 
 const riskMeta: Record<
   PositionRiskSignal,
@@ -583,6 +585,8 @@ function PositionEditor({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Instrument[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [analysisBars, setAnalysisBars] = useState<DailyBar[]>([]);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
   const selectedInstrument = instruments.find(
     (item) => item.id === draft.instrumentId,
   );
@@ -633,6 +637,43 @@ function PositionEditor({
   const pickerCandidates =
     searchQuery.trim().length > 0 ? searchResults : instruments;
   const recommendation = recommendations.get(draft.instrumentId);
+  useEffect(() => {
+    if (!draft.instrumentId || !recommendation) {
+      setAnalysisBars([]);
+      return;
+    }
+    let cancelled = false;
+    setAnalysisLoading(true);
+    configuredProvider()
+      .getDailyBars(draft.instrumentId, 120)
+      .then((bars) => {
+        if (!cancelled) setAnalysisBars(bars);
+      })
+      .catch(() => {
+        if (!cancelled) setAnalysisBars([]);
+      })
+      .finally(() => {
+        if (!cancelled) setAnalysisLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.instrumentId, recommendation]);
+
+  const sizingPlan = useMemo<PositionSizingPlan | null>(() => {
+    if (!recommendation || analysisBars.length === 0 || recommendation.price <= 0) {
+      return null;
+    }
+    return buildPositionSizing({
+      bars: analysisBars,
+      currentPrice: recommendation.price,
+      stopLossPrice: recommendation.price * (1 - draft.stopLossPct / 100),
+    });
+  }, [analysisBars, draft.stopLossPct, recommendation]);
+  const timeframeSnapshots = useMemo<ReturnType<typeof buildMultiTimeframeSnapshots> | null>(
+    () => (analysisBars.length > 0 ? buildMultiTimeframeSnapshots(analysisBars) : null),
+    [analysisBars],
+  );
   const preview =
     recommendation && draft.quantity > 0 && draft.averageCost > 0
       ? buildPositionSnapshot(
@@ -780,6 +821,15 @@ function PositionEditor({
           />
         </div>
 
+        {draft.instrumentId && recommendation && (
+          <ResearchAssistPanel
+            loading={analysisLoading}
+            sizing={sizingPlan}
+            snapshots={timeframeSnapshots}
+            asOfDate={recommendation.asOfDate}
+          />
+        )}
+
         <label className="block">
           <span className="text-[10px] font-medium">建仓日期</span>
           <input
@@ -869,6 +919,94 @@ function PositionEditor({
         </Button>
       </div>
     </motion.div>
+  );
+}
+
+function ResearchAssistPanel({
+  loading,
+  sizing,
+  snapshots,
+  asOfDate,
+}: {
+  loading: boolean;
+  sizing: PositionSizingPlan | null;
+  snapshots: ReturnType<typeof buildMultiTimeframeSnapshots> | null;
+  asOfDate: string;
+}) {
+  const trendLabel: Record<TimeframeSnapshot["trend"], string> = {
+    up: "上行",
+    down: "下行",
+    range: "震荡",
+  };
+  const alignmentLabel = snapshots
+    ? ({
+        all_up: "多周期共振向上",
+        all_down: "多周期共振向下",
+        mixed: "多周期信号分歧",
+        weekly_up_only: "周线偏强，等待日线确认",
+        weekly_down_only: "周线偏弱，控制风险",
+      } as const)[snapshots.alignment]
+    : null;
+
+  return (
+    <section className="space-y-2 rounded-md border border-primary/20 bg-primary/[0.025] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <div className="font-mono text-[8px] font-semibold text-primary">0.8 / DECISION ASSIST</div>
+          <h3 className="mt-0.5 text-[11px] font-semibold">多周期共振与风险预算</h3>
+        </div>
+        <span className="font-mono text-[8px] text-foreground-subtle">{asOfDate}</span>
+      </div>
+
+      {loading ? (
+        <div className="h-16 animate-pulse rounded bg-muted/50" aria-label="正在加载多周期分析" />
+      ) : !sizing || !snapshots ? (
+        <p className="text-[9px] leading-4 text-foreground-muted">
+          暂无足够行情计算 ATR 与多周期趋势，保存持仓后仍可稍后重试。
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(["daily", "weekly", "monthly"] as const).map((timeframe) => {
+              const snapshot = snapshots[timeframe];
+              return (
+                <div key={timeframe} className="rounded border border-border/60 bg-background/55 px-2 py-1.5">
+                  <div className="font-mono text-[8px] text-foreground-subtle">
+                    {timeframe === "daily" ? "日线" : timeframe === "weekly" ? "周线" : "月线"}
+                  </div>
+                  <div className={cn(
+                    "mt-0.5 text-[10px] font-semibold",
+                    snapshot.trend === "up" ? "text-accent-emerald" : snapshot.trend === "down" ? "text-accent-rose" : "text-foreground-muted",
+                  )}>
+                    {trendLabel[snapshot.trend]}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[8px] text-foreground-subtle">
+                    动量 {snapshot.momentumUp ? "↑" : "↓"} · {snapshot.trendScore > 0 ? "+" : ""}{snapshot.trendScore}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between gap-2 border-l-2 border-primary/60 px-2 text-[9px]">
+            <span className="font-medium">{alignmentLabel}</span>
+            <span className="font-mono text-primary">ATR14 {sizing.atr14.toFixed(2)}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[9px]">
+            <div>
+              <div className="text-foreground-subtle">建议仓位上限</div>
+              <div className="mt-0.5 font-mono text-sm font-semibold text-primary">{sizing.recommendedPositionPct.toFixed(1)}%</div>
+            </div>
+            <div>
+              <div className="text-foreground-subtle">1R 目标价</div>
+              <div className="mt-0.5 font-mono text-sm font-semibold">¥{sizing.oneRTarget.toFixed(2)}</div>
+            </div>
+          </div>
+          <p className="text-[8px] leading-4 text-foreground-subtle">
+            以单笔账户风险 2%、止损复核线和近 14 日 ATR 估算；这是研究预算，不是下单指令。
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
