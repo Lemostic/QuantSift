@@ -64,6 +64,7 @@ export const CHART_COLORS = {
   kdjD: "#e11d48",
   kdjJ: "#16a34a",
   rsi: "#ea580c",
+  secondary: "#94a3b8",
   up: "#22c58b",
   down: "#ef5350",
 } as const;
@@ -765,7 +766,9 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       styles: mode === "dark" ? "quantsift-dark" : "quantsift-light",
       layout: {
         barSpaceLimit: { min: 4, max: 160 },
-        pane: { minHeight: 60, dragEnabled: true },
+        // Keep the main price pane dominant while still fitting the volume
+        // and momentum panes inside the compact workbench card.
+        pane: { minHeight: 46, dragEnabled: true },
         yAxis: {
           position: "right",
           inside: false,
@@ -829,12 +832,25 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       paneId: "candle_pane",
       styles: { lines: [{ color: CHART_COLORS.ma20 }] },
     } as never);
-    chart.createIndicator("VOL");
+    chart.createIndicator({
+      name: "VOL",
+      paneId: "volume_pane",
+      styles: {
+        bars: [
+          {
+            upColor: CHART_COLORS.up,
+            downColor: CHART_COLORS.down,
+            noChangeColor: CHART_COLORS.secondary,
+          },
+        ],
+      },
+    } as never);
 
     // MACD sub-pane (12, 26, 9)
     chart.createIndicator({
       name: "MACD",
       calcParams: [12, 26, 9],
+      paneId: "macd_pane",
       styles: {
         lines: [{ color: CHART_COLORS.macdDif }, { color: CHART_COLORS.macdDea }],
       },
@@ -844,6 +860,7 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
     chart.createIndicator({
       name: "KDJ",
       calcParams: [9, 3, 3],
+      paneId: "kdj_pane",
       styles: {
         lines: [
           { color: CHART_COLORS.kdjK },
@@ -857,6 +874,7 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
     chart.createIndicator({
       name: "RSI",
       calcParams: [14],
+      paneId: "rsi_pane",
       styles: { lines: [{ color: CHART_COLORS.rsi }] },
     } as never);
 
@@ -873,6 +891,31 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
         ],
       },
     } as never);
+
+    // klinecharts otherwise gives every indicator pane its default height,
+    // which compresses the candle pane into a misleading thumbnail and can
+    // push the volume bars below the workbench viewport. Use one shared,
+    // deterministic allocation for both the workbench and the dialog.
+    const axisHeight = 18;
+    const chartHeight = Math.max(height - axisHeight, 240);
+    const candlePaneHeight = Math.round(chartHeight * 0.55);
+    const indicatorPaneHeight = Math.max(
+      46,
+      Math.floor((chartHeight - candlePaneHeight) / 4),
+    );
+    for (const [id, order] of [
+      ["candle_pane", 0],
+      ["volume_pane", 1],
+      ["macd_pane", 2],
+      ["kdj_pane", 3],
+      ["rsi_pane", 4],
+    ] as const) {
+      chart.setPaneOptions({
+        id,
+        order,
+        height: id === "candle_pane" ? candlePaneHeight : indicatorPaneHeight,
+      });
+    }
 
     // ── Key-point marker circles ─────────────────────────────────
     for (const point of visibleKeyPoints) {

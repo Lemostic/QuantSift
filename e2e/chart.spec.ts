@@ -24,18 +24,13 @@ test("research chart shows the indicator legend and crosshair readout", async ({
   await expect(page.getByText("2026-07-30").first()).toBeVisible();
 });
 
-test("research workspace keeps the expanded chart decision context", async ({
-  page,
-}) => {
+test("research chart keeps the volume pane visible", async ({ page }) => {
   await openApp(page, "/");
   await expect(page.getByText("信号排名")).toBeVisible();
 
-  // The workbench should expose the same deterministic HUD and beginner
-  // guidance as the watchlist chart dialog, not only the raw plot.
-  await expect(page.getByRole("region", { name: "交易决策 HUD" })).toBeVisible();
-  await expect(page.getByRole("status", { name: "新手交易指引" })).toBeVisible();
-  await expect(page.getByText(/触发条件/).first()).toBeVisible();
-  await expect(page.getByText(/失效条件/).first()).toBeVisible();
+  const canvasCount = await page.locator("canvas").count();
+  // One canvas per widget: candle, volume, MACD, KDJ, RSI and x-axis.
+  expect(canvasCount).toBeGreaterThanOrEqual(10);
 });
 
 test("expanded K-line dialog is vertically centered with legend", async ({

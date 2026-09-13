@@ -46,11 +46,7 @@ import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
 import { ProfessionalMarketChart } from "@/components/market-chart/professional-market-chart";
 import { buildKeyPoints } from "@/quant/key-points";
-import { buildBeginnerSignal } from "@/quant/beginner-signal";
-import { buildTradingHeader } from "@/quant/trading-header";
 import { useAppStore } from "@/store/app-store";
-import { BeginnerSignalCard } from "@/components/market-chart/beginner-signal-card";
-import { TradingHeaderCard } from "@/components/market-chart/trading-header-card";
 
 const signalMeta: Record<
   RecommendationSignal,
@@ -279,37 +275,6 @@ export function HomePage() {
         : null,
     [chartBars, selected],
   );
-  // Keep the workbench's decision context in lockstep with the expanded
-  // watchlist chart. The chart itself is shared; these two deterministic
-  // summaries prevent the compact page from hiding the most useful guidance.
-  const beginnerSignal = useMemo(
-    () =>
-      selected && chartBars.length >= 21
-        ? buildBeginnerSignal({
-            instrument: selected.instrument,
-            bars: chartBars,
-            recommendation: selected,
-            buyMarkers: markers,
-            sellMarkers,
-            keyPoints,
-          })
-        : null,
-    [chartBars, keyPoints, markers, selected, sellMarkers],
-  );
-  const tradingHeader = useMemo(
-    () =>
-      selected && beginnerSignal
-        ? buildTradingHeader({
-            instrument: selected.instrument,
-            bars: chartBars,
-            recommendation: selected,
-            intelligence,
-            beginnerSignal,
-          })
-        : null,
-    [beginnerSignal, chartBars, intelligence, selected],
-  );
-
   return (
     <div
       className={cn(
@@ -412,8 +377,6 @@ export function HomePage() {
                 sellMarkers={visibleSellMarkers}
                 keyPoints={keyPoints}
                 aiDeepEnabled={keyPointSetting.aiDeep}
-                tradingHeader={tradingHeader}
-                beginnerSignal={beginnerSignal}
                 loading={chartLoading}
                 range={range}
                 onRangeChange={setRange}
@@ -613,8 +576,6 @@ function ChartWorkspace({
   sellMarkers,
   keyPoints,
   aiDeepEnabled,
-  tradingHeader,
-  beginnerSignal,
   loading,
   range,
   onRangeChange,
@@ -626,8 +587,6 @@ function ChartWorkspace({
   sellMarkers: ReturnType<typeof buildSellTimingMarkers>;
   keyPoints: ReturnType<typeof buildKeyPoints>;
   aiDeepEnabled: boolean;
-  tradingHeader: ReturnType<typeof buildTradingHeader>;
-  beginnerSignal: ReturnType<typeof buildBeginnerSignal> | null;
   loading: boolean;
   range: 7 | 20 | 30 | 60 | 120;
   onRangeChange: (range: 7 | 20 | 30 | 60 | 120) => void;
@@ -713,20 +672,16 @@ function ChartWorkspace({
       {loading ? (
         <div className="h-[320px] bg-muted/55 shimmer sm:h-[390px]" aria-label="正在加载 K 线" />
       ) : bars.length > 0 ? (
-        <>
-          {tradingHeader && <TradingHeaderCard view={tradingHeader} />}
-          {beginnerSignal && <BeginnerSignalCard signal={beginnerSignal} />}
-          <ProfessionalMarketChart
-            bars={bars}
-            markers={markers}
-            sellMarkers={sellMarkers}
-            keyPoints={keyPoints}
-            instrument={recommendation.instrument}
-            aiDeepEnabled={aiDeepEnabled}
-            height={460}
-            className="[&>div:last-child]:max-sm:!h-[320px]"
-          />
-        </>
+        <ProfessionalMarketChart
+          bars={bars}
+          markers={markers}
+          sellMarkers={sellMarkers}
+          keyPoints={keyPoints}
+          instrument={recommendation.instrument}
+          aiDeepEnabled={aiDeepEnabled}
+          height={460}
+          className="[&>div:last-child]:max-sm:!h-[320px]"
+        />
       ) : (
         <div className="grid h-[320px] place-items-center text-xs text-foreground-muted sm:h-[460px]">
           暂无可用日线行情
