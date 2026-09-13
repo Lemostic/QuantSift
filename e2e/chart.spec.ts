@@ -110,3 +110,19 @@ test("crosshair readout stays outside the plot and can collapse", async ({
   await expect(readoutButton).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText(/开\s+\d+\.\d+/).first()).not.toBeVisible();
 });
+
+test("chart exposes explicit golden and death cross guidance", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  await expect(page.getByText("金叉 · 关注买入").first()).toBeVisible();
+  await expect(page.getByText("死叉 · 关注卖出").first()).toBeVisible();
+  await expect(
+    page.getByText("等待收盘站稳并有成交量配合，再考虑分批观察。").first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText("检查支撑是否失守，再考虑减仓或退出。").first(),
+  ).toBeVisible();
+});

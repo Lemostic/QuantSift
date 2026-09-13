@@ -1,6 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { CaretDown, CaretUp, EyeSlash } from "@phosphor-icons/react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  CaretDown,
+  CaretUp,
+  EyeSlash,
+} from "@phosphor-icons/react";
 import {
   init,
   dispose,
@@ -15,8 +21,13 @@ import {
 import type { DailyBar, Instrument } from "@/quant/types";
 import type { BuyTimingMarker, SellTimingMarker } from "@/quant/buy-timing";
 import { buildBuyTimingMarkers, buildSellTimingMarkers } from "@/quant/buy-timing";
+import {
+  buildMovingAverageCrossSignals,
+} from "@/quant/ma-cross";
+import type { MovingAverageCrossSignal } from "@/quant/ma-cross";
 import type { KeyPoint } from "@/quant/key-points";
 import { computeFillBarSpace, computeLegendStats, filterBarsUpToToday } from "@/quant/indicators";
+import { cn } from "@/lib/utils";
 import { KeyPointPanel } from "./key-point-panel";
 import {
   INDICATOR_GUIDES,
@@ -441,10 +452,10 @@ function LegendItem({
   const guide =
     indicatorKey !== undefined ? INDICATOR_GUIDES[indicatorKey] : undefined;
   const content = (
-    <span className="flex shrink-0 cursor-help items-center gap-1 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
+    <span className="inline-flex min-w-0 max-w-full flex-wrap cursor-help items-center gap-1 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
       <i className="inline-block h-[3px] w-3 rounded-full" style={{ background: color }} />
       <span className="text-foreground-muted">{label}</span>
-      <strong>{formatted}</strong>
+      <strong className="break-words">{formatted}</strong>
     </span>
   );
   if (!guide) return content;
@@ -495,7 +506,8 @@ function LegendBar({ bars }: { bars: DailyBar[] }) {
   const amplitudeReading = readAmplitude(amplitudePct);
 
   return (
-    <div className="flex h-9 items-center gap-x-3 gap-y-0 overflow-x-auto whitespace-nowrap border-b border-border/70 bg-background-elevated/75 px-3 font-mono text-[10px] text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
+    <div className="border-b border-border/70 bg-background-elevated/75 px-3 py-2 font-mono text-[9px] leading-4 text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <span className="shrink-0">{stats.tradeDate}</span>
       <span
         className="shrink-0 text-[11px] font-semibold"
@@ -525,6 +537,7 @@ function LegendBar({ bars }: { bars: DailyBar[] }) {
       <span className="shrink-0 text-foreground-subtle">
         量 <strong>{formatVolume(stats.volume)}</strong>
       </span>
+      </div>
     </div>
   );
 }
@@ -585,6 +598,49 @@ function CrosshairReadoutBar({
   );
 }
 
+function CrossSignalGuide({
+  signals,
+}: {
+  signals: MovingAverageCrossSignal[];
+}) {
+  const latest = signals.at(-1);
+  return (
+    <div className="grid gap-px border-b border-border/70 bg-border sm:grid-cols-2">
+      <div className="bg-accent-emerald/[0.055] px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-accent-emerald">
+          <ArrowUpRight size={13} weight="bold" />
+          金叉 · 关注买入
+        </div>
+        <p className="mt-1 text-[9px] leading-4 text-foreground-muted">
+          MA5 上穿 MA20。等待收盘站稳并有成交量配合，再考虑分批观察。
+        </p>
+      </div>
+      <div className="bg-accent-rose/[0.055] px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-accent-rose">
+          <ArrowDownRight size={13} weight="bold" />
+          死叉 · 关注卖出
+        </div>
+        <p className="mt-1 text-[9px] leading-4 text-foreground-muted">
+          MA5 下穿 MA20。检查支撑是否失守，再考虑减仓或退出。
+        </p>
+      </div>
+      {latest && (
+        <div
+          className={cn(
+            "border-t border-border/60 bg-background-elevated/65 px-3 py-1.5 text-[9px] sm:col-span-2",
+            latest.kind === "golden_cross"
+              ? "text-accent-emerald"
+              : "text-accent-rose",
+          )}
+        >
+          最近交叉：{latest.tradeDate} · {latest.title} · {latest.action}
+          <span className="ml-2 text-foreground-subtle">{latest.detail}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
@@ -618,6 +674,10 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
   const [activeTradeDate, setActiveTradeDate] = useState<string | null>(null);
   // 默认展开，但位于图外且可一键收起，既保留新手需要的 OHLC 读数，也不遮挡走势。
   const [readoutExpanded, setReadoutExpanded] = useState(true);
+  const crossSignals = useMemo(
+    () => buildMovingAverageCrossSignals(sortedBars),
+    [sortedBars],
+  );
   /** 只标记可见窗口内的关键点。 */
   const visibleKeyPoints = useMemo(
     () =>
@@ -702,6 +762,9 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
     // Use external markers or compute from bars
     const markers = externalMarkers ?? buildBuyTimingMarkers(sortedBars);
     const sellMarkers = externalSellMarkers ?? buildSellTimingMarkers(sortedBars);
+    const visibleCrossSignals = crossSignals.filter((signal) =>
+      sortedBars.some((bar) => bar.tradeDate === signal.tradeDate),
+    );
 
     // Set barSpace explicitly after data is loaded (override layout auto)
     applyFill();
@@ -870,6 +933,39 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       }
     }
 
+    // Dedicated MA crossover labels stay visible even when key-point ranking
+    // trims other events. They are explicit watch/confirmation signals.
+    for (const signal of visibleCrossSignals) {
+      const isGolden = signal.kind === "golden_cross";
+      const color = isGolden ? "#22c58b" : "#f43f5e";
+      chart.createOverlay({
+        name: "simpleAnnotation",
+        groupId: "ma_cross_signals",
+        paneId: "candle_pane",
+        points: [{ timestamp: toTimestamp(signal.tradeDate), value: signal.price }],
+        extendData: signal.title + " · " + signal.action,
+        styles: {
+          polygon: {
+            color,
+            borderColor: color,
+            borderSize: 1,
+            style: "fill",
+          },
+          line: {
+            color: isGolden ? "rgba(34,197,139,0.92)" : "rgba(244,63,94,0.92)",
+            style: "solid",
+            size: 2,
+          },
+          text: {
+            color,
+            size: 11,
+            family: '"Geist Mono Variable", monospace',
+            weight: "700",
+          },
+        } as any,
+      });
+    }
+
     // Resize handling —— 重算铺满间距
     const ro = new ResizeObserver(() => applyFill());
     ro.observe(container);
@@ -884,7 +980,7 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       dispose(container);
       chartRef.current = null;
     };
-  }, [klineData, mode, bars, height, barCount, visibleKeyPoints]);
+  }, [klineData, mode, bars, height, barCount, visibleKeyPoints, crossSignals]);
 
   const readoutBar = useMemo(
     () =>
@@ -917,6 +1013,7 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
         expanded={readoutExpanded}
         onToggle={() => setReadoutExpanded((value) => !value)}
       />
+      <CrossSignalGuide signals={crossSignals} />
       <div className="relative overflow-hidden">
         <div ref={containerRef} className="w-full" style={{ height }} />
         {activeKeyPoint && instrument && (
