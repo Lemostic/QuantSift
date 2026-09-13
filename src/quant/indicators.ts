@@ -189,14 +189,14 @@ export function filterBarsUpToToday(
 
 /**
  * 计算让 K 线精确铺满容器宽度的 barSpace：
- * space = (容器宽 - Y 轴预留 - 右缘留白) / 根数，并夹在 [min, max] 内。
- * 铺满后最后一根 K 线紧贴右缘，时间轴不会延伸出未来日期。
+ * space = (容器宽 - Y 轴预留) / 根数，并夹在 [min, max] 内。
+ * 图表实例同时关闭右侧 offset，最后一根 K 线的边缘正好落在价格轴前。
  */
 export function computeFillBarSpace(
   containerWidth: number,
   barCount: number,
   yAxisReserve = 68,
-  edgePadding = 8,
+  edgePadding = 0,
   minSpace = 4,
   maxSpace = 160,
 ): number {

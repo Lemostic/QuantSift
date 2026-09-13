@@ -95,3 +95,18 @@ test("legend indicators expose interactive hover triggers with focus", async ({
     { timeout: 5_000 },
   );
 });
+
+test("crosshair readout stays outside the plot and can collapse", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  await expect(page.getByText("十字光标读数").first()).toBeVisible();
+  const readoutButton = page.getByText("十字光标读数").first().locator("..");
+  await expect(readoutButton.getByText(/展开|收起/)).toBeVisible();
+
+  await readoutButton.click();
+  await expect(readoutButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText(/开\s+\d+\.\d+/).first()).not.toBeVisible();
+});

@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { CaretDown, CaretUp, EyeSlash } from "@phosphor-icons/react";
 import {
   init,
   dispose,
@@ -198,7 +199,9 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
         },
       },
       tooltip: {
-        showRule: "follow_cross",
+        // K 线内置 tooltip 会固定在右上角，容易遮挡走势；读数移到图外
+        // 的可折叠条中，由 React 负责展示和无障碍交互。
+        showRule: "none",
         showType: "standard",
         offsetLeft: 8,
         offsetTop: 8,
@@ -236,7 +239,7 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       texts: [],
       lastValueMark: { show: false, text: { show: false } as any },
       tooltip: {
-        showRule: "follow_cross",
+        showRule: "none",
         features: [],
         title: { show: true, showName: true, showParams: true } as any,
         legend: {
@@ -535,44 +538,49 @@ function formatVolume(volume: number): string {
 /* ------------------------------------------------------------------ */
 /*  Crosshair readout                                                 */
 /* ------------------------------------------------------------------ */
-function CrosshairReadout({
+function CrosshairReadoutBar({
   bar,
   changePct,
+  expanded,
+  onToggle,
 }: {
   bar: DailyBar | null;
   changePct: number | null;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   if (!bar) return null;
   const up = bar.close >= bar.open;
   const color = up ? CHART_COLORS.up : CHART_COLORS.down;
   return (
-    <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-md border border-border/60 bg-background-overlay/90 px-2.5 py-1.5 font-mono text-[9px] leading-4 text-foreground-muted shadow-diffusion-sm backdrop-blur-sm">
-      <div className="font-semibold text-foreground">
-        {bar.tradeDate}
-        {changePct !== null && (
-          <span className="ml-2" style={{ color: changePct >= 0 ? CHART_COLORS.up : CHART_COLORS.down }}>
-            {changePct >= 0 ? "+" : ""}
-            {changePct.toFixed(2)}%
-          </span>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <span>
-          开 <strong style={{ color }}>{bar.open.toFixed(3)}</strong>
+    <div className="border-b border-border/70 bg-background-elevated/65 px-3 py-1.5 font-mono text-[9px] text-foreground-muted">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground"
+      >
+        <EyeSlash size={12} className="shrink-0 text-foreground-subtle" />
+        <span className="text-foreground-subtle">十字光标读数</span>
+        <span className="font-semibold text-foreground">{bar.tradeDate}</span>
+        <span style={{ color }}>
+          收 {bar.close.toFixed(3)}
+          {changePct !== null && ` · ${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%`}
         </span>
-        <span>
-          高 <strong style={{ color: CHART_COLORS.up }}>{bar.high.toFixed(3)}</strong>
+        <span className="ml-auto flex items-center gap-1 text-[8px] text-foreground-subtle">
+          {expanded ? "收起" : "展开"}
+          {expanded ? <CaretUp size={11} /> : <CaretDown size={11} />}
         </span>
-        <span>
-          低 <strong style={{ color: CHART_COLORS.down }}>{bar.low.toFixed(3)}</strong>
-        </span>
-        <span>
-          收 <strong style={{ color }}>{bar.close.toFixed(3)}</strong>
-        </span>
-        <span>
-          量 <strong>{formatVolume(bar.volume)}</strong>
-        </span>
-      </div>
+      </button>
+      {expanded && (
+        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 leading-4">
+          <span>开 <strong style={{ color }}>{bar.open.toFixed(3)}</strong></span>
+          <span>高 <strong style={{ color: CHART_COLORS.up }}>{bar.high.toFixed(3)}</strong></span>
+          <span>低 <strong style={{ color: CHART_COLORS.down }}>{bar.low.toFixed(3)}</strong></span>
+          <span>收 <strong style={{ color }}>{bar.close.toFixed(3)}</strong></span>
+          <span>量 <strong>{formatVolume(bar.volume)}</strong></span>
+        </div>
+      )}
     </div>
   );
 }
@@ -608,6 +616,8 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
   const klineData = useMemo(() => barsToKLineData(sortedBars), [sortedBars]);
   /** 十字光标命中的 K 线；null 表示未悬停（回退显示最新一根）。 */
   const [activeTradeDate, setActiveTradeDate] = useState<string | null>(null);
+  // 默认展开，但位于图外且可一键收起，既保留新手需要的 OHLC 读数，也不遮挡走势。
+  const [readoutExpanded, setReadoutExpanded] = useState(true);
   /** 只标记可见窗口内的关键点。 */
   const visibleKeyPoints = useMemo(
     () =>
@@ -665,6 +675,9 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
 
     // barSpace 精确铺满容器（最后一根紧贴右缘，时间轴不会延伸出未来日期）。
     const applyFill = () => {
+      // klinecharts 默认会在最新数据右侧预留 80px 的未来空间。
+      // 对日频研究画布，这会让实际 K 线挤在左侧，必须显式归零。
+      chart.setOffsetRightDistance(0);
       chart.setBarSpace(
         computeFillBarSpace(container.clientWidth, klineData.length),
       );
@@ -898,9 +911,14 @@ export const ProfessionalMarketChart = memo(function ProfessionalMarketChart({
       className={className}
     >
       <LegendBar bars={sortedBars} />
-      <div className="relative">
+      <CrosshairReadoutBar
+        bar={readoutBar}
+        changePct={readoutChangePct}
+        expanded={readoutExpanded}
+        onToggle={() => setReadoutExpanded((value) => !value)}
+      />
+      <div className="relative overflow-hidden">
         <div ref={containerRef} className="w-full" style={{ height }} />
-        <CrosshairReadout bar={readoutBar} changePct={readoutChangePct} />
         {activeKeyPoint && instrument && (
           <KeyPointPanel
             point={activeKeyPoint}
