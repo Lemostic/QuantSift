@@ -460,3 +460,140 @@ Acceptance criteria:
 - SQLite adapter for `BarCacheStore` and cache size management.
 - OS startup/background scheduling.
 - Provider-specific SMS adapters after selecting a vendor and confirming terms.
+
+## Slice 17-24: Real-time Basis and Usability (v1.1.0)
+
+Status: planned (planning artifacts:
+`.trellis/tasks/09-19-v1-1-realtime-usability/`).
+
+Goal: make "real-time recommendation" actually real-time and honest about its
+basis, make signal accuracy measurable without letting it feed back into
+ranking, and remove the navigation/discovery gaps created by the v1.0 modules.
+
+Baseline defects this version fixes (all code-anchored in the task research):
+
+- Intraday smart scans read a cache frozen at the first fetch of the day:
+  `serveFreshFromCache: true` plus trading-day-granular freshness
+  (`maxStaleDays: 2`) means `daysOld = 0` for the rest of the session.
+- No live quote source exists in the Rust layer (daily kline + fund NAV only).
+- No A-share trading calendar (weekends only) and no lunch-break split: holidays
+  and the 11:30-13:00 break produce empty scan slots.
+- The last daily bar is treated as closed: price = last close, `asOfDate` =
+  today, with no basis disclosure anywhere in the UI.
+- Accuracy has no feedback loop: fixed factor weights, replay outcomes only
+  viewable per-instrument.
+- Command palette covers 7 routes and the top bar titles cover 6; both miss the
+  six v1.0 pages.
+
+Deliverables:
+
+- Slice 17 (quotes): native `market_get_quotes` with a free three-source chain
+  (EastMoney batch `ulist.np`, Tencent `qt.gtimg.cn`, Sina `hq.sinajs.cn` with
+  Referer), per-instrument failure isolation, `"-"`/suspension tolerance, OTC
+  funds labelled as NAV basis, and a `QuoteProvider` seam on
+  `MarketDataProvider`. A visibility- and session-aware ticker polls one batch
+  request by default every 30s with backoff.
+- Slice 18 (calendar): static CN holiday table, `isTradingDay`,
+  `marketPhaseAt` (pre-open / call auction / morning / lunch break / afternoon /
+  closed), intraday freshness dimension on `computeCacheFreshness` (optional
+  fourth argument, v1.0 behavior preserved), and lunch/holiday-aware
+  schedulers.
+- Slice 19 (basis): `composeSessionBars` builds the in-progress bar in memory
+  only; intraday refreshes never persist a provisional bar, so the cache keeps
+  the "closed bars only" invariant; recommendations carry
+  `priceBasis`/`sessionPhase`/`provisional`/`quoteAt` as optional fields; one
+  shared basis caption feeds HUD, cards, chart and AI sessions.
+- Slice 20 (ledger): local signal ledger keyed by instrument + trade date +
+  signal with in-place updates, alert dedupe upgraded to state transitions,
+  and a look-ahead-free scorecard (1/5/20-day hit rate, average return, payoff,
+  sample size; "insufficient" below 10 samples; benchmark slot reserved but
+  reported as unavailable in v1.1). A test asserts ranking and confidence are
+  identical with and without the scorecard.
+- Slice 21 (U1): single navigation registry driving NavRail, TopBar and the
+  command palette across all 13 routes, with grouping and keyword aliases.
+- Slice 22 (U2): pure-function "today inbox" aggregating actionable signals,
+  position risks, stale data, failed scans, alert backlog and pending AI
+  conclusions, replacing the static banner on the home page.
+- Slice 23 (U3): first-run wizard (source health check -> pick a working source
+  -> add instruments -> enable scans) with an offline-sample escape hatch and
+  no key handling whatsoever.
+- Slice 24 (U4): preferences reorganised into sections with deep links and a
+  settings search, without changing any existing label or control behavior.
+
+Public test seams:
+
+- `market_get_quotes` (Rust command) and the three quote parsers with recorded
+  fixtures
+- `isTradingDay`, `sessionsFor`, `marketPhaseAt`
+- `computeCacheFreshness` (extended), `refreshInstrumentCache` (persistence
+  invariant)
+- `composeSessionBars`
+- `LocalSignalLedgerRepository`, `buildSignalScorecard`
+- `buildTodayInbox`
+- navigation registry (`NAV_ROUTES`, `navTitleFor`, `searchNavRoutes`)
+
+Acceptance criteria:
+
+- Within an open session, a scheduled scan always evaluates the newest quote
+  rather than the morning cache snapshot.
+- A holiday or lunch break never produces a scan slot or an alert.
+- Provisional bars never reach the cache; closed-basis backtest, replay and
+  experiment results are unchanged (regression tests).
+- Repeated scans of the same conclusion in one session produce one ledger entry
+  and one alert; a signal flip produces a new one.
+- The scorecard never changes ordering or confidence (enforced by test).
+- Command palette and top bar cover all 13 routes; the home page opens with a
+  real action inbox; a fresh install gets a working first-run guide.
+- `pnpm test`, `pnpm lint`, `pnpm build`, `cargo test --lib`, `pnpm test:e2e`
+  and `pnpm tauri build` pass with a 1.1.0 installer under the release bundle.
+
+Deferred to v1.2:
+
+- Scorecard-driven confidence/weight calibration (v1.1 measures and displays
+  only, by explicit decision).
+- Index daily-bar series to compute benchmark excess return.
+- Minute bars / order-book depth.
+- SQLite `BarCacheStore` adapter, OS-level background scheduling.
+
+### Implementation notes (v1.1.0)
+
+Deliberate deviations from the planning drafts, recorded so later slices do not
+re-litigate them:
+
+- **Holiday table covers the verified 2026 year only.** The exchange publishes
+  the next year's arrangement each December, so 2024/2025/2027 are deliberately
+  absent rather than guessed. Outside `HOLIDAY_TABLE_COVERAGE` the calendar
+  degrades to the v1.0 weekend-only rule and reports
+  `calendarStatus: "needs_update"`; the verified closure list and its source URL
+  live in the task research file and in the `CN_HOLIDAYS` header.
+- **Trading-day freshness is now closure-aware.** `latestExpectedTradeDate` and
+  `tradingDaysBetween` skip verified closures, so a long holiday no longer
+  inflates the lag (e.g. 2026-10-05 inside the National Day closure resolves to
+  the 2026-09-30 trading day, `daysOld = 0`). The three-argument
+  `computeCacheFreshness` contract is preserved for closure-free ranges, and the
+  four or five pre-existing assertions that encoded the old closure-blind
+  numbers were retargeted onto closure-free spans.
+- **Quote sources normalise units.** Tencent omits change fields in some
+  responses (derived from last/previous close when absent) and reports turnover
+  in 万元 (converted to 元); Sina reports volume in shares (converted to 手) and
+  never returns change fields (always derived). A cross-source test asserts the
+  three parsers agree on last/open/previous close/volume/change for the same
+  instrument. GBK names are dropped rather than transcoded, so no encoding
+  dependency enters the Rust layer.
+- **Scorecard measures, and cannot influence ranking.** `buildSignalScorecard`
+  accepts `benchmarkBars: { id, bars }`; with no benchmark series the result
+  carries `benchmark: null` and the UI shows 「基准不可用」 instead of inventing
+  an excess return. Records written from the analysis path reconstruct the
+  direction from the session's `baseScore` with the same 70/45 thresholds as
+  `buildRecommendation` and carry an empty factor list (sessions store no factor
+  breakdown). A test asserts the ranking and intelligence modules never import
+  the scorecard.
+- **Preferences default view is 「全部」.** With no `?section=` parameter every
+  settings group renders, and the tabs filter once a section is chosen. An
+  explicit `?section=<id>` still selects that section on load and invalid values
+  fall back to `data`; `normalizeSection(null) === "data"` remains unit-tested.
+  This keeps the existing preferences e2e (`e2e/intelligence.spec.ts`, which
+  opens the plain route and asserts AI/schedule headings) green.
+- **`liveQuotesEnabled` is the runtime rollback switch** for the real-time path
+  (design §6): disabling it returns the app to the v1.0 daily-close behaviour
+  without touching the cache or the calendar.
