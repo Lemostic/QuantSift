@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { configuredProvider } from "@/data/provider-registry";
+import type { Recommendation, RecommendationSignal } from "@/quant/types";
+import {
+  buildSignalRecord,
+  LocalSignalLedgerRepository,
+  previousSignalFor,
+  type SignalRecord,
+} from "@/signals/ledger";
 import { LocalScanRepository, DEFAULT_SCAN_SCHEDULE } from "./repository";
 import { getDueScan, type ScanSchedule } from "./scheduler";
 import { runWatchlistScan } from "./scan-service";
@@ -7,7 +14,13 @@ import type { ScanRun, ScanTrigger } from "./types";
 import { processCompletedScanAlerts } from "@/alerts/browser-alerts";
 
 const SCANS_CHANGED_EVENT = "quantsift:scans-changed";
+/**
+ * 看盘扫描（定时与手动共用同一条链路）在台账里统一记为 `daily_scan`；
+ * 盘中智能扫描由 `src/ai/use-analysis-center.ts` 记为 `intraday_scan`。
+ */
+const SCAN_LEDGER_SOURCE = "daily_scan" as const;
 let browserRepository: LocalScanRepository | null = null;
+let signalLedgerRepository: LocalSignalLedgerRepository | null = null;
 let scanInFlight = false;
 
 function getRepository() {
@@ -15,6 +28,77 @@ function getRepository() {
     browserRepository = new LocalScanRepository(window.localStorage);
   }
   return browserRepository;
+}
+
+function getSignalLedger(): LocalSignalLedgerRepository {
+  if (signalLedgerRepository === null) {
+    signalLedgerRepository = new LocalSignalLedgerRepository(
+      window.localStorage,
+    );
+  }
+  return signalLedgerRepository;
+}
+
+/** 提醒状态转移解析器：标的 + 交易日 + 当前方向 → 上一条不同结论。 */
+type PreviousSignalResolver = (
+  instrumentId: string,
+  marketDate: string,
+  signal: RecommendationSignal,
+) => RecommendationSignal | null;
+
+/**
+ * 扫描完成后写入信号台账，并返回提醒去重需要的「上一条结论」解析器。
+ * 台账读写失败一律静默降级为「当日首次结论」，绝不改变扫描结果。
+ */
+async function recordSignalLedger(
+  recommendations: Recommendation[],
+  runId: string,
+): Promise<PreviousSignalResolver> {
+  const resolved = new Map<string, RecommendationSignal | null>();
+  try {
+    const ledger = getSignalLedger();
+    const existing: SignalRecord[] = await ledger.list();
+    for (const recommendation of recommendations) {
+      const context = recommendation as Recommendation & {
+        priceBasis?: "close" | "intraday" | "nav";
+        sessionPhase?: string;
+      };
+      const instrumentId = recommendation.instrument.id;
+      const tradeDate = recommendation.asOfDate;
+      const signal = recommendation.signal;
+      const key = `${instrumentId}:${tradeDate}:${signal}`;
+      if (!resolved.has(key)) {
+        resolved.set(
+          key,
+          previousSignalFor(existing, instrumentId, tradeDate, signal),
+        );
+      }
+      await ledger.upsert(
+        buildSignalRecord({
+          instrumentId,
+          tradeDate,
+          signal,
+          score: recommendation.score,
+          price: recommendation.price,
+          priceBasis: context.priceBasis ?? "close",
+          sessionPhase: context.sessionPhase ?? "closed",
+          factors: recommendation.factors.map((factor) => ({
+            key: factor.key,
+            label: factor.label,
+            score: factor.score,
+            weight: factor.weight,
+          })),
+          source: SCAN_LEDGER_SOURCE,
+          runId,
+          seenAt: recommendation.fetchedAt || new Date().toISOString(),
+        }),
+      );
+    }
+  } catch {
+    // 台账不可用：提醒退化，扫描结果不受影响。
+  }
+  return (instrumentId, marketDate, signal) =>
+    resolved.get(`${instrumentId}:${marketDate}:${signal}`) ?? null;
 }
 
 function announceChange() {
@@ -36,11 +120,17 @@ async function executeScan(
       trigger,
       scheduledWindowId,
       store: getRepository(),
-      onCompleted:
-        trigger === "scheduled"
-          ? (run, recommendations) =>
-              processCompletedScanAlerts(run, recommendations)
-          : undefined,
+      onCompleted: async (run, recommendations) => {
+        const resolvePreviousSignal = await recordSignalLedger(
+          recommendations,
+          run.id,
+        );
+        if (trigger === "scheduled") {
+          await processCompletedScanAlerts(run, recommendations, {
+            previousSignalFor: resolvePreviousSignal,
+          });
+        }
+      },
     });
   } finally {
     scanInFlight = false;
