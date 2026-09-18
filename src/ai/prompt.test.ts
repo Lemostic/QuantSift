@@ -170,3 +170,58 @@ describe("buildAnalysisMessages", () => {
   });
 
 });
+
+/** R19: the prompt must not let an unfinished bar pass as a daily close. */
+describe("buildAnalysisMessages basis disclosure", () => {
+  it("declares the pending-close basis and warns against treating it as a close", async () => {
+    const input = await buildInput(templateWith({}), false);
+    const recommendation = {
+      ...input.recommendation,
+      priceBasis: "intraday" as const,
+      sessionPhase: "afternoon" as const,
+      provisional: true,
+      quoteAt: "2026-08-15T14:32:00+08:00",
+    };
+
+    const [, user] = buildAnalysisMessages({ ...input, recommendation });
+
+    expect(user.content).toContain("【行情口径】盘中 14:32 · 未收盘（实时快照）");
+    expect(user.content).toContain("市场阶段：下午盘");
+    expect(user.content).toContain("快照时点：2026-08-15T14:32:00+08:00");
+    expect(user.content).toContain("不得当作已收盘日线定论");
+  });
+
+  it("declares the closed basis with no pending-close warning", async () => {
+    const input = await buildInput(templateWith({}), false);
+
+    const [, user] = buildAnalysisMessages(input);
+
+    expect(user.content).toContain("【行情口径】收盘价 · ");
+    expect(user.content).toContain("市场阶段：未知");
+    expect(user.content).not.toContain("不得当作已收盘日线定论");
+  });
+
+  it("uses the injected session phase when the snapshot declares no basis", async () => {
+    const input = await buildInput(templateWith({}), false);
+
+    const [, user] = buildAnalysisMessages({ ...input, sessionPhase: "morning" });
+
+    expect(user.content).toContain("【行情口径】日线口径 · ");
+    expect(user.content).toContain("（实时源不可用）");
+    expect(user.content).toContain("市场阶段：上午盘");
+  });
+
+  it("declares the NAV basis for OTC funds", async () => {
+    const input = await buildInput(templateWith({}), false);
+    const recommendation = {
+      ...input.recommendation,
+      priceBasis: "nav" as const,
+      sessionPhase: "morning" as const,
+    };
+
+    const [, user] = buildAnalysisMessages({ ...input, recommendation });
+
+    expect(user.content).toContain("【行情口径】净值口径 · T+1（");
+    expect(user.content).toContain("没有日内价格");
+  });
+});

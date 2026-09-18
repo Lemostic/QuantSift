@@ -1,4 +1,5 @@
 import type { SignalIntelligence } from "@/intelligence/signal-intelligence";
+import { resolvePriceBasis } from "@/quant/trading-header";
 import type { Recommendation } from "@/quant/types";
 import type {
   AnalysisSession,
@@ -51,6 +52,12 @@ export interface PromptInput {
   memory: AnalysisSession[];
   /** 市场环境校准（可选；由 runIntelligentScan 每轮扫描拉取一次）。 */
   marketContext?: MarketContext;
+  /**
+   * 市场阶段（R19，可选）：盘扫描时由调用方注入 `marketPhaseAt(now).id`，
+   * 让提示词能声明「当前时段 + 是否未收盘」。缺省时不改变任何既有文案行为
+   * 之外的内容（口径行仍按收盘口径声明）。
+   */
+  sessionPhase?: string;
   /** 本次分析使用的提示词模板（含版本号，用于模板自迭代追踪）。 */
   template: AnalysisTemplate;
 }
@@ -321,11 +328,38 @@ function formatMarketContext(context: MarketContext | undefined): string {
   ].join("\n");
 }
 
+/**
+ * 口径行（R19，design §2.5）：与 HUD 共用 `resolvePriceBasis`，把
+ * 「未收盘/收盘 + 市场阶段 + 快照时点」显式写进提示词，避免模型把半成品
+ * 当日线定论。
+ */
+function formatBasisLine(input: PromptInput): string {
+  const basis = resolvePriceBasis({
+    priceBasis: input.recommendation.priceBasis,
+    sessionPhase: input.sessionPhase ?? input.recommendation.sessionPhase ?? null,
+    provisional: input.recommendation.provisional,
+    quoteAt: input.recommendation.quoteAt ?? null,
+    asOfDate: input.asOfDate,
+  });
+  const header = `【行情口径】${basis.caption}　市场阶段：${basis.phaseLabel}　快照时点：${basis.quoteAt ?? "无"}`;
+  if (basis.state === "intraday") {
+    return `${header}\n注意：当日行情为盘中快照，**未收盘**，不得当作已收盘日线定论；结论需说明数据仍会变化。`;
+  }
+  if (basis.state === "fallback") {
+    return `${header}\n注意：交易时段内未取得实时快照，本次使用最近一个已收盘交易日数据。`;
+  }
+  if (basis.state === "nav") {
+    return `${header}\n注意：该标的为场外基金，只有 T+1 净值口径，没有日内价格。`;
+  }
+  return header;
+}
+
 export function buildUserPrompt(input: PromptInput): string {
   return `请分析以下标的并给出研究结论。
 
 【标的】${input.instrumentName}（${input.symbol}，${input.kind}）
 【行情日期】${input.asOfDate}　【现价】${input.price}
+${formatBasisLine(input)}
 【基础评分】${input.baseScore}/100　【信号】${input.recommendation.signal}
 
 【基础因子】

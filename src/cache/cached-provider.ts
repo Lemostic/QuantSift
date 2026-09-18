@@ -65,10 +65,13 @@ export function createCachedMarketDataProvider(
     const now = resolvedOptions.now();
     const cached = await cache.getBars(instrumentId);
     const state = await cache.getState(instrumentId);
+    // 会话感知新鲜度（R18）：交易时段内超过 intradayRefreshMinutes 的缓存
+    // 即使交易日粒度 daysOld === 0 也要判为 stale，避免盘中冻结在早间快照。
     const freshness = computeCacheFreshness(
       state,
       now,
       resolvedConfig.maxStaleDays,
+      { intradayRefreshMinutes: resolvedConfig.intradayRefreshMinutes },
     );
 
     if (cached.length > 0 && freshness.status === "fresh" && resolvedOptions.serveFreshFromCache) {
@@ -119,6 +122,15 @@ export function createCachedMarketDataProvider(
     async searchInstruments(query: string): Promise<Instrument[]> {
       return base.searchInstruments ? base.searchInstruments(query) : [];
     },
+    // 快照**永不进缓存**：缓存的不变式是「只存已收盘 bar」，因此实时快照
+    // 只是透传给基础 provider（R17）。基础 provider 未实现时该字段缺省，
+    // 调用方据此回落到日线口径。
+    ...(base.getQuotes
+      ? {
+          getQuotes: (instrumentIds: string[]) =>
+            base.getQuotes!(instrumentIds),
+        }
+      : {}),
     getDailyBarsCached,
   };
 }

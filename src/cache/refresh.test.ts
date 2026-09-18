@@ -197,3 +197,111 @@ describe("refreshWatchlistCache", () => {
     expect(await cache.getBars("CN:B")).toHaveLength(1);
   });
 });
+
+/**
+ * R19 persistence invariant: the cache only ever stores *closed* bars.
+ * `2026-01-06` is a Tuesday inside the maintained calendar, so 10:00 is an open
+ * session and 15:30 is after the close.
+ */
+describe("refreshInstrumentCache (unclosed bar is never persisted)", () => {
+  const OPEN_SESSION = () => new Date("2026-01-06T10:00:00+08:00");
+  const AFTER_CLOSE = () => new Date("2026-01-06T15:30:00+08:00");
+
+  function todayBar(close: number): DailyBar {
+    return {
+      ...bar("CN:TEST", "2026-01-06", close),
+      fetchedAt: "2026-01-06T10:00:00+08:00",
+    };
+  }
+
+  it("leaves the cache ending at the previous trading day while the session is open", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", [
+      bar("CN:TEST", "2026-01-05", 10, "recorded"),
+    ]);
+    const provider = fakeProvider({
+      bars: [bar("CN:TEST", "2026-01-05", 11), todayBar(12)],
+    });
+
+    const result = await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: OPEN_SESSION,
+    });
+
+    expect(result.bars.map((b) => b.tradeDate)).toEqual(["2026-01-05"]);
+    expect(await cache.getBars("CN:TEST")).toHaveLength(1);
+    expect((await cache.getState("CN:TEST"))?.lastTradeDate).toBe("2026-01-05");
+    // The bar *was* fetched, it just must not reach the cache this session.
+    expect(result.fetchedCount).toBe(2);
+    expect(result.outcome).toBe("updated");
+  });
+
+  it("discards the unfinished today-bar instead of merging it over the cache", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", [
+      bar("CN:TEST", "2026-01-05", 10, "recorded"),
+      { ...todayBar(12), fetchedAt: "2026-01-06T09:00:00+08:00" },
+    ]);
+    const provider = fakeProvider({ bars: [todayBar(12.5)] });
+
+    const result = await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: OPEN_SESSION,
+    });
+
+    // The 10:00 fetch carried a different (still unfinished) today-bar; it is
+    // dropped before the merge, so the cached copy survives unchanged.
+    const today = result.bars.find((b) => b.tradeDate === "2026-01-06");
+    expect(today?.close).toBe(12);
+    expect(today?.fetchedAt).toBe("2026-01-06T09:00:00+08:00");
+    expect(await cache.getBars("CN:TEST")).toHaveLength(2);
+  });
+
+  it("persists the same bar once the session is closed", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", [
+      bar("CN:TEST", "2026-01-05", 10, "recorded"),
+    ]);
+    const provider = fakeProvider({
+      bars: [bar("CN:TEST", "2026-01-05", 11), todayBar(12)],
+    });
+
+    const result = await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: AFTER_CLOSE,
+    });
+
+    expect(result.bars.map((b) => b.tradeDate)).toEqual([
+      "2026-01-05",
+      "2026-01-06",
+    ]);
+    expect(await cache.getBars("CN:TEST")).toHaveLength(2);
+    expect((await cache.getState("CN:TEST"))?.lastTradeDate).toBe("2026-01-06");
+  });
+
+  it("keeps a cached today-bar untouched when the provider fails mid-session", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", [
+      bar("CN:TEST", "2026-01-05", 10, "recorded"),
+      todayBar(12),
+    ]);
+
+    const result = await refreshInstrumentCache({
+      cache,
+      provider: fakeProvider({ fail: true }),
+      instrumentId: "CN:TEST",
+      now: OPEN_SESSION,
+    });
+
+    expect(result.outcome).toBe("failed");
+    expect(result.error).toBe("网络不可用");
+    // A failed refresh never rewrites the cache.
+    expect(await cache.getBars("CN:TEST")).toHaveLength(2);
+  });
+});

@@ -7,7 +7,8 @@
  *
  * 不调 AI，不引入副作用；UI 在 `trading-header-card.tsx` 里渲染。
  */
-import type { DailyBar, Instrument, Recommendation } from "./types";
+import type { MarketPhaseId } from "@/market-session/phase";
+import type { DailyBar, Instrument, PriceBasis, Recommendation } from "./types";
 import type { SignalIntelligence } from "@/intelligence/signal-intelligence";
 import type {
   BeginnerSignal,
@@ -72,6 +73,154 @@ export interface TradingHeaderView {
   whyNotNow: string | null;
   provider: string;
   fetchedAt: string;
+  /** 口径文案（R19，design §2.5）：HUD 与卡片统一由它派生。 */
+  basisLabel: string;
+  priceBasis: PriceBasis;
+  basisState: PriceBasisState;
+  provisional: boolean;
+  quoteAt: string | null;
+}
+
+/**
+ * 口径展示状态：`intraday` 盘中快照（未收盘）、`close` 收盘价、`nav` 场外
+ * 净值、`fallback` 交易时段内拿不到快照（回落日线口径）。
+ */
+export type PriceBasisState = "intraday" | "close" | "nav" | "fallback";
+
+export interface PriceBasisContext {
+  priceBasis?: PriceBasis;
+  sessionPhase?: string | null;
+  provisional?: boolean;
+  quoteAt?: string | null;
+  /** 行情日期（YYYY-MM-DD），用于「收盘价 · 09-18」这类文案。 */
+  asOfDate: string;
+}
+
+export interface ResolvedPriceBasis {
+  basis: PriceBasis;
+  state: PriceBasisState;
+  provisional: boolean;
+  /** 原始阶段 id；未知时为 null。 */
+  phase: string | null;
+  /** 阶段中文名，未知时为「未知」。 */
+  phaseLabel: string;
+  quoteAt: string | null;
+  /** 快照时点（交易所本地 HH:MM），未知时为 null。 */
+  quoteTime: string | null;
+  caption: string;
+}
+
+const PHASE_LABEL: Record<MarketPhaseId, string> = {
+  non_trading_day: "非交易日",
+  pre_open: "盘前",
+  call_auction: "集合竞价",
+  morning: "上午盘",
+  lunch_break: "午间休市",
+  afternoon: "下午盘",
+  closed: "已收盘",
+};
+
+const OPEN_PHASES = new Set<string>(["morning", "afternoon"]);
+
+const EXCHANGE_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Shanghai",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** `2026-09-18` → `09-18`；非法输入原样返回（绝不抛错）。 */
+function formatMonthDay(date: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(5) : date;
+}
+
+/**
+ * 快照时点的交易所本地 HH:MM。Rust 侧给的是带 +08:00 的 ISO，但这里仍按
+ * Asia/Shanghai 重新格式化（与日历/时段同一套口径），解析失败时退回字符串
+ * 里的时间部分。
+ */
+function formatQuoteTime(quoteAt: string | null | undefined): string | null {
+  if (!quoteAt) return null;
+  const parsed = new Date(quoteAt);
+  if (!Number.isNaN(parsed.getTime())) {
+    return EXCHANGE_TIME_FORMATTER.format(parsed);
+  }
+  const match = /T(\d{2}):(\d{2})/.exec(quoteAt);
+  return match ? `${match[1]}:${match[2]}` : null;
+}
+
+/**
+ * 口径解析（纯函数，design §2.5）。缺省 = 收盘口径，因此既有调用方（没有
+ * 任何口径字段的推荐）显示「收盘价 · MM-DD」而不是假装实时。
+ */
+export function resolvePriceBasis(
+  input: PriceBasisContext,
+): ResolvedPriceBasis {
+  const basis: PriceBasis = input.priceBasis ?? "close";
+  const provisional = input.provisional === true || basis === "intraday";
+  const phase = input.sessionPhase ?? null;
+  const phaseLabel = phase !== null && phase in PHASE_LABEL
+    ? PHASE_LABEL[phase as MarketPhaseId]
+    : "未知";
+  const quoteAt = input.quoteAt ?? null;
+  const quoteTime = formatQuoteTime(quoteAt);
+  const monthDay = formatMonthDay(input.asOfDate);
+
+  if (basis === "nav") {
+    return {
+      basis,
+      state: "nav",
+      provisional: false,
+      phase,
+      phaseLabel,
+      quoteAt,
+      quoteTime,
+      caption: `净值口径 · T+1（${monthDay}）`,
+    };
+  }
+
+  if (provisional) {
+    return {
+      basis,
+      state: "intraday",
+      provisional: true,
+      phase,
+      phaseLabel,
+      quoteAt,
+      quoteTime,
+      caption: `盘中 ${quoteTime ?? "--:--"} · 未收盘（实时快照）`,
+    };
+  }
+
+  // 交易时段内却没有快照口径 → 明确降级提示，避免用户以为是收盘结论。
+  if (phase !== null && OPEN_PHASES.has(phase)) {
+    return {
+      basis,
+      state: "fallback",
+      provisional: false,
+      phase,
+      phaseLabel,
+      quoteAt,
+      quoteTime,
+      caption: `日线口径 · ${monthDay}（实时源不可用）`,
+    };
+  }
+
+  return {
+    basis,
+    state: "close",
+    provisional: false,
+    phase,
+    phaseLabel,
+    quoteAt,
+    quoteTime,
+    caption: `收盘价 · ${monthDay}`,
+  };
+}
+
+/** 口径文案（HUD / 推荐卡 / 图表 / AI 会话共用同一份实现）。 */
+export function buildBasisLabel(input: PriceBasisContext): string {
+  return resolvePriceBasis(input).caption;
 }
 
 const TREND_LABEL: Record<TrendState, string> = {
@@ -312,6 +461,13 @@ export function buildTradingHeader(
   );
   const freshness = resolveFreshness(ageDays);
   const pricePct = clampPercent(recommendation.dailyChangePct);
+  const basis = resolvePriceBasis({
+    priceBasis: recommendation.priceBasis,
+    sessionPhase: recommendation.sessionPhase,
+    provisional: recommendation.provisional,
+    quoteAt: recommendation.quoteAt ?? null,
+    asOfDate: recommendation.asOfDate,
+  });
 
   return {
     instrumentId: instrument.id,
@@ -336,5 +492,10 @@ export function buildTradingHeader(
     whyNotNow,
     provider: recommendation.provider,
     fetchedAt: recommendation.fetchedAt,
+    basisLabel: basis.caption,
+    priceBasis: basis.basis,
+    basisState: basis.state,
+    provisional: basis.provisional,
+    quoteAt: basis.quoteAt,
   };
 }

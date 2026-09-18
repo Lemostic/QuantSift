@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import {
   ArrowDown,
   ArrowUp,
+  Clock,
   Lightning,
   Minus,
   Pulse,
@@ -11,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type {
+  PriceBasisState,
   TradingHeaderView,
   TradingLevel,
   TrendState,
@@ -76,6 +78,24 @@ const FRESHNESS_LABEL: Record<TradingHeaderView["freshness"], string> = {
   stale: "过期",
 };
 
+/**
+ * 口径文案的配色：未收盘（盘中快照）与「实时源不可用」是真实状态，用琥珀；
+ * 收盘/净值保持中性，不抢主色。
+ */
+const BASIS_STATE_TEXT: Record<PriceBasisState, string> = {
+  intraday: "text-accent-amber",
+  fallback: "text-accent-amber",
+  close: "text-foreground-subtle",
+  nav: "text-foreground-muted",
+};
+
+const BASIS_STATE_TITLE: Record<PriceBasisState, string> = {
+  intraday: "盘中实时快照合成，当日未收盘，数据会继续变化",
+  fallback: "交易时段内未取得实时快照，当前使用最近一个已收盘交易日数据",
+  close: "最近一个已收盘交易日的收盘价口径",
+  nav: "场外基金只有 T+1 净值，没有日内价格",
+};
+
 function formatPrice(value: number | null, digits: number): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const factor = 10 ** digits;
@@ -131,6 +151,26 @@ function freshnessBadge(view: TradingHeaderView) {
           · {view.asOfDate}
         </span>
       )}
+    </span>
+  );
+}
+
+/**
+ * 口径徽标（R19，design §2.5）：文案由 `buildTradingHeader` 统一派生，
+ * 卡片只负责渲染，避免各页面各写一套。
+ */
+function basisBadge(view: TradingHeaderView) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md border border-border/70 bg-background-elevated/60 px-1.5 py-0.5 font-mono text-[10px]",
+        BASIS_STATE_TEXT[view.basisState],
+      )}
+      title={BASIS_STATE_TITLE[view.basisState]}
+      data-basis-state={view.basisState}
+    >
+      <Clock size={10} weight="bold" aria-hidden />
+      <span>{view.basisLabel}</span>
     </span>
   );
 }
@@ -193,6 +233,7 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
               </span>
               {trendBadge(view)}
               {freshnessBadge(view)}
+              {basisBadge(view)}
             </div>
             <p className="mt-1 text-xs leading-snug text-foreground">
               {view.whyNotNow ? (

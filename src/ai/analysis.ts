@@ -35,6 +35,11 @@ export interface RunAnalysisRequest {
   memory: AnalysisSession[];
   /** 市场环境校准（可选；一轮扫描拉取一次，全部标的共用）。 */
   marketContext?: MarketContext;
+  /**
+   * 市场阶段（R19，可选）：`marketPhaseAt(now).id`。只影响提示词里的口径
+   * 声明，不改变任何因子数学；缺省时行为与 v1.0 一致。
+   */
+  sessionPhase?: string;
   /** 本次分析使用的提示词模板（默认 v1）。 */
   template?: AnalysisTemplate;
   now?: () => Date;
@@ -108,6 +113,7 @@ export async function runAnalysis(
     research,
     memory: request.memory.slice(0, 3),
     marketContext: request.marketContext,
+    sessionPhase: request.sessionPhase ?? request.recommendation.sessionPhase,
     template,
   });
 
@@ -179,6 +185,11 @@ export interface RunIntelligentScanRequest {
   listMemory: (instrumentId: string) => Promise<AnalysisSession[]>;
   /** 市场环境校准提供方（可选）：每轮扫描拉取一次并注入全部标的。 */
   marketContextProvider?: MarketContextProvider;
+  /**
+   * 市场阶段（R19，可选）：由调用方注入（如 `marketPhaseAt(now()).id`）。
+   * 透传到提示词的口径行；缺省时提示词结构与 v1.0 完全一致的行为不变。
+   */
+  sessionPhase?: string;
   /** 本次扫描使用的提示词模板（默认 v1）。 */
   template?: AnalysisTemplate;
   seed?: number;
@@ -230,6 +241,7 @@ export async function runIntelligentScan(
         trigger: request.trigger,
         memory,
         marketContext,
+        sessionPhase: request.sessionPhase,
         template: request.template,
         now: request.now,
         createId: request.createId,

@@ -1,7 +1,9 @@
+import type { MarketPhaseId } from "@/market-session/phase";
 import type {
   DailyBar,
   FactorScore,
   Instrument,
+  PriceBasis,
   Recommendation,
   RecommendationSignal,
 } from "./types";
@@ -29,9 +31,41 @@ function signalForScore(score: number): RecommendationSignal {
   return "avoid";
 }
 
+/**
+ * 口径上下文（R19）。缺省表示「收盘口径」——不传第三参数时输出与 v1.0
+ * 逐字段一致，且**不新增任何 key**，回测/回放/实验的历史一致性不受影响。
+ */
+export interface RecommendationContext {
+  /** 价格来源：收盘价 / 实时快照 / 场外净值。缺省视为 `"close"`。 */
+  priceBasis?: PriceBasis;
+  /** 生成时的市场阶段（未收盘时为 morning / afternoon）。 */
+  sessionPhase?: MarketPhaseId;
+  /** 输入序列里是否含未收盘 bar。 */
+  provisional?: boolean;
+  /** 快照时点（ISO），无快照时为 null。 */
+  quoteAt?: string | null;
+}
+
+/** 只在真的有口径上下文时附加字段；undefined 字段一律不落 key。 */
+function basisFields(
+  context: RecommendationContext | undefined,
+): Partial<Recommendation> {
+  if (!context) return {};
+  const fields: Partial<Recommendation> = {
+    priceBasis: context.priceBasis ?? "close",
+    provisional: context.provisional ?? false,
+    quoteAt: context.quoteAt ?? null,
+  };
+  if (context.sessionPhase !== undefined) {
+    fields.sessionPhase = context.sessionPhase;
+  }
+  return fields;
+}
+
 export function buildRecommendation(
   instrument: Instrument,
   bars: DailyBar[],
+  context?: RecommendationContext,
 ): Recommendation {
   if (bars.length < 21) {
     throw new Error("生成推荐至少需要 21 个交易日的数据");
@@ -100,6 +134,8 @@ export function buildRecommendation(
     factors,
     provider: latest.provider,
     fetchedAt: latest.fetchedAt,
+    // 口径字段是纯附加项：不传 context 时不出现，因子数学与排序完全不变。
+    ...basisFields(context),
   };
 }
 

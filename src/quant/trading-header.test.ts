@@ -3,7 +3,7 @@ import { buildBeginnerSignal } from "./beginner-signal";
 import { buildRecommendation } from "./recommendation";
 import { buildSignalIntelligence } from "@/intelligence/signal-intelligence";
 import { buildTradingHeader } from "./trading-header";
-import type { DailyBar, Instrument } from "./types";
+import type { DailyBar, Instrument, Recommendation } from "./types";
 
 const instrument: Instrument = {
   id: "CN:600519",
@@ -170,5 +170,77 @@ describe("buildTradingHeader", () => {
     const support = view!.levels.find((level) => level.label === "支撑");
     expect(support).toBeDefined();
     expect(typeof support!.diffPct).toBe("number");
+  });
+});
+
+/**
+ * R19 basis caption (design §2.5). The last fixture bar is 2026-06-30, so the
+ * closed-basis caption carries `06-30`.
+ */
+describe("buildTradingHeader basis caption", () => {
+  function header(recommendationPatch: Partial<Recommendation>) {
+    const ctx = setup({ score: 78 });
+    Object.assign(ctx.recommendation, recommendationPatch);
+    return buildTradingHeader({
+      instrument,
+      bars: ctx.bars,
+      recommendation: ctx.recommendation,
+      intelligence: ctx.intelligence,
+      beginnerSignal: ctx.beginnerSignal,
+    });
+  }
+
+  it("shows the pending-close caption for an in-session snapshot", () => {
+    const view = header({
+      priceBasis: "intraday",
+      sessionPhase: "afternoon",
+      provisional: true,
+      quoteAt: "2026-06-30T14:32:00+08:00",
+    });
+    expect(view!.basisLabel).toBe("盘中 14:32 · 未收盘（实时快照）");
+    expect(view!.basisState).toBe("intraday");
+    expect(view!.provisional).toBe(true);
+  });
+
+  it("shows the close caption after the session closed", () => {
+    const view = header({
+      priceBasis: "close",
+      sessionPhase: "closed",
+      provisional: false,
+      quoteAt: null,
+    });
+    expect(view!.basisLabel).toBe("收盘价 · 06-30");
+    expect(view!.basisState).toBe("close");
+    expect(view!.basisLabel).not.toContain("未收盘");
+  });
+
+  it("shows the NAV caption for OTC funds", () => {
+    const view = header({
+      priceBasis: "nav",
+      sessionPhase: "morning",
+      provisional: false,
+      quoteAt: "2026-06-30T10:00:00+08:00",
+    });
+    expect(view!.basisLabel).toBe("净值口径 · T+1（06-30）");
+    expect(view!.basisState).toBe("nav");
+  });
+
+  it("shows the degraded caption during a session without a snapshot", () => {
+    const view = header({
+      priceBasis: "close",
+      sessionPhase: "morning",
+      provisional: false,
+      quoteAt: null,
+    });
+    expect(view!.basisLabel).toBe("日线口径 · 06-30（实时源不可用）");
+    expect(view!.basisState).toBe("fallback");
+  });
+
+  it("defaults to the closed-basis caption when nothing is declared", () => {
+    const view = header({});
+    expect(view!.basisLabel).toBe("收盘价 · 06-30");
+    expect(view!.basisState).toBe("close");
+    expect(view!.provisional).toBe(false);
+    expect(view!.quoteAt).toBeNull();
   });
 });
