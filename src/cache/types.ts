@@ -43,12 +43,19 @@ export interface CacheConfig {
   maxBarsPerInstrument: number;
   /** Bars fetched from the live provider on a refresh (tail of history). */
   refreshLimit: number;
+  /**
+   * Session-aware refresh budget in minutes (R18). While the exchange session
+   * is open, a cache entry written longer ago than this budget is refreshed
+   * even though its trading-day lag is zero.
+   */
+  intradayRefreshMinutes: number;
 }
 
 export const DEFAULT_CACHE_CONFIG: CacheConfig = {
   maxStaleDays: 2,
   maxBarsPerInstrument: 500,
   refreshLimit: 30,
+  intradayRefreshMinutes: 5,
 };
 
 export type CacheFreshnessStatus = "fresh" | "stale" | "missing";
@@ -60,6 +67,12 @@ export interface CacheFreshness {
   lastTradeDate: string | null;
   /** The most recent expected trading day at the time of the check. */
   expectedTradeDate: string | null;
+  /**
+   * Why the entry was judged stale. Absent when fresh or missing.
+   * `intraday` = refreshed longer ago than the session-aware threshold while
+   * the exchange session is open; `trade_day_lag` = the trading-day rule.
+   */
+  reason?: "intraday" | "trade_day_lag";
 }
 
 export type RefreshOutcome = "updated" | "unchanged" | "failed";
