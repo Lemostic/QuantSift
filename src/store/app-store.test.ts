@@ -1,5 +1,44 @@
-import { describe, expect, it } from "vitest";
-import { migrateAppState } from "./app-store";
+import { describe, expect, it, vi } from "vitest";
+import { migrateAppState, useAppStore } from "./app-store";
+import {
+  initialOnboardingState,
+  shouldShowOnboarding,
+  type OnboardingPersistedState,
+} from "@/onboarding/state";
+
+/**
+ * node 测试环境默认没有 localStorage；给一个同步内存实现，让 zustand persist
+ * 走**真实** hydration 路径（没有 storage 时 persist 会直接降级：既不迁移也
+ * 不挂载 `persist` API，那会掩盖真正的迁移行为）。
+ * `vi.hoisted` 保证它在 `./app-store` 被 import 之前执行。
+ */
+const memoryStorage = vi.hoisted(() => {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => (data.has(key) ? (data.get(key) as string) : null),
+    setItem: (key: string, value: string) => {
+      data.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+    clear: () => {
+      data.clear();
+    },
+    key: (index: number) => Array.from(data.keys())[index] ?? null,
+    get length() {
+      return data.size;
+    },
+  };
+  Object.defineProperty(globalThis, "localStorage", {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
+  return storage;
+});
+
+const APP_STATE_STORAGE_KEY = "quantsift.app-state.v1";
 
 describe("app store migration", () => {
   it("adds live data defaults to state persisted before v6", () => {
@@ -144,5 +183,159 @@ describe("app store migration", () => {
       tags: expect.any(Array),
     });
     expect(migrated.aiFactorCatalog).toEqual([]);
+  });
+});
+
+describe("app store onboarding (R23 / persist v15)", () => {
+  it("keeps a genuinely fresh install on the wizard path", () => {
+    // 没有持久化文档时 persist 不会调用 migrate：初始态必须是
+    // completedAt === null，新装用户才会看到向导。
+    expect(useAppStore.getState().onboarding).toEqual(initialOnboardingState());
+    expect(shouldShowOnboarding(useAppStore.getState().onboarding)).toBe(true);
+  });
+
+  it("marks an existing v14 user as onboarded without touching other fields", () => {
+    const migrated = migrateAppState(
+      {
+        theme: "dark",
+        recentRoutes: ["/scans", "/watchlist"],
+        recentModules: ["home"],
+        marketDataSource: "recorded",
+        allowOfflineFallback: false,
+        beginnerMode: true,
+        contentPadding: { vertical: 24, horizontal: 16 },
+      },
+      14,
+    ) as Record<string, unknown>;
+
+    // 既有字段一字不动（含上一批新增的 recentRoutes）。
+    expect(migrated).toMatchObject({
+      theme: "dark",
+      recentRoutes: ["/scans", "/watchlist"],
+      recentModules: ["home"],
+      marketDataSource: "recorded",
+      allowOfflineFallback: false,
+      beginnerMode: true,
+      contentPadding: { vertical: 24, horizontal: 16 },
+    });
+
+    const onboarding = migrated.onboarding as OnboardingPersistedState;
+    expect(typeof onboarding.completedAt).toBe("string");
+    expect(onboarding.completedAt).not.toBe("");
+    expect(onboarding.skipped).toBe(false);
+    expect(onboarding.version).toBe(1);
+    // 老用户不会被强制弹向导。
+    expect(shouldShowOnboarding(onboarding)).toBe(false);
+  });
+
+  it("defaults the live-quote switch to on and preserves an explicit opt-out", () => {
+    // design §6 的回退开关：老用户升级后默认开启（与升级前行为一致）。
+    const migrated = migrateAppState(
+      { marketDataSource: "auto", allowOfflineFallback: true },
+      14,
+    ) as Record<string, unknown>;
+    expect(migrated.liveQuotesEnabled).toBe(true);
+
+    // 文档里已经显式关掉时不得覆盖——回退开关必须真的可控。
+    const kept = migrateAppState(
+      { marketDataSource: "auto", liveQuotesEnabled: false },
+      14,
+    ) as Record<string, unknown>;
+    expect(kept.liveQuotesEnabled).toBe(false);
+
+    // 新装初始态同样是开启，且 setter 可往返。
+    expect(useAppStore.getState().liveQuotesEnabled).toBe(true);
+    useAppStore.getState().setLiveQuotesEnabled(false);
+    expect(useAppStore.getState().liveQuotesEnabled).toBe(false);
+    useAppStore.getState().setLiveQuotesEnabled(true);
+    expect(useAppStore.getState().liveQuotesEnabled).toBe(true);
+  });
+
+  it("preserves an explicit onboarding marker instead of overwriting it", () => {    const migrated = migrateAppState(
+      {
+        marketDataSource: "auto",
+        allowOfflineFallback: true,
+        onboarding: { completedAt: null, skipped: true, version: 1 },
+      },
+      14,
+    ) as Record<string, unknown>;
+
+    expect(migrated.onboarding).toEqual({
+      completedAt: null,
+      skipped: true,
+      version: 1,
+    });
+  });
+
+  it("round-trips setOnboarding and persists it", () => {
+    const previous = useAppStore.getState().onboarding;
+    const next: OnboardingPersistedState = {
+      completedAt: "2026-09-19T09:00:00.000Z",
+      skipped: false,
+      version: 1,
+    };
+    try {
+      useAppStore.getState().setOnboarding(next);
+      expect(useAppStore.getState().onboarding).toEqual(next);
+      expect(shouldShowOnboarding(useAppStore.getState().onboarding)).toBe(
+        false,
+      );
+
+      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 15。
+      const options = useAppStore.persist.getOptions();
+      const partialized = options.partialize?.(
+        useAppStore.getState(),
+      ) as Record<string, unknown>;
+      expect(partialized.onboarding).toEqual(next);
+      expect(options.version).toBe(15);
+    } finally {
+      useAppStore.getState().setOnboarding(previous);
+    }
+  });
+
+  it("applies the v14 → v15 migration while hydrating a persisted document", async () => {
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          theme: "dark",
+          recentRoutes: ["/scans", "/watchlist"],
+          marketDataSource: "recorded",
+          allowOfflineFallback: false,
+        },
+        version: 14,
+      }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      const state = useAppStore.getState();
+
+      // 老用户被标记为已完成引导 ⇒ 不再弹向导。
+      expect(shouldShowOnboarding(state.onboarding)).toBe(false);
+      expect(typeof state.onboarding.completedAt).toBe("string");
+      expect(state.onboarding.completedAt).not.toBe("");
+      expect(state.onboarding.skipped).toBe(false);
+      // 其它字段原样保留（含上一批的 recentRoutes）。
+      expect(state.theme).toBe("dark");
+      expect(state.recentRoutes).toEqual(["/scans", "/watchlist"]);
+      expect(state.marketDataSource).toBe("recorded");
+      expect(state.allowOfflineFallback).toBe(false);
+      // 迁移结果被写回 storage，且版本升到 15。
+      const written = JSON.parse(
+        memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
+      ) as { version: number };
+      expect(written.version).toBe(15);
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
+      useAppStore.setState({
+        theme: "light",
+        recentRoutes: [],
+        marketDataSource: "auto",
+        allowOfflineFallback: true,
+        onboarding: initialOnboardingState(),
+      });
+    }
   });
 });

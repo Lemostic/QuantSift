@@ -46,6 +46,11 @@ const PreferencesPage = lazy(() =>
     default: module.PreferencesPage,
   })),
 );
+const WelcomePage = lazy(() =>
+  import("@/routes/welcome-page").then((module) => ({
+    default: module.WelcomePage,
+  })),
+);
 const NotFoundPage = lazy(() =>
   import("@/routes/not-found-page").then((module) => ({
     default: module.NotFoundPage,
@@ -70,6 +75,8 @@ const router = createBrowserRouter([
       { path: "scans", element: <ScansPage /> },
       { path: "alerts", element: <AlertsPage /> },
       { path: "modules/preferences", element: <PreferencesPage /> },
+      // 首次启动引导（R23）：不在导航注册表里，由 AppShell 守卫或偏好页入口进入。
+      { path: "welcome", element: <WelcomePage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

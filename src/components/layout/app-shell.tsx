@@ -1,11 +1,14 @@
 import { Suspense, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { NavRail } from "@/components/nav/nav-rail";
 import { TopBar } from "@/components/layout/top-bar";
 import { CommandPalette } from "@/components/palette/command-palette";
 import { useAppStore } from "@/store/app-store";
+import { usePersistHydrated } from "@/store/use-persist-hydrated";
+import { findNavRoute, normalizeNavPath } from "@/nav/nav-registry";
+import { shouldShowOnboarding } from "@/onboarding/state";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWatchlist } from "@/watchlist/use-watchlist";
 import { useAutomaticScan } from "@/scans/use-scan-center";
@@ -19,11 +22,19 @@ interface BackendAppInfo {
   modules: { id: string; name: string; category: string; enabled: boolean }[];
 }
 
+/** 首次启动向导的路由（不在导航注册表里，只能由守卫或偏好页入口进入）。 */
+export const WELCOME_ROUTE = "/welcome";
+
 export function AppShell() {
   const watchlist = useWatchlist();
   const [appInfo, setAppInfo] = useState<BackendAppInfo | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
   const trackRecent = useAppStore((s) => s.trackRecent);
+  const trackRecentRoute = useAppStore((s) => s.trackRecentRoute);
+  const onboarding = useAppStore((s) => s.onboarding);
+  const hydrated = usePersistHydrated();
+  const navigate = useNavigate();
+  const location = useLocation();
   const activeInstrumentIds = watchlist.entries
     .filter((entry) => entry.enabled)
     .map((entry) => entry.instrumentId);
@@ -40,15 +51,37 @@ export function AppShell() {
       .catch((err) => setBackendError(String(err)));
   }, []);
 
+  /**
+   * 首次启动引导守卫（R23）：新装用户（未完成且未跳过）进入任何页面都被拉到
+   * `/welcome`。必须等持久化 hydration 结束再判断，否则会用初始态
+   * （`completedAt === null`）误把老用户判成新装。
+   */
+  useEffect(() => {
+    if (!hydrated) return;
+    if (normalizeNavPath(location.pathname) === WELCOME_ROUTE) return;
+    if (!shouldShowOnboarding(onboarding)) return;
+    navigate(WELCOME_ROUTE, { replace: true });
+  }, [hydrated, location.pathname, navigate, onboarding]);
+
+  // 每一次路由变化都记入 recentRoutes（Cmd+K 最近使用排序）。
+  // 只记录注册表里真实存在的路径，避免未知/404 路径挤掉有效记录。
+  useEffect(() => {
+    const path = normalizeNavPath(location.pathname);
+    if (findNavRoute(path)) trackRecentRoute(path);
+  }, [location.pathname, trackRecentRoute]);
+
   useEffect(() => {
     const handler = (e: Event) => {
       const path = (e as CustomEvent<string>).detail;
+      if (typeof path !== "string" || path.length === 0) return;
       const m = path.match(/^\/modules\/([^/]+)/);
       if (m) trackRecent(m[1]);
+      const normalized = normalizeNavPath(path);
+      if (findNavRoute(normalized)) trackRecentRoute(normalized);
     };
     window.addEventListener("quantsift:nav", handler);
     return () => window.removeEventListener("quantsift:nav", handler);
-  }, [trackRecent]);
+  }, [trackRecent, trackRecentRoute]);
 
   return (
     <TooltipProvider delayDuration={200}>
