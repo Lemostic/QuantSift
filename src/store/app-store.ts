@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { ModuleCategory } from "@/lib/registry";
 import type { DataSourceId } from "@/data/provider-registry";
+import type { OnboardingPersistedState } from "@/onboarding/state";
 import {
   DEFAULT_FACTOR_TAGS,
   DEFAULT_INTRADAY_SCHEDULE,
@@ -25,11 +26,25 @@ interface AppState {
   // User prefs (persisted)
   theme: "dark" | "light" | "system";
   recentModules: string[];
+  /** 最近访问的路由（最新在前，上限 8），供 Cmd+K 排序。 */
+  recentRoutes: string[];
   contentPadding: PagePadding;
   marketDataSource: DataSourceId;
   allowOfflineFallback: boolean;
+  /**
+   * 实时快照总开关（design §6 的回退开关）。
+   * 关闭后首页不再轮询快照、推荐回落 v1.0 的收盘口径，
+   * 缓存与交易日历行为不变。
+   */
+  liveQuotesEnabled: boolean;
   /** 面向新手的简洁解释模式：影响 AI 输出，不改变底层量化计算。 */
   beginnerMode: boolean;
+
+  /**
+   * 首次启动引导（R23，persist v15）的完成标记。
+   * 只存「是否走过向导」，不存 API Key 或任何凭据；步骤本身是界面态。
+   */
+  onboarding: OnboardingPersistedState;
 
   // AI analysis config (persisted; keys stay local)
   aiProviders: LlmProviderConfig[];
@@ -51,11 +66,14 @@ interface AppState {
   setActiveCategory: (cat: ModuleCategory | "all") => void;
   setTheme: (t: "dark" | "light" | "system") => void;
   trackRecent: (moduleId: string) => void;
+  trackRecentRoute: (path: string) => void;
   setContentPadding: (next: PagePadding) => void;
   resetContentPadding: () => void;
   setMarketDataSource: (source: DataSourceId) => void;
   setAllowOfflineFallback: (allow: boolean) => void;
+  setLiveQuotesEnabled: (enabled: boolean) => void;
   setBeginnerMode: (enabled: boolean) => void;
+  setOnboarding: (next: OnboardingPersistedState) => void;
   setAiProviders: (providers: LlmProviderConfig[]) => void;
   setAiFactorConfig: (config: FactorConfig) => void;
   setAiFactorCatalog: (catalog: FactorTag[]) => void;
@@ -70,6 +88,39 @@ export const DEFAULT_CHART_KEY_POINT_ANALYSIS = {
   enabled: true,
   aiDeep: true,
 };
+
+/** 全新安装的引导标记：`completedAt === null` ⇒ 首次进入弹向导。 */
+const DEFAULT_ONBOARDING: OnboardingPersistedState = {
+  completedAt: null,
+  skipped: false,
+  version: 1,
+};
+
+/**
+ * 判断持久化文档里的 `onboarding` 是否已经是合法标记。
+ * 只有显式存在 `completedAt`（string 或 null）才认可，避免把残缺对象当成
+ * 「未完成引导」而误弹向导。
+ */
+function isOnboardingRecord(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.completedAt === "string" || candidate.completedAt === null
+  );
+}
+
+function coerceOnboarding(
+  value: unknown,
+  fallback: OnboardingPersistedState,
+): OnboardingPersistedState {
+  if (!isOnboardingRecord(value)) return fallback;
+  const candidate = value as Partial<OnboardingPersistedState>;
+  return {
+    completedAt: candidate.completedAt ?? null,
+    skipped: candidate.skipped === true,
+    version: DEFAULT_ONBOARDING.version,
+  };
+}
 
 function defaultAiProviders(): LlmProviderConfig[] {
   return [
@@ -248,6 +299,27 @@ export function migrateAppState(
     }
   }
 
+  // ---- v15 ----
+  // 首次启动引导（R23）。迁移规则：**能读到持久化文档就是老用户**，
+  // 直接标记为「已完成引导」，绝不把向导推给已经在用的人；全新安装根本没有
+  // 持久化文档，zustand persist 不会调用 migrate，初始态保持
+  // `completedAt === null`，因此新装用户会看到向导。
+  if (fromVersion < 15) {
+    p.onboarding = coerceOnboarding(p.onboarding, {
+      completedAt: new Date().toISOString(),
+      skipped: false,
+      version: DEFAULT_ONBOARDING.version,
+    });
+    // 实时快照总开关（v1.1 新增）：老用户默认保持开启，与升级前行为一致。
+    if (typeof p.liveQuotesEnabled !== "boolean") {
+      p.liveQuotesEnabled = true;
+    }
+  }
+
+  if (typeof p.liveQuotesEnabled !== "boolean") {
+    p.liveQuotesEnabled = true;
+  }
+
 return p;
 }
 
@@ -260,10 +332,13 @@ export const useAppStore = create<AppState>()(
       // persisted preferences continue to win through Zustand hydration.
       theme: "light",
       recentModules: [],
+      recentRoutes: [],
       contentPadding: DEFAULT_PADDING,
       marketDataSource: "auto",
       allowOfflineFallback: true,
+      liveQuotesEnabled: true,
       beginnerMode: false,
+      onboarding: { ...DEFAULT_ONBOARDING },
       aiProviders: defaultAiProviders(),
       aiFactorConfig: defaultFactorConfig(DEFAULT_FACTOR_TAGS),
       aiFactorCatalog: [],
@@ -282,6 +357,14 @@ export const useAppStore = create<AppState>()(
           ].slice(0, 8);
           return { recentModules: next };
         }),
+      // 路由级最近访问（R21）：与 recentModules 解耦，纯导航用途。
+      trackRecentRoute: (path) =>
+        set((s) => ({
+          recentRoutes: [path, ...s.recentRoutes.filter((p) => p !== path)].slice(
+            0,
+            8,
+          ),
+        })),
       setContentPadding: (next) => {
         // Each axis is independently clamped to the allowed window so the
         // preferences UI can stay loose with the inputs without poisoning
@@ -297,7 +380,10 @@ export const useAppStore = create<AppState>()(
       setMarketDataSource: (marketDataSource) => set({ marketDataSource }),
       setAllowOfflineFallback: (allowOfflineFallback) =>
         set({ allowOfflineFallback }),
+      setLiveQuotesEnabled: (liveQuotesEnabled) => set({ liveQuotesEnabled }),
       setBeginnerMode: (beginnerMode) => set({ beginnerMode }),
+      // 引导状态只经此 action 写入（向导页面是唯一调用方）。
+      setOnboarding: (onboarding) => set({ onboarding }),
       setAiProviders: (aiProviders) => set({ aiProviders }),
       setAiFactorConfig: (aiFactorConfig) => set({ aiFactorConfig }),
       setAiFactorCatalog: (aiFactorCatalog) => set({ aiFactorCatalog }),
@@ -309,15 +395,18 @@ export const useAppStore = create<AppState>()(
     {
       name: "quantsift.app-state.v1",
       storage: createJSONStorage(() => localStorage),
-      version: 14,
+      version: 15,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,
+        recentRoutes: s.recentRoutes,
         sidebarCollapsed: s.sidebarCollapsed,
         contentPadding: s.contentPadding,
         marketDataSource: s.marketDataSource,
         allowOfflineFallback: s.allowOfflineFallback,
+        liveQuotesEnabled: s.liveQuotesEnabled,
         beginnerMode: s.beginnerMode,
+        onboarding: s.onboarding,
         aiProviders: s.aiProviders,
         aiFactorConfig: s.aiFactorConfig,
         aiFactorCatalog: s.aiFactorCatalog,
