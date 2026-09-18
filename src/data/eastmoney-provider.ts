@@ -1,6 +1,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type { MarketDataProvider } from "./market-data-provider";
 import { mergeInstruments, getInstrumentDirectory } from "./instrument-directory";
+import { createInvokeQuoteProvider, type Quote } from "./quotes";
 import type { DailyBar, Instrument } from "@/quant/types";
 
 /**
@@ -102,6 +103,9 @@ export function createEastMoneyMarketDataProvider(
   invokeFn: InvokeFn = defaultInvoke,
   source: string = "auto",
 ): MarketDataProvider {
+  // 快照链路（R17）由原生命令内部按 eastmoney → tencent → sina 回退，
+  // 与日线的 source 选择无关，因此这里只复用同一份 invoke 桥。
+  const quoteProvider = createInvokeQuoteProvider(invokeFn);
   return {
     id: source === "auto" ? "eastmoney" : source,
 
@@ -150,6 +154,20 @@ export function createEastMoneyMarketDataProvider(
         mergeInstruments(instruments);
         return instruments;
       } catch (cause) {
+        throw normalizeError(cause);
+      }
+    },
+
+    /**
+     * 批量实时快照（R17）。走与日线相同的 invoke 桥；源选择由原生命令
+     * 内部决定（eastmoney → tencent → sina），pinned source 只作用于日线。
+     */
+    async getQuotes(instrumentIds: string[]): Promise<Quote[]> {
+      try {
+        return await quoteProvider.getQuotes(instrumentIds);
+      } catch (cause) {
+        // 与日线一致：本 provider 对外只抛 EastMoneyError（含可降级的
+        // network_error 分类），便于调用方统一处理。
         throw normalizeError(cause);
       }
     },

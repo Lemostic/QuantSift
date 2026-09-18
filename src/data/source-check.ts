@@ -3,7 +3,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 export interface SourceCheck {
   id: string;
   label: string;
-  kind: "kline" | "nav" | "search" | "client";
+  kind: "kline" | "quote" | "nav" | "search" | "client";
   ok: boolean;
   detail: string;
 }

@@ -1,4 +1,5 @@
 import type { MarketDataProvider } from "./market-data-provider";
+import type { Quote } from "./quotes";
 import type { DailyBar, Instrument } from "@/quant/types";
 
 const instruments: Instrument[] = [
@@ -61,6 +62,105 @@ function makeBars(instrumentId: string): DailyBar[] {
   }));
 }
 
+/**
+ * 离线实时快照样本（R17）。
+ *
+ * 浏览器/e2e 没有 Tauri 桥，必须给出**完全确定**的快照：数值由上面的
+ * 收盘序列末两根推导，日期与抓取时点写死，不依赖当前时间。
+ * 场外基金与 Rust 侧一致：净值口径，不给任何日内价格。
+ */
+const quoteSeeds: Record<
+  string,
+  { open: number; high: number; low: number; volume: number }
+> = {
+  "CN:510300": { open: 4.45, high: 4.49, low: 4.42, volume: 21_400_000 },
+  "CN:600519": { open: 1631, high: 1645, low: 1622, volume: 27_600_000 },
+  "CN:000001": { open: 10.61, high: 10.66, low: 10.52, volume: 24_300_000 },
+  "CN:159915": { open: 2.4, high: 2.5, low: 2.38, volume: 33_100_000 },
+  "CN:600036": { open: 41.45, high: 41.8, low: 41.2, volume: 19_800_000 },
+};
+
+const RECORDED_QUOTE_FETCHED_AT = "2026-08-10T15:00:00+08:00";
+
+function roundTo(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function recordedQuote(instrumentId: string): Quote {
+  const instrument = instruments.find((item) => item.id === instrumentId);
+  const symbol = instrument?.symbol ?? instrumentId.replace(/^CN:/, "");
+  const name = instrument?.name ?? null;
+  const fetchedAt = RECORDED_QUOTE_FETCHED_AT;
+
+  if (instrument?.exchange === "OTC") {
+    return {
+      instrumentId,
+      symbol,
+      name,
+      last: null,
+      changePct: null,
+      changeAmount: null,
+      open: null,
+      high: null,
+      low: null,
+      prevClose: null,
+      volume: null,
+      turnover: null,
+      provider: "nav",
+      basis: "nav",
+      fetchedAt,
+      error: "场外基金无日内快照",
+    };
+  }
+
+  const closes = closeSeries[instrumentId];
+  const seed = quoteSeeds[instrumentId];
+  if (!instrument || !closes || !seed) {
+    return {
+      instrumentId,
+      symbol,
+      name,
+      last: null,
+      changePct: null,
+      changeAmount: null,
+      open: null,
+      high: null,
+      low: null,
+      prevClose: null,
+      volume: null,
+      turnover: null,
+      provider: "recorded-fixture",
+      basis: "intraday",
+      fetchedAt,
+      error: "离线样本无该标的快照",
+    };
+  }
+
+  const last = closes[closes.length - 1];
+  const prevClose = closes[closes.length - 2] ?? last;
+  const changeAmount = roundTo(last - prevClose, 3);
+  return {
+    instrumentId,
+    symbol,
+    name,
+    last,
+    changePct: prevClose === 0 ? null : roundTo((changeAmount / prevClose) * 100, 2),
+    changeAmount,
+    open: seed.open,
+    high: seed.high,
+    low: seed.low,
+    prevClose,
+    volume: seed.volume,
+    // 与实时源同单位：成交额（元）= 成交量（手）× 100 股 × 现价。
+    turnover: roundTo(seed.volume * 100 * last, 2),
+    provider: "recorded-fixture",
+    basis: "intraday",
+    fetchedAt,
+    error: null,
+  };
+}
+
 export const recordedMarketDataProvider: MarketDataProvider = {
   id: "recorded-fixture",
   async listInstruments() {
@@ -77,5 +177,8 @@ export const recordedMarketDataProvider: MarketDataProvider = {
         instrument.name.toLowerCase().includes(normalized) ||
         instrument.symbol.includes(normalized),
     );
+  },
+  async getQuotes(instrumentIds) {
+    return instrumentIds.map(recordedQuote);
   },
 };
