@@ -59,6 +59,33 @@ const FAILED_SCAN_DOCUMENT = {
   ],
 };
 
+/** 预置一条与推荐冲突的 AI 分析会话（CN:600519 buy ↔ 推荐 hold），确保收件箱
+ * 会出现 `analysis_review` 项；满足 `isAnalysisSession` 校验即可。 */
+const SEEDED_ANALYSIS_SESSIONS = {
+  version: 1,
+  sessions: [
+    {
+      id: "e2e-inbox-session-1",
+      instrumentId: "CN:600519",
+      instrumentName: "贵州茅台",
+      trigger: "manual",
+      createdAt: "2026-09-18T08:00:00.000Z",
+      asOfDate: "2026-09-18",
+      seed: 1,
+      factorTagIds: [],
+      factorVariation: [],
+      research: [],
+      providers: [],
+      advice: { signal: "buy", confidence: 80, summary: "AI 建议买入" },
+      report: null,
+      messages: [],
+      priceAtAnalysis: 1257.12,
+      baseScore: 72,
+      templateVersion: 1,
+    },
+  ],
+};
+
 function inboxPanel(page: Page) {
   return page.locator('section[aria-label="今日待办"]');
 }
@@ -92,6 +119,29 @@ test("inbox item is a single click target that carries its instrument", async ({
 
   await positionRisk.click();
   await expect(page).toHaveURL(/\/portfolio\?instrument=CN(%3A|:)510300/);
+
+  // R22 验收要求「跳转并选中」：URL 中携带的标的需要被选中；
+  // 本测试只种 1 行持仓，所以只需断言该行处于选中态即可。
+  // 多行的「恰好 1 行选中」断言在专门的快照里覆盖更稳健（避免依赖种子数量）。
+  const selectedRow = page.locator('[data-portfolio-row="CN:510300"]');
+  await expect(selectedRow).toHaveAttribute("data-selected", "true");
+});
+
+test("intelligence page consumes ?instrument= and selects the matching session", async ({
+  page,
+}) => {
+  await installTauriMock(page);
+  await page.addInitScript((seed) => {
+    localStorage.setItem("quantsift.analysis-sessions.v1", JSON.stringify(seed));
+  }, SEEDED_ANALYSIS_SESSIONS);
+  // 直接跳到带 instrument 参数的 intelligence 页，验证 R22 「跳转并选中」：
+  // 深链参数应当被消费，右侧 SessionDetail 的标题切到目标标的。
+  await page.goto("/intelligence?instrument=CN%3A600519");
+
+  await expect(page).toHaveURL(/\/intelligence\?instrument=CN(%3A|:)600519/);
+  await expect(
+    page.getByRole("heading", { name: "贵州茅台" }),
+  ).toBeVisible();
 });
 
 test("scan failure is listed and one hop lands on the scans route", async ({

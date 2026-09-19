@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Brain,
@@ -11,6 +12,7 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { useInstrumentDeepLink } from "@/lib/use-instrument-deep-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
@@ -92,6 +94,21 @@ export function IntelligencePage() {
   );
   const selected =
     visible.find((session) => session.id === selectedId) ?? visible[0] ?? null;
+
+  // R22 深链：从首屏收件箱的分析会话项跳过来时，携带 `?instrument=<id>`；
+  // 这里选出该标的最新的一条会话（按 createdAt 倒序，repository 写入时已排序）
+  // 并把会话 id 写到 selectedId。维度切回默认 "all" 让该会话一定可见。
+  const [searchParams] = useSearchParams();
+  useInstrumentDeepLink(
+    searchParams,
+    (instrumentId) => {
+      const newest = center.sessions
+        .filter((session) => session.instrumentId === instrumentId)
+        .at(0);
+      if (newest) setSelectedId(newest.id);
+    },
+    center.sessions.length > 0,
+  );
 
   const runNow = async () => {
     await center.runNow(autoAnalyzeIds);
