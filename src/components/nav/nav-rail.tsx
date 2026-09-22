@@ -6,6 +6,7 @@ import {
   Brain,
   ClockCounterClockwise,
   Flask,
+  Funnel,
   Sparkle,
   PresentationChart,
   Briefcase,
@@ -43,6 +44,7 @@ const WORKSPACE_NAV: NavItem[] = [
   { to: "/scenario", label: "情景剧场", shortLabel: "剧场", icon: PresentationChart },
   { to: "/glossary", label: "术语手册", shortLabel: "手册", icon: BookOpenText },
   { to: "/scans", label: "自动扫描", shortLabel: "扫描", icon: CalendarDots },
+  { to: "/screener", label: "选股筛选", shortLabel: "筛选", icon: Funnel },
   { to: "/alerts", label: "提醒中心", shortLabel: "提醒", icon: BellSimpleRinging },
 ];
 

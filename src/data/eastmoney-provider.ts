@@ -1,7 +1,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type { MarketDataProvider } from "./market-data-provider";
 import { mergeInstruments, getInstrumentDirectory } from "./instrument-directory";
-import type { DailyBar, Instrument } from "@/quant/types";
+import type { DailyBar, Instrument, ScreenerInstrument } from "@/quant/types";
 
 /**
  * The Tauri invoke bridge is injected so tests can substitute a fake without
@@ -149,6 +149,15 @@ export function createEastMoneyMarketDataProvider(
         // 搜索命中即入目录，后续添加/持仓/图表都能解析。
         mergeInstruments(instruments);
         return instruments;
+      } catch (cause) {
+        throw normalizeError(cause);
+      }
+    },
+
+    async listScreenerUniverse(): Promise<ScreenerInstrument[]> {
+      try {
+        const values = await invokeFn("screener_list_universe", {});
+        return values as ScreenerInstrument[];
       } catch (cause) {
         throw normalizeError(cause);
       }

@@ -48,3 +48,48 @@ export interface Recommendation {
   fetchedAt: string;
 }
 
+// ---------------------------------------------------------------------------
+// Screener universe：来自东财 clist/get，含 F10 摘要字段
+// ---------------------------------------------------------------------------
+
+export interface ScreenerInstrument {
+  id: string;
+  symbol: string;
+  name: string;
+  kind: InstrumentKind;
+  exchange: Exchange;
+  currency: "CNY";
+
+  // 实时行情
+  price: number | null;
+  changePct: number | null;
+  changeAmount: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  previousClose: number | null;
+  volumeLots: number | null;
+  turnoverCny: number | null;
+  amplitude: number | null;
+  volumeRatio: number | null;
+
+  // 动量窗口（百分比，已是 % 值）
+  changePct5d: number | null;
+  changePct60d: number | null;
+  changePctYtd: number | null;
+
+  // F10 估值 / 规模
+  peTtm: number | null;
+  pb: number | null;
+  totalMarketCap: number | null;
+  circulatingMarketCap: number | null;
+  turnoverRate: number | null;
+
+  // 风险
+  isSt: boolean;
+  industry: string | null;
+
+  provider: string;
+  fetchedAt: string;
+}
+

@@ -1,5 +1,5 @@
 import type { MarketDataProvider } from "./market-data-provider";
-import type { DailyBar, Instrument } from "@/quant/types";
+import type { DailyBar, Instrument, ScreenerInstrument } from "@/quant/types";
 
 const instruments: Instrument[] = [
   { id: "CN:510300", symbol: "510300", name: "沪深300ETF", kind: "fund", exchange: "SSE", currency: "CNY" },
@@ -78,4 +78,66 @@ export const recordedMarketDataProvider: MarketDataProvider = {
         instrument.symbol.includes(normalized),
     );
   },
+
+  async listScreenerUniverse(): Promise<ScreenerInstrument[]> {
+    // Offline fixture：复用 6 个内置标的，套上合理的 F10 摘要，
+    // 让筛选脚本能在无网环境下做端到端测试。
+    return [
+      makeScreener("CN:510300", "沪深300ETF", "fund", "SSE", 4.47, 0.8, 4.8, 0.5, 1.2, 1.05, 1_200_000_000_000, 0, "ETF"),
+      makeScreener("CN:600519", "贵州茅台", "stock", "SSE", 1639, 1.2, 8.4, 28.6, 8.5, 0.9, 2_060_000_000_000, 0, "白酒"),
+      makeScreener("CN:000001", "平安银行", "stock", "SZSE", 10.57, -0.5, -6.2, 5.4, 0.6, 1.1, 220_000_000_000, 0, "银行"),
+      makeScreener("CN:159915", "创业板ETF", "fund", "SZSE", 2.48, 1.4, 9.5, null, null, 1.6, 360_000_000_000, 0, "ETF"),
+      makeScreener("CN:600036", "招商银行", "stock", "SSE", 41.6, 0.6, 5.0, 7.2, 1.1, 0.85, 1_260_000_000_000, 0, "银行"),
+      makeScreener("CN:012734", "易方达人工智能ETF联接C", "fund", "OTC", 2.08, 0.3, 12.5, null, null, 1.4, 5_000_000_000, 0, "场外基金"),
+    ];
+  },
 };
+
+function makeScreener(
+  id: string,
+  name: string,
+  kind: "stock" | "fund",
+  exchange: "SSE" | "SZSE" | "OTC",
+  price: number,
+  changePct: number,
+  changePct60d: number,
+  peTtm: number | null,
+  pb: number | null,
+  volumeRatio: number,
+  totalMarketCap: number,
+  isSt: 0 | 1,
+  industry: string,
+): ScreenerInstrument {
+  const symbol = id.slice(3);
+  return {
+    id,
+    symbol,
+    name,
+    kind,
+    exchange,
+    currency: "CNY",
+    price,
+    changePct,
+    changeAmount: Number((price * changePct / 100).toFixed(3)),
+    open: Number((price * 0.997).toFixed(3)),
+    high: Number((price * 1.012).toFixed(3)),
+    low: Number((price * 0.988).toFixed(3)),
+    previousClose: Number((price * (1 - changePct / 100)).toFixed(3)),
+    volumeLots: 18_000_000,
+    turnoverCny: 1_000_000_000,
+    amplitude: 3,
+    volumeRatio,
+    changePct5d: changePct,
+    changePct60d,
+    changePctYtd: changePct60d,
+    peTtm,
+    pb,
+    totalMarketCap,
+    circulatingMarketCap: totalMarketCap * 0.85,
+    turnoverRate: 1.5,
+    isSt: isSt === 1,
+    industry,
+    provider: "recorded-fixture",
+    fetchedAt: "2026-08-10T15:30:00+08:00",
+  };
+}

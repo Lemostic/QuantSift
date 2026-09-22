@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod client;
 pub mod context;
 pub mod parse;
+pub mod screener;
 pub mod search;
 
 #[cfg(test)]

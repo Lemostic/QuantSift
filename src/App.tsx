@@ -14,6 +14,11 @@ const WatchlistPage = lazy(() =>
 const ScansPage = lazy(() =>
   import("@/routes/scans-page").then((module) => ({ default: module.ScansPage })),
 );
+const ScreenerPage = lazy(() =>
+  import("@/routes/screener-page").then((module) => ({
+    default: module.ScreenerPage,
+  })),
+);
 const AlertsPage = lazy(() =>
   import("@/routes/alerts-page").then((module) => ({ default: module.AlertsPage })),
 );
@@ -68,6 +73,7 @@ const router = createBrowserRouter([
       { path: "scenario", element: <ScenarioPage /> },
       { path: "glossary", element: <GlossaryPage /> },
       { path: "scans", element: <ScansPage /> },
+      { path: "screener", element: <ScreenerPage /> },
       { path: "alerts", element: <AlertsPage /> },
       { path: "modules/preferences", element: <PreferencesPage /> },
       { path: "*", element: <NotFoundPage /> },
