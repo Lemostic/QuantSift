@@ -1,6 +1,7 @@
 import type { CacheFreshness } from "@/cache/types";
 import type { AdviceSignal, AnalysisSession } from "@/ai/types";
 import type { Instrument, InstrumentKind } from "@/quant/types";
+import type { FundScreenFactors } from "./fund-factors";
 
 export type { Instrument, InstrumentKind };
 
@@ -19,6 +20,11 @@ export interface UniverseRow {
   id: string;
   name: string;
   kind: InstrumentKind;
+  /**
+   * 快照行自带的市场归类。fund 快照必须携带（OTC = 场外净值口径，
+   * SSE/SZSE = 场内 ETF 走 K 线）；股票行省略，按代码前缀推断。
+   */
+  exchange?: "SSE" | "SZSE" | "OTC";
   fields: Record<string, number | string | null>;
 }
 
@@ -39,6 +45,31 @@ export const UNIVERSE_FIELD_KEYS = {
   marketCap: "marketCap",
   /** 60 日涨跌幅 %（f24）。 */
   changePct60d: "changePct60d",
+} as const;
+
+/**
+ * fund 快照进入 `fields` 的固定键（R27-1）。场外行来自
+ * `fund.eastmoney.com/data/rankhandler.aspx` 榜单（单位净值 + 区间收益），
+ * ETF 行来自 push2 clist——其 60 日涨跌幅映射为 `return3m`（60 个交易日
+ * ≈ 3 个月），1m/6m 无对应字段留空。`scale` 当前无端点产出，留作扩展位。
+ */
+export const FUND_UNIVERSE_FIELD_KEYS = {
+  /** 单位净值（场外行；ETF 行为 null）。 */
+  unitNav: "unitNav",
+  /** 近 1 个月收益 %。 */
+  return1m: "return1m",
+  /** 近 3 个月收益 %。 */
+  return3m: "return3m",
+  /** 近 6 个月收益 %。 */
+  return6m: "return6m",
+  /** 最新价（ETF 行；场外行为 null）。 */
+  last: "last",
+  /** 当日涨跌幅 %（ETF 行）。 */
+  changePct: "changePct",
+  /** 成交额，元（ETF 行）。 */
+  turnover: "turnover",
+  /** 基金规模（当前端点不产出，扩展位）。 */
+  scale: "scale",
 } as const;
 
 export interface UniverseSnapshot {
@@ -69,6 +100,11 @@ export interface SelectionVerdict {
   disagreement: boolean;
   /** 单只会话全文（理由/风险/CompositeReport）。 */
   session: AnalysisSession;
+  /**
+   * 净值口径因子证据（R27-2，仅 fund 且 bar 数据充足时存在；股票路径
+   * 无此字段，形状不变）。口径与 priceBasis:"nav" 的 T+1 披露一致。
+   */
+  fundFactors?: FundScreenFactors;
 }
 
 export interface SelectionSession {

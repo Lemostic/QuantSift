@@ -1,4 +1,5 @@
 import type { AdviceSignal, AnalysisSession } from "@/ai/types";
+import type { FundScreenFactors } from "./fund-factors";
 import { instrumentFromUniverseRow } from "./instrument";
 import type { SelectionVerdict, UniverseRow } from "./types";
 
@@ -48,11 +49,14 @@ function hasMajority(perModel: SelectionVerdict["perModel"]): boolean {
  *
  * - 共识信号/置信度取自会话的 `advice`（buildConsensus 组平均口径）。
  * - 短名单之外的会话不参与聚合；每个 verdict 保留完整 AnalysisSession。
+ * - `fundFactors`（可选）把基金净值因子挂进证据链：键为短名单 id，
+ *   缺失的条目不产生该字段（股票路径形状不变）。
  * - 排序：信号优先级 → 组平均置信度降序 → instrument id 升序（全序确定）。
  */
 export function buildSelectionVerdict(
   sessions: AnalysisSession[],
   shortlist: UniverseRow[],
+  fundFactors?: ReadonlyMap<string, FundScreenFactors>,
 ): SelectionVerdict[] {
   const rowById = new Map(shortlist.map((row) => [row.id, row]));
   const verdicts: SelectionVerdict[] = [];
@@ -60,6 +64,7 @@ export function buildSelectionVerdict(
     const row = rowById.get(session.instrumentId);
     if (!row) continue;
     const perModel = perModelMatrix(session);
+    const factors = fundFactors?.get(session.instrumentId);
     verdicts.push({
       instrument: instrumentFromUniverseRow(row),
       consensus: session.advice.signal,
@@ -68,6 +73,7 @@ export function buildSelectionVerdict(
       // 全部模型失败时 perModel 为空：无多数派成立，会话仍完整保留披露。
       disagreement: !hasMajority(perModel),
       session,
+      ...(factors ? { fundFactors: factors } : {}),
     });
   }
   return verdicts.sort(

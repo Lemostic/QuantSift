@@ -198,11 +198,85 @@ describe("eastMoneyMarketDataProvider.listUniverse", () => {
     expect(snapshot.providerId).toBe("sina");
   });
 
-  it("rejects non-stock kinds until the fund universe lands", async () => {
-    const provider = fakeProvider(async () => universePayload);
+  it("normalizes fund universe rows with OTC/ETF exchanges and fund field keys", async () => {
+    const fundPayload = {
+      total: 3,
+      fetchedAt: "2026-09-25T10:05:00+08:00",
+      rows: [
+        {
+          // 场外行：单位净值 + 区间收益（rankhandler 榜单）。
+          symbol: "017811",
+          name: "东方人工智能主题混合C",
+          exchange: "OTC",
+          unitNav: 3.2984,
+          return1m: -1.69,
+          return3m: -6.59,
+          return6m: 92.51,
+          last: null,
+          changePct: null,
+          turnover: null,
+        },
+        {
+          // 场内 ETF 行：last/涨跌幅/成交额，return3m 即 60 日涨跌幅映射。
+          symbol: "510300",
+          name: "沪深300ETF",
+          exchange: "SSE",
+          unitNav: null,
+          return1m: null,
+          return3m: 3.69,
+          return6m: null,
+          last: 4.843,
+          changePct: -2.63,
+          turnover: 4.9e9,
+        },
+        {
+          // 停牌/缺数据行：null 容忍，不抛错。
+          symbol: "159915",
+          name: "创业板ETF易方达",
+          exchange: "SZSE",
+          unitNav: null,
+          return1m: null,
+          return3m: null,
+          return6m: null,
+          last: null,
+          changePct: null,
+          turnover: null,
+        },
+      ],
+    };
+    const provider = fakeProvider(async (cmd) => {
+      expect(cmd).toBe("market_list_fund_universe");
+      return fundPayload;
+    });
+
+    const snapshot = await provider.listUniverse!("fund");
+    expect(snapshot.kind).toBe("fund");
+    expect(snapshot.providerId).toBe("eastmoney");
+    // id 归一化与股票路径/既有 watchlist 场外条目（012734 等）一致。
+    expect(snapshot.rows[0].id).toBe("CN:017811");
+    expect(snapshot.rows[0].exchange).toBe("OTC");
+    expect(snapshot.rows[0].fields).toEqual({
+      unitNav: 3.2984,
+      return1m: -1.69,
+      return3m: -6.59,
+      return6m: 92.51,
+      last: null,
+      changePct: null,
+      turnover: null,
+    });
+    expect(snapshot.rows[1].exchange).toBe("SSE");
+    expect(snapshot.rows[1].fields.return3m).toBe(3.69);
+    expect(snapshot.rows[2].exchange).toBe("SZSE");
+    expect(snapshot.rows[2].fields.unitNav).toBeNull();
+  });
+
+  it("classifies network failures as EastMoneyError for the fund universe too", async () => {
+    const provider = fakeProvider(async () => {
+      throw new Error("网络请求失败: HTTP 503");
+    });
     await expect(provider.listUniverse!("fund")).rejects.toMatchObject({
       name: "EastMoneyError",
-      code: "market_error",
+      code: "network_error",
     });
   });
 

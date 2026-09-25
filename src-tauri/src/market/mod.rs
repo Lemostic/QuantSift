@@ -9,6 +9,7 @@
 pub mod catalog;
 pub mod client;
 pub mod context;
+pub mod fund_universe;
 pub mod parse;
 pub mod quote;
 pub mod search;
@@ -576,6 +577,120 @@ pub async fn market_list_stock_universe() -> Result<UniverseSnapshot, String> {
     }
     let rows = universe::merge_universe_rows(pages);
     Ok(UniverseSnapshot {
+        total: rows.len() as u64,
+        fetched_at,
+        rows,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Fund universe snapshot (OTC ranking + on-exchange ETF list)
+// ---------------------------------------------------------------------------
+
+/// 基金全市场快照负载：场外 + ETF 行已去重并按代码升序稳定排序。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FundUniverseSnapshot {
+    /// 去重后的实际行数（真实可用的行数，与服务端 total 可能不同）。
+    pub total: u64,
+    pub fetched_at: String,
+    pub rows: Vec<fund_universe::FundUniverseRow>,
+}
+
+/// 场外榜单每页行数：2026-09-25 实测 pn=2000 被服务端原样接受
+/// （allRecords=20390 → allPages=11），比网页端 pn=50 少 40 次请求。
+const FUND_RANK_PAGE_SIZE: u32 = 2000;
+/// 场外榜单分页上限：30 页覆盖约 6 万条（2026-09-25 实测 2.04 万条、
+/// 年增数千条），同时防御 total 漂移导致的死循环。注意与股票侧 ≤80 页
+/// 上限口径不同：场外基金数量级远超 A 股，按本端点实测行为设计。
+const MAX_FUND_RANK_PAGES: u32 = 30;
+/// ETF clist 每页行数：与股票 clist 同一实测稳定值。
+const FUND_ETF_PAGE_SIZE: u32 = 100;
+/// ETF 分页上限：2026-09-25 实测 total=1625，30 页覆盖约 3000 只。
+const MAX_FUND_ETF_PAGES: u32 = 30;
+
+/// 分页拉全一个快照流：空页终止 + collected ≥ total 终止 + 页数上限兜底。
+/// 返回各页行与已收集行数。
+async fn collect_universe_pages<T, F, P>(
+    max_pages: u32,
+    mut fetch_page: F,
+    mut parse_page: P,
+) -> Result<(Vec<Vec<T>>, u64), String>
+where
+    F: FnMut(u32) -> futures::future::BoxFuture<'static, Result<String, String>>,
+    P: FnMut(&str) -> Result<(u64, Vec<T>), String>,
+{
+    let mut pages: Vec<Vec<T>> = Vec::new();
+    let mut total: u64 = 0;
+    for page in 1..=max_pages {
+        let body = fetch_page(page).await?;
+        let (page_total, rows) = parse_page(&body)?;
+        if rows.is_empty() {
+            break; // 越界空页：可靠的分页终止信号。
+        }
+        total = total.max(page_total);
+        pages.push(rows);
+        let collected: u64 = pages.iter().map(Vec::len).sum::<usize>() as u64;
+        if total > 0 && collected >= total {
+            break;
+        }
+    }
+    Ok((pages, total))
+}
+
+/// 基金全市场快照（v1.2 智能选基的数据源，R27-1）：
+/// 场外开放型基金榜单（rankhandler，`dt=kf`，服务端已排除货币/理财类别）
+/// + 场内 ETF 列表（push2 clist）。
+///
+/// 分页拉全后本地去重 + 按代码升序稳定排序，跨页漂移不影响输出确定性。
+/// 停牌/`"-"` 字段降级为 null（解析层保证，绝不出现 NaN）。
+/// 网络失败错误字符串带「网络」标记（错误分类约定，前端据此降级）。
+#[tauri::command]
+pub async fn market_list_fund_universe() -> Result<FundUniverseSnapshot, String> {
+    let client = http_client()?;
+    let fetched_at = shanghai_iso_now();
+
+    let (rank_pages, _) = collect_universe_pages(
+        MAX_FUND_RANK_PAGES,
+        |page| {
+            let client = client.clone();
+            Box::pin(async move {
+                client::fetch_eastmoney_fund_rank_body(&client, page, FUND_RANK_PAGE_SIZE).await
+            })
+        },
+        |body| {
+            fund_universe::parse_eastmoney_fund_rank_page(body)
+                .map(|page| (page.total, page.rows))
+        },
+    )
+    .await?;
+
+    let (etf_pages, _) = collect_universe_pages(
+        MAX_FUND_ETF_PAGES,
+        |page| {
+            let client = client.clone();
+            Box::pin(async move {
+                client::fetch_eastmoney_fund_etf_body(&client, page, FUND_ETF_PAGE_SIZE).await
+            })
+        },
+        |body| {
+            universe::parse_eastmoney_universe_page(body).map(|page| {
+                (
+                    page.total,
+                    page.rows.iter().map(fund_universe::fund_row_from_etf).collect(),
+                )
+            })
+        },
+    )
+    .await?;
+
+    let mut pages = rank_pages;
+    pages.extend(etf_pages);
+    if pages.iter().all(Vec::is_empty) {
+        return Err("东方财富无基金快照数据".to_string());
+    }
+    let rows = fund_universe::merge_fund_universe_rows(pages);
+    Ok(FundUniverseSnapshot {
         total: rows.len() as u64,
         fetched_at,
         rows,

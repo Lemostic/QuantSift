@@ -30,6 +30,10 @@ const UNIVERSE_FS: &str = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23";
 const UNIVERSE_FIELDS: &str = "f12,f14,f2,f3,f6,f8,f20,f24";
 /// clist 排序键：成交额降序（`po=1`），作为分页遍历的稳定锚。
 const UNIVERSE_SORT_FIELD: &str = "f6";
+/// clist `fs`：场内 ETF（实测 total=1625，2026-09-25）。
+const FUND_ETF_FS: &str = "b:MK0021,b:MK0022,b:MK0023,b:MK0024";
+/// 场外基金榜单端点（fund.eastmoney.com，`dt=kf` 开放型、无货币/理财类别）。
+const FUND_RANK_URL: &str = "https://fund.eastmoney.com/data/rankhandler.aspx";
 const QUOTE_TENCENT_URL: &str = "https://qt.gtimg.cn/q=";
 const QUOTE_SINA_URL: &str = "https://hq.sinajs.cn/list=";
 /// 新浪快照端点缺 Referer 直接返回 Forbidden（实测）。
@@ -150,10 +154,29 @@ pub fn eastmoney_quotes_url(secids: &[String]) -> String {
     )
 }
 
-/// 东财全市场快照 URL：`pn` 为 1-based 页码，`pz` 为页大小。
-pub fn eastmoney_universe_url(page: u32, page_size: u32) -> String {
+/// 东财 clist 快照 URL（共享构造）：`pn` 为 1-based 页码，`pz` 为页大小。
+fn eastmoney_clist_url(fs: &str, page: u32, page_size: u32) -> String {
     format!(
-        "{UNIVERSE_EASTMONEY_URL}?pn={page}&pz={page_size}&po=1&np=1&fltt=2&invt=2&fid={UNIVERSE_SORT_FIELD}&fs={UNIVERSE_FS}&fields={UNIVERSE_FIELDS}"
+        "{UNIVERSE_EASTMONEY_URL}?pn={page}&pz={page_size}&po=1&np=1&fltt=2&invt=2&fid={UNIVERSE_SORT_FIELD}&fs={fs}&fields={UNIVERSE_FIELDS}"
+    )
+}
+
+/// 东财全市场快照 URL（沪深 A 股）。
+pub fn eastmoney_universe_url(page: u32, page_size: u32) -> String {
+    eastmoney_clist_url(UNIVERSE_FS, page, page_size)
+}
+
+/// 东财场内 ETF 快照 URL（clist，字段与股票一致）。
+pub fn eastmoney_fund_etf_url(page: u32, page_size: u32) -> String {
+    eastmoney_clist_url(FUND_ETF_FS, page, page_size)
+}
+
+/// 场外基金榜单 URL：`pi` 为 1-based 页码，`pn` 为每页行数。
+/// `dt=kf` 开放型（服务端已排除货币/理财类别）；`sc=6yzf&st=desc` 按
+/// 近 6 月收益降序，作为分页遍历的稳定锚。
+pub fn fund_rank_url(page: u32, page_size: u32) -> String {
+    format!(
+        "{FUND_RANK_URL}?op=ph&dt=kf&ft=all&rs=&gs=0&sc=6yzf&st=desc&qdii=&tabSubtype=,,,,,&pi={page}&pn={page_size}&dx=1"
     )
 }
 
@@ -305,6 +328,36 @@ pub async fn fetch_eastmoney_universe_body(
         client,
         &eastmoney_universe_url(page, page_size),
         "https://quote.eastmoney.com/",
+        Some(QUOTE_TIMEOUT),
+    )
+    .await
+}
+
+/// 东财场内 ETF 快照（clist）单页。与股票 clist 共用 Referer 与超时。
+pub async fn fetch_eastmoney_fund_etf_body(
+    client: &Client,
+    page: u32,
+    page_size: u32,
+) -> Result<String, String> {
+    get_text_with_timeout(
+        client,
+        &eastmoney_fund_etf_url(page, page_size),
+        "https://quote.eastmoney.com/",
+        Some(QUOTE_TIMEOUT),
+    )
+    .await
+}
+
+/// 东财场外基金榜单（rankhandler）单页。UTF-8 直出，伪 JSON 包裹由解析层剥离。
+pub async fn fetch_eastmoney_fund_rank_body(
+    client: &Client,
+    page: u32,
+    page_size: u32,
+) -> Result<String, String> {
+    get_text_with_timeout(
+        client,
+        &fund_rank_url(page, page_size),
+        "https://fund.eastmoney.com/",
         Some(QUOTE_TIMEOUT),
     )
     .await
@@ -660,5 +713,25 @@ mod tests {
         assert!(url.contains("fid=f6"));
         assert!(url.contains(&format!("fs={UNIVERSE_FS}")));
         assert!(url.contains(&format!("fields={UNIVERSE_FIELDS}")));
+    }
+
+    #[test]
+    fn builds_fund_universe_urls() {
+        // 场外榜单：dt=kf（无货币/理财），近 6 月收益降序锚。
+        let rank = fund_rank_url(3, 2000);
+        assert!(rank.starts_with(FUND_RANK_URL));
+        assert!(rank.contains("pi=3"));
+        assert!(rank.contains("pn=2000"));
+        assert!(rank.contains("dt=kf"));
+        assert!(rank.contains("sc=6yzf"));
+        assert!(rank.contains("st=desc"));
+
+        // 场内 ETF：与股票 clist 同一端点/字段，仅 fs 不同。
+        let etf = eastmoney_fund_etf_url(2, 100);
+        assert!(etf.starts_with(UNIVERSE_EASTMONEY_URL));
+        assert!(etf.contains(&format!("fs={FUND_ETF_FS}")));
+        assert!(etf.contains(&format!("fields={UNIVERSE_FIELDS}")));
+        // 股票 URL 不受新 builder 影响（同一构造函数，fs 各自独立）。
+        assert!(eastmoney_universe_url(1, 100).contains(&format!("fs={UNIVERSE_FS}")));
     }
 }

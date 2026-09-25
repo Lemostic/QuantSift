@@ -1,4 +1,9 @@
-import { UNIVERSE_FIELD_KEYS, type ScreenConfig, type UniverseRow } from "./types";
+import {
+  FUND_UNIVERSE_FIELD_KEYS,
+  UNIVERSE_FIELD_KEYS,
+  type ScreenConfig,
+  type UniverseRow,
+} from "./types";
 
 /**
  * 确定性股票粗筛（R26-3）：命名排除 + 可配置边界 + 快照字段打分。
@@ -205,6 +210,123 @@ export function buildStockShortlist(
   }
 
   const scores = scoreCandidates(candidates);
+  const shortlist = [...candidates]
+    .sort(
+      (a, b) =>
+        (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(0, cap);
+
+  return { shortlist, excluded };
+}
+
+// ---------------------------------------------------------------------------
+// 基金粗筛（R27-3）：与选股同一框架（命名排除 → 数据完整性 → 打分 → cap），
+// 差异见任务 implement.md「关键差异」——只用快照字段打分，不为粗筛拉净值。
+// ---------------------------------------------------------------------------
+
+/** 排除原因（`excluded` 明细的键）：货币型基金。 */
+const REASON_MONEY_FUND = "money_fund";
+
+/**
+ * 打分权重（和为 1）：近 1 / 3 / 6 月区间收益 + 规模。当前端点不产出
+ * `scale`（见 Rust 解析层注释），缺失组件不进该行权重分母，权重自动归一，
+ * 留作后续端点升级的扩展位。
+ */
+export const FUND_SHORTLIST_WEIGHTS = {
+  return1m: 0.25,
+  return3m: 0.35,
+  return6m: 0.25,
+  scale: 0.15,
+} as const;
+
+/** 打分依赖的快照键（区间收益任一存在即可候选）。 */
+const FUND_RETURN_KEYS = [
+  FUND_UNIVERSE_FIELD_KEYS.return1m,
+  FUND_UNIVERSE_FIELD_KEYS.return3m,
+  FUND_UNIVERSE_FIELD_KEYS.return6m,
+] as const;
+
+/** 货币型剔除标记（名称命中即剔除，默认开启）。 */
+export const MONEY_FUND_NAME_TOKEN = "货币";
+
+function isMoneyFund(name: string): boolean {
+  return name.includes(MONEY_FUND_NAME_TOKEN);
+}
+
+/**
+ * 候选集内打分：每个组件在「实际携带该字段的候选」内 min-max 归一，
+ * 行内按可得组件加权平均（缺失组件不入分子也不入分母）。场外榜单与
+ * ETF clist 的可得列不同（ETF 只有 3 个月窗），逐行归一保证两类都可比。
+ */
+function scoreFundCandidates(candidates: UniverseRow[]): Map<string, number> {
+  const entries = Object.entries(FUND_SHORTLIST_WEIGHTS) as Array<
+    [key: string, weight: number]
+  >;
+  const normalized = new Map<string, Map<string, number>>();
+  for (const [key] of entries) {
+    const present = candidates.filter((row) => numericField(row, key) !== null);
+    const values = minMaxNormalize(
+      present.map((row) => numericField(row, key) as number),
+    );
+    const byId = new Map<string, number>();
+    present.forEach((row, index) => byId.set(row.id, values[index]));
+    normalized.set(key, byId);
+  }
+
+  const scores = new Map<string, number>();
+  for (const row of candidates) {
+    let weighted = 0;
+    let totalWeight = 0;
+    for (const [key, weight] of entries) {
+      const value = normalized.get(key)?.get(row.id);
+      if (value === undefined) continue;
+      weighted += weight * value;
+      totalWeight += weight;
+    }
+    // 候选至少携带一个区间收益字段，totalWeight 恒大于 0。
+    scores.set(row.id, weighted / totalWeight);
+  }
+  return scores;
+}
+
+/**
+ * 基金全市场快照 → 确定性短名单。
+ *
+ * 流程：货币型剔除（名称含「货币」，`filters.excludeMoneyFunds` 可关）
+ * → 数据完整性（名称 + 任一区间收益字段存在）→ composite 打分排序
+ * → 截断到 cap。排序：分数降序，平局按 id 升序。
+ */
+export function buildFundShortlist(
+  rows: UniverseRow[],
+  config?: Partial<ScreenConfig>,
+): ShortlistResult {
+  const cap = shortlistCap(config);
+  const excludeMoneyFunds = config?.filters?.excludeMoneyFunds !== false;
+
+  const excluded: Record<string, number> = {};
+  const countExcluded = (reason: string) => {
+    excluded[reason] = (excluded[reason] ?? 0) + 1;
+  };
+
+  const candidates: UniverseRow[] = [];
+  for (const row of rows) {
+    if (excludeMoneyFunds && isMoneyFund(row.name)) {
+      countExcluded(REASON_MONEY_FUND);
+      continue;
+    }
+    if (
+      !row.name ||
+      !FUND_RETURN_KEYS.some((key) => numericField(row, key) !== null)
+    ) {
+      countExcluded(REASON_INSUFFICIENT_DATA);
+      continue;
+    }
+    candidates.push(row);
+  }
+
+  const scores = scoreFundCandidates(candidates);
   const shortlist = [...candidates]
     .sort(
       (a, b) =>

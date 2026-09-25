@@ -315,3 +315,147 @@ describe("runSmartScreen", () => {
     expect(harness.calls).toHaveLength(0);
   });
 });
+
+/**
+ * 基金路径（R27-3）：粗筛按 kind 分派到 buildFundShortlist，短名单在既有
+ * 拉取的同一批 bar 上富集净值因子进 verdict 证据链，框架行为（cap、失败
+ * 隔离、取消）与选股共享。
+ */
+describe("runSmartScreen (fund)", () => {
+  function fundRow(id: string, overrides?: {
+    name?: string;
+    exchange?: "SSE" | "SZSE" | "OTC";
+    fields?: Record<string, number | string | null>;
+  }) {
+    return {
+      id,
+      name: overrides?.name ?? `基金${id}`,
+      kind: "fund" as const,
+      exchange: overrides?.exchange ?? "OTC",
+      fields: overrides?.fields ?? {
+        unitNav: 1.5,
+        return1m: 2,
+        return3m: 5,
+        return6m: 10,
+      },
+    };
+  }
+
+  function makeFundDeps(overrides?: {
+    bars?: (instrumentId: string) => Promise<DailyBar[]>;
+    registered?: unknown[];
+  }): { deps: SmartScreenDeps; harness: Harness } {
+    const harness: Harness = {
+      calls: [],
+      barsFetched: [],
+      store: memoryStore(),
+    };
+    const universe: UniverseFetch = {
+      snapshot: {
+        kind: "fund",
+        tradingDay: "2026-09-24",
+        fetchedAt: "2026-09-24T15:35:00+08:00",
+        providerId: "eastmoney",
+        rows: [
+          fundRow("CN:017811", { name: "东方人工智能主题混合C" }),
+          fundRow("CN:002910", { name: "易方达供给改革混合" }),
+          fundRow("CN:510300", {
+            name: "沪深300ETF",
+            exchange: "SSE",
+            fields: { last: 4.843, changePct: -2.63, return3m: 3.69 },
+          }),
+          fundRow("CN:000198", { name: "天弘余额宝货币" }),
+        ],
+      },
+      servedFrom: "live",
+      fallbackError: null,
+      freshness: {
+        status: "fresh",
+        daysOld: 0,
+        lastTradeDate: "2026-09-24",
+        expectedTradeDate: "2026-09-24",
+      },
+    };
+    const deps: SmartScreenDeps = {
+      fetchUniverse: async () => universe,
+      provider: {
+        id: "test",
+        listInstruments: async () => [],
+        getDailyBars: async (instrumentId, limit) => {
+          harness.barsFetched.push(`${instrumentId}#${limit}`);
+          return overrides?.bars
+            ? await overrides.bars(instrumentId)
+            : barsFor(instrumentId, 40);
+        },
+      },
+      store: harness.store,
+      registerInstruments: (instruments) => void overrides?.registered?.push(...instruments),
+      now: () => new Date("2026-09-24T15:45:00+08:00"),
+      createId: (() => {
+        let counter = 100;
+        return () => `fid-${++counter}`;
+      })(),
+    };
+    return { deps, harness };
+  }
+
+  it("dispatches the fund shortlist, registers instruments, and enriches verdicts with NAV factors", async () => {
+    const registered: unknown[] = [];
+    const { deps, harness } = makeFundDeps({ registered });
+    const request = makeRequest(harness, { kind: "fund" });
+    const result = await runSmartScreen(request, deps);
+
+    // 货币型被粗筛剔除；ETF（仅 3 月窗）与场外行一起进入短名单。
+    expect(result.session.kind).toBe("fund");
+    expect(result.session.shortlistIds).toEqual([
+      "CN:002910",
+      "CN:017811",
+      "CN:510300",
+    ]);
+    expect(result.session.skipped).toEqual([]);
+
+    // 场外基金逐只登记目录（OTC 元数据让 getDailyBars 解析净值通道）。
+    expect(registered.map((item) => (item as { id: string }).id)).toEqual([
+      "CN:002910",
+      "CN:017811",
+      "CN:510300",
+    ]);
+    expect(registered[0]).toMatchObject({ kind: "fund", exchange: "OTC" });
+    expect(registered[2]).toMatchObject({ kind: "fund", exchange: "SSE" });
+
+    // 基金多拉历史（130 根）供因子；LLM 调用数 = 短名单 × 模型数。
+    for (const fetch of harness.barsFetched) {
+      expect(fetch).toMatch(/#130$/);
+    }
+    expect(harness.calls).toHaveLength(3 * 2);
+
+    // 净值因子进入 verdict 证据链（40 根 bar：1 月窗可得，3/6 月窗为 null）。
+    for (const verdict of result.session.verdicts) {
+      expect(verdict.fundFactors).toBeDefined();
+      expect(verdict.fundFactors?.return1m).not.toBeNull();
+      expect(verdict.fundFactors?.return3m).toBeNull();
+      expect(verdict.fundFactors?.return6m).toBeNull();
+      expect(verdict.fundFactors?.annualVolatilityPct).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("excludes money funds before the loop and reports NAV data shortage", async () => {
+    const { deps, harness } = makeFundDeps({
+      bars: async (instrumentId) =>
+        instrumentId === "CN:017811" ? barsFor(instrumentId, 10) : barsFor(instrumentId, 40),
+    });
+    const result = await runSmartScreen(makeRequest(harness, { kind: "fund" }), deps);
+
+    // 货币型不进短名单、不拉 bar。
+    expect(result.session.shortlistIds).not.toContain("CN:000198");
+    expect(harness.barsFetched.every((fetch) => !fetch.includes("CN:000198"))).toBe(true);
+    // 数据不足的跳过原因用净值口径。
+    expect(result.session.skipped).toEqual([
+      { id: "CN:017811", reason: expect.stringContaining("净值数据不足（10 根）") },
+    ]);
+    expect(result.session.verdicts.map((verdict) => verdict.instrument.id)).toEqual([
+      "CN:002910",
+      "CN:510300",
+    ]);
+  });
+});

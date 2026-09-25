@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { configuredProvider } from "@/data/provider-registry";
+import { mergeInstruments } from "@/data/instrument-directory";
 import { createCachedMarketDataProvider } from "@/cache/cached-provider";
 import { getBrowserBarCache } from "@/cache/browser-store";
 import { useAppStore } from "@/store/app-store";
@@ -22,6 +23,7 @@ import {
 } from "./session-repository";
 import { runSmartScreen, SmartScreenCancelledError } from "./run-smart-screen";
 import type {
+  InstrumentKind,
   ScreenConfig,
   SelectionSession,
 } from "./types";
@@ -123,7 +125,7 @@ export function useSmartScreen() {
     );
   }, []);
 
-  const start = useCallback(async (config: ScreenConfig) => {
+  const start = useCallback(async (config: ScreenConfig, kind: InstrumentKind = "stock") => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     cancelledRef.current = false;
@@ -147,7 +149,7 @@ export function useSmartScreen() {
       };
       const result = await runSmartScreen(
         {
-          kind: "stock",
+          kind,
           config,
           providers: enabledProviders,
           llm: createInvokeLlmClient(),
@@ -168,6 +170,8 @@ export function useSmartScreen() {
             configuredProvider(),
             getBrowserBarCache(),
           ),
+          // 基金短名单登记本地目录，让 getDailyBars 按场外/场内解析通道。
+          registerInstruments: mergeInstruments,
           store: getSelectionRepository(),
           onProgress: (progress) =>
             setState((previous) => ({

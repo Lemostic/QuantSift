@@ -16,6 +16,10 @@ import { createOfflineMarketContextProvider } from "../src/data/market-context";
  * - 短名单标的的日线（CN:600004 故意无日线 → 失败隔离 skipped 路径）；
  * - `llm_chat_completion`：两个假模型返回可被 `parseAdviceReply` 解析的
  *   「信号/置信度」回复；模型 B 对「示例医药」给出相反信号 → 分歧标记。
+ * v1.2 智能选基夹具（R27-5）：`market_list_fund_universe` 场外+ETF 混合池
+ * （1 只货币命名剔除、1 只区间收益全空剔除、CN:018007 无净值序列 →
+ * skipped），短名单标的经 `eastmoney_get_daily_bars`（`CN:{symbol}` 同一
+ * id 口径）供给 130 根确定性净值序列（场外无日内 OHLC，四价合一）。
  * 密钥一律显式假值（test-key），全程无真实网络。
  */
 export interface TauriMockOptions {
@@ -25,8 +29,12 @@ export interface TauriMockOptions {
   failUniverseFetch?: boolean;
   /** 预置一份滞后的历史 universe 快照（触发缓存回退路径）。 */
   seedStaleUniverse?: boolean;
-  /** 预置一个 8 月初的旧筛选会话（验证历史时间维度过滤）。 */
-  seedOldSelectionSession?: boolean;
+  /**
+   * 预置一个 8 月初的旧筛选会话（验证历史时间维度过滤）。
+   * `true` = 旧版行为（stock 会话）；`"fund"` = kind 为 fund 的旧会话
+   * （智能选基历史维度用）。两者写同一个 storage 键，单测内二选一。
+   */
+  seedOldSelectionSession?: boolean | "fund";
 }
 
 // ---- v1.2 智能选股：确定性夹具（与 src/screen 的字段契约对齐） ----
@@ -143,6 +151,83 @@ function makeUniverseBars(instrumentId: string): unknown[] {
   });
 }
 
+// ---- v1.2 智能选基：确定性基金夹具（R27-5，字段与 FundUniverseRowPayload 对齐） ----
+
+/**
+ * 基金全市场快照（场外 OTC + 场内 ETF 混合）：
+ * - 8 行可入粗筛（6 场外 + 2 ETF），其中 CN:018007 故意无净值序列 → skipped；
+ * - 「示例货币现金」按命名剔除（money_fund，字段本可打分，证明剔除是命名驱动）；
+ * - 「示例无数据基金」区间收益全空 → 数据完整性剔除（insufficient_data）。
+ */
+const FUND_UNIVERSE_FIXTURE_ROWS: Array<{
+  symbol: string;
+  name: string;
+  exchange: "OTC" | "SSE";
+  unitNav: number | null;
+  return1m: number | null;
+  return3m: number | null;
+  return6m: number | null;
+  last: number | null;
+  changePct: number | null;
+  turnover: number | null;
+}> = [
+  { symbol: "018001", name: "示例成长混合", exchange: "OTC", unitNav: 2.1543, return1m: 5.4, return3m: 12.6, return6m: 24.8, last: null, changePct: null, turnover: null },
+  { symbol: "018002", name: "示例医药健康混合", exchange: "OTC", unitNav: 1.6882, return1m: -1.2, return3m: 3.4, return6m: 8.2, last: null, changePct: null, turnover: null },
+  { symbol: "018003", name: "示例量化对冲混合", exchange: "OTC", unitNav: 1.0231, return1m: 0.8, return3m: 2.1, return6m: 4.4, last: null, changePct: null, turnover: null },
+  { symbol: "018004", name: "示例沪深300指数", exchange: "OTC", unitNav: 1.4507, return1m: 2.9, return3m: 7.7, return6m: 14.1, last: null, changePct: null, turnover: null },
+  { symbol: "018005", name: "示例纯债债券", exchange: "OTC", unitNav: 1.1124, return1m: 0.3, return3m: 1.0, return6m: 2.2, last: null, changePct: null, turnover: null },
+  { symbol: "018006", name: "示例无数据基金", exchange: "OTC", unitNav: 1.2043, return1m: null, return3m: null, return6m: null, last: null, changePct: null, turnover: null },
+  { symbol: "018007", name: "示例净值缺失基金", exchange: "OTC", unitNav: 1.3345, return1m: 1.1, return3m: 2.2, return6m: 3.3, last: null, changePct: null, turnover: null },
+  { symbol: "512100", name: "示例500ETF", exchange: "SSE", unitNav: null, return1m: null, return3m: 9.8, return6m: null, last: 6.42, changePct: 1.1, turnover: 3.3e8 },
+  { symbol: "513050", name: "示例互联ETF", exchange: "SSE", unitNav: null, return1m: null, return3m: 15.2, return6m: null, last: 1.24, changePct: 2.2, turnover: 5.5e8 },
+  { symbol: "000198", name: "示例货币现金", exchange: "OTC", unitNav: 1.0001, return1m: 0.12, return3m: 0.36, return6m: 0.72, last: null, changePct: null, turnover: null },
+];
+
+/** 有净值序列的短名单标的；CN:018007（示例净值缺失基金）无序列 → skipped。 */
+const FUND_BAR_IDS = [
+  "CN:018001",
+  "CN:018002",
+  "CN:018003",
+  "CN:018004",
+  "CN:018005",
+  "CN:512100",
+  "CN:513050",
+];
+
+/** 模型 B 对该基金给出与模型 A 相反的信号（选基分歧标记路径）。 */
+const FUND_DISAGREE_INSTRUMENT_NAME = "示例医药健康混合";
+
+/**
+ * 场外净值口径序列（R27-5）：130 根交易日（覆盖编排层 6 个月因子窗口
+ * 126 + 余量），单日随机波动 + 温和正漂移；场外基金无日内 OHLC，
+ * open/high/low/close 统一为净值，adjustment "none"（与 recorded
+ * provider 的 OTC 约定一致）。确定性：种子由 instrumentId 派生。
+ */
+function makeFundNavBars(instrumentId: string): unknown[] {
+  let seed = 11;
+  for (const ch of instrumentId) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0;
+  const rand = makeLcg(seed);
+  const dates = weekdayDatesEndingOn(UNIVERSE_TRADE_DAY_ANCHOR, 130);
+  let nav = 1 + (seed % 150) / 100;
+  return dates.map((tradeDate) => {
+    nav = Number(
+      Math.max(0.3, nav * (1 + (rand() - 0.46) * 0.024)).toFixed(4),
+    );
+    return {
+      instrumentId,
+      tradeDate,
+      open: nav,
+      high: nav,
+      low: nav,
+      close: nav,
+      volume: 1_200_000 + Math.round(rand() * 800_000),
+      adjustment: "none",
+      provider: "recorded-fixture",
+      fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    };
+  });
+}
+
 /** 滞后快照（tradingDay 停在 8 月）→ computeCacheFreshness 判 stale。 */
 function staleUniverseSnapshotDoc() {
   return {
@@ -172,13 +257,13 @@ function staleUniverseSnapshotDoc() {
 }
 
 /** 8 月初的旧筛选会话（通过 isSelectionSession 校验的最小合法形状）。 */
-function oldSelectionSessionDoc() {
+function oldSelectionSessionDoc(kind: "stock" | "fund") {
   return {
     version: 1,
     sessions: [
       {
         id: "e2e-old-selection-session",
-        kind: "stock",
+        kind,
         startedAt: "2026-08-01T10:00:00.000Z",
         tradingDay: "2026-07-31",
         universeFreshness: {
@@ -209,6 +294,9 @@ export async function installTauriMock(
   }
   for (const instrumentId of UNIVERSE_BAR_IDS) {
     barsByInstrument[instrumentId] = makeUniverseBars(instrumentId);
+  }
+  for (const instrumentId of FUND_BAR_IDS) {
+    barsByInstrument[instrumentId] = makeFundNavBars(instrumentId);
   }
   const contextProvider = createOfflineMarketContextProvider();
 
@@ -260,17 +348,25 @@ export async function installTauriMock(
     fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
     rows: UNIVERSE_FIXTURE_ROWS,
   };
+  const fundUniversePayload = {
+    total: FUND_UNIVERSE_FIXTURE_ROWS.length,
+    fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    rows: FUND_UNIVERSE_FIXTURE_ROWS,
+  };
   const mockLlmFixture = {
     disagreeName: DISAGREE_INSTRUMENT_NAME,
+    fundDisagreeName: FUND_DISAGREE_INSTRUMENT_NAME,
     failUniverseFetch: options.failUniverseFetch === true,
     staleUniverseDoc: options.seedStaleUniverse ? staleUniverseSnapshotDoc() : null,
-    oldSelectionDoc: options.seedOldSelectionSession ? oldSelectionSessionDoc() : null,
+    oldSelectionDoc: options.seedOldSelectionSession
+      ? oldSelectionSessionDoc(options.seedOldSelectionSession === "fund" ? "fund" : "stock")
+      : null,
   };
 
   await page.addInitScript(
     ({
       instruments, bars, contextProvider, watchlistSeed, appStateKey, appState,
-      universe, mockLlm,
+      universe, fundUniverse, mockLlm,
     }) => {
       localStorage.setItem("quantsift.watchlist.v1", JSON.stringify(watchlistSeed));
       localStorage.setItem(
@@ -292,7 +388,8 @@ export async function installTauriMock(
       }
 
       /** 假模型回复：信号/置信度行可被 parseAdviceReply 解析；模型 B 对
-       *  「示例医药」给出相反信号，制造无多数派的分歧标记。 */
+       *  「示例医药」（选股）与「示例医药健康混合」（选基）给出相反信号，
+       *  制造无多数派的分歧标记。 */
       const mockAdviceReply = (
         providerId: string,
         messages: Array<{ role: string; content: string }>,
@@ -300,7 +397,11 @@ export async function installTauriMock(
         const user = [...messages].reverse().find((m) => m.role === "user");
         const content = user?.content ?? "";
         const isModelB = providerId.endsWith("-b");
-        if (isModelB && content.includes(mockLlm.disagreeName)) {
+        if (
+          isModelB &&
+          (content.includes(mockLlm.disagreeName) ||
+            content.includes(mockLlm.fundDisagreeName))
+        ) {
           return [
             "信号：HOLD",
             "置信度：75",
@@ -356,6 +457,12 @@ export async function installTauriMock(
               throw new Error("网络异常（mock 注入的全市场快照失败）");
             }
             return universe;
+          }
+          if (cmd === "market_list_fund_universe") {
+            if (mockLlm.failUniverseFetch) {
+              throw new Error("网络异常（mock 注入的基金快照失败）");
+            }
+            return fundUniverse;
           }
           if (cmd === "llm_chat_completion") {
             const provider = (args?.provider ?? {}) as { id?: string };
@@ -472,6 +579,7 @@ export async function installTauriMock(
       appStateKey: APP_STATE_KEY,
       appState: appStateSeed,
       universe: universePayload,
+      fundUniverse: fundUniversePayload,
       mockLlm: mockLlmFixture,
     },
   );

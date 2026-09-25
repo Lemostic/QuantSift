@@ -13,17 +13,29 @@ import type {
   MarketContext,
   WebResearchProvider,
 } from "@/ai/types";
-import { buildStockShortlist, shortlistCap } from "./shortlist";
+import { buildFundScreenFactors, type FundScreenFactors } from "./fund-factors";
+import { buildFundShortlist, buildStockShortlist, shortlistCap } from "./shortlist";
 import { instrumentFromUniverseRow } from "./instrument";
 import { buildSelectionVerdict } from "./verdict";
 import type { SelectionSessionStore } from "./session-repository";
-import type { InstrumentKind, ScreenConfig, SelectionSession, UniverseFetch } from "./types";
+import type {
+  InstrumentKind,
+  ScreenConfig,
+  SelectionSession,
+  UniverseFetch,
+} from "./types";
 
 /**
- * 智能选股编排（R26-5）：全市场快照 → 确定性粗筛 → 逐只 runAnalysis（既有，
- * 行为不变）→ 筛选级聚合 → 落库。deps 全部注入（universe 源、行情 provider、
- * 会话存储、时钟、取消信号），测试可整体假化。
+ * 智能筛选编排（R26-5 选股 / R27-3 选基共用）：全市场快照 → 按 kind 分派的
+ * 确定性粗筛 → 逐只 runAnalysis（既有，行为不变）→ 筛选级聚合 → 落库。
+ * deps 全部注入（universe 源、行情 provider、会话存储、时钟、取消信号），
+ * 测试可整体假化。基金差异只体现在粗筛函数与净值因子富集，框架不分叉。
  */
+
+/** 单只分析的 bar 数（与选股路径一致，LLM 输入形状不变）。 */
+const ANALYSIS_BAR_LIMIT = 60;
+/** 基金多拉的历史 bar 数：覆盖 6 个月因子窗口（126）+ 余量；分析仍取末尾 60。 */
+const FUND_FACTOR_BAR_LIMIT = 130;
 
 export type SmartScreenPhase =
   | "fetchingUniverse"
@@ -63,6 +75,13 @@ export interface SmartScreenDeps {
   /** 逐只日线（cache-first 包装的行情 provider），与 runIntelligentScan 同缝。 */
   provider: MarketDataProvider;
   store: SelectionSessionStore;
+  /**
+   * 本地标的信息登记（仅 fund 路径使用）：场外基金代码（000/001/002/003
+   * 开头）与股票前缀冲突，`getDailyBars` 需要目录元数据（exchange=OTC/
+   * kind=fund）才能解析净值通道。浏览器接线用 instrument-directory 的
+   * mergeInstruments；测试可注入记录桩。
+   */
+  registerInstruments?: (instruments: Instrument[]) => void;
   now?: () => Date;
   createId?: () => string;
   onProgress?: (progress: SmartScreenProgress) => void;
@@ -90,9 +109,13 @@ function throwIfCancelled(deps: SmartScreenDeps): void {
 
 /**
  * 全链编排。失败隔离（R26-4）：
- * - 单只失败（日线/推荐/分析抛错、日线不足、全部模型失败）→ 记入 `skipped` 继续。
+ * - 单只失败（日线/推荐/分析抛错、数据不足、全部模型失败）→ 记入 `skipped` 继续。
  * - 单模型失败 → runAnalysis 既有行为：按剩余模型出共识，缺席在
  *   `session.providers` 的 error 条目中披露。
+ *
+ * 粗筛按 kind 分派（stock → buildStockShortlist，fund → buildFundShortlist，
+ * 关键差异见任务 implement.md）：基金粗筛只用快照字段，短名单在既有
+ * runAnalysis 拉取的同一批 bar 上富集净值因子，绝不二次触网。
  *
  * 硬约束：进入 LLM 的标的数绝不超过 cap——短名单函数已截断，此处再次
  * 断言，违例在任何 LLM 调用前整体失败。
@@ -111,24 +134,51 @@ export async function runSmartScreen(
 
   throwIfCancelled(deps);
   deps.onProgress?.({ phase: "screening" });
-  const { shortlist } = buildStockShortlist(universe.snapshot.rows, request.config);
+  const { shortlist } =
+    request.kind === "fund"
+      ? buildFundShortlist(universe.snapshot.rows, request.config)
+      : buildStockShortlist(universe.snapshot.rows, request.config);
   const cap = shortlistCap(request.config);
   if (shortlist.length > cap) {
     throw new Error(`短名单超出上限（${shortlist.length} > ${cap}），已中止`);
   }
+  if (request.kind === "fund") {
+    // 场外基金解析净值通道依赖目录元数据（见 SmartScreenDeps 注释）。
+    deps.registerInstruments?.(shortlist.map(instrumentFromUniverseRow));
+  }
 
   const sessions: AnalysisSession[] = [];
   const skipped: Array<{ id: string; reason: string }> = [];
+  const fundFactors = new Map<string, FundScreenFactors>();
+  const dataBasis = request.kind === "fund" ? "净值" : "日线";
   let completed = 0;
   for (const row of shortlist) {
     throwIfCancelled(deps);
     const instrument = instrumentFromUniverseRow(row);
     try {
-      const bars = await deps.provider.getDailyBars(instrument.id, 60);
+      // 基金多拉历史供净值因子；分析输入始终取最近 60 根，与选股一致。
+      const barLimit =
+        request.kind === "fund" ? FUND_FACTOR_BAR_LIMIT : ANALYSIS_BAR_LIMIT;
+      const bars = await deps.provider.getDailyBars(instrument.id, barLimit);
       if (bars.length < 21) {
-        skipped.push({ id: row.id, reason: `日线数据不足（${bars.length} 根）` });
+        skipped.push({
+          id: row.id,
+          reason: `${dataBasis}数据不足（${bars.length} 根）`,
+        });
       } else {
-        const session = await analyzeRow(instrument, bars, request, now, createId);
+        if (request.kind === "fund") {
+          const factors = buildFundScreenFactors(bars);
+          if (factors.status === "ok") {
+            fundFactors.set(row.id, factors.factors);
+          }
+        }
+        const session = await analyzeRow(
+          instrument,
+          bars.slice(-ANALYSIS_BAR_LIMIT),
+          request,
+          now,
+          createId,
+        );
         // 单模型失败不阻塞共识；全部模型失败按失败隔离记入 skipped。
         if (session.providers.every((outcome) => outcome.status !== "ok")) {
           skipped.push({ id: row.id, reason: "全部模型调用失败" });
@@ -148,7 +198,11 @@ export async function runSmartScreen(
 
   throwIfCancelled(deps);
   deps.onProgress?.({ phase: "aggregating" });
-  const verdicts = buildSelectionVerdict(sessions, shortlist);
+  const verdicts = buildSelectionVerdict(
+    sessions,
+    shortlist,
+    request.kind === "fund" ? fundFactors : undefined,
+  );
 
   const session: SelectionSession = {
     id: createId(),

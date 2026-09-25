@@ -4,6 +4,7 @@ import { mergeInstruments, getInstrumentDirectory } from "./instrument-directory
 import { createInvokeQuoteProvider, type Quote } from "./quotes";
 import { latestExpectedTradeDate } from "@/cache/freshness";
 import type { UniverseSnapshot } from "@/screen/types";
+import { FUND_UNIVERSE_FIELD_KEYS } from "@/screen/types";
 import type { DailyBar, Instrument } from "@/quant/types";
 
 /**
@@ -58,10 +59,25 @@ interface UniverseRowPayload {
   changePct60d: number | null;
 }
 
-interface UniverseSnapshotPayload {
+/** Rust `market_list_fund_universe` 的一行（camelCase 序列化）。 */
+interface FundUniverseRowPayload {
+  symbol: string;
+  name: string;
+  /** OTC（场外，净值口径）| SSE | SZSE（场内 ETF，K 线口径）。 */
+  exchange: string;
+  unitNav: number | null;
+  return1m: number | null;
+  return3m: number | null;
+  return6m: number | null;
+  last: number | null;
+  changePct: number | null;
+  turnover: number | null;
+}
+
+interface UniverseSnapshotPayload<Row = UniverseRowPayload> {
   total: number;
   fetchedAt: string;
-  rows: UniverseRowPayload[];
+  rows: Row[];
 }
 
 export class EastMoneyError extends Error {
@@ -140,6 +156,51 @@ export function normalizeUniversePayload(
         turnoverRate: row.turnoverRate,
         marketCap: row.marketCap,
         changePct60d: row.changePct60d,
+      },
+    })),
+  };
+}
+
+const UNIVERSE_EXCHANGES = ["SSE", "SZSE", "OTC"] as const;
+
+function toUniverseExchange(value: string): (typeof UNIVERSE_EXCHANGES)[number] | undefined {
+  return (UNIVERSE_EXCHANGES as readonly string[]).includes(value)
+    ? (value as (typeof UNIVERSE_EXCHANGES)[number])
+    : undefined;
+}
+
+/**
+ * Rust 基金全市场快照 → `UniverseSnapshot`（kind:"fund"）。
+ *
+ * id 归一化与股票路径完全一致（`CN:{symbol}`，场外基金与既有 watchlist
+ * 条目 012734 等同一套约定）；`exchange` 保留 Rust 侧归类（OTC = 场外
+ * 净值口径，SSE/SZSE = 场内 ETF 走 K 线），编排层据此登记目录、让
+ * `getDailyBars` 解析正确的行情通道。`fields` 键与 `FUND_UNIVERSE_FIELD_KEYS`
+ * 对齐（ETF 行的 return3m 即 Rust 侧 60 日涨跌幅映射）。
+ */
+export function normalizeFundUniversePayload(
+  payload: UniverseSnapshotPayload<FundUniverseRowPayload>,
+  providerId: string,
+  now: Date = new Date(),
+): UniverseSnapshot {
+  return {
+    kind: "fund",
+    tradingDay: latestExpectedTradeDate(now),
+    fetchedAt: payload.fetchedAt,
+    providerId,
+    rows: payload.rows.map((row) => ({
+      id: `CN:${row.symbol}`,
+      name: row.name,
+      kind: "fund",
+      exchange: toUniverseExchange(row.exchange),
+      fields: {
+        [FUND_UNIVERSE_FIELD_KEYS.unitNav]: row.unitNav,
+        [FUND_UNIVERSE_FIELD_KEYS.return1m]: row.return1m,
+        [FUND_UNIVERSE_FIELD_KEYS.return3m]: row.return3m,
+        [FUND_UNIVERSE_FIELD_KEYS.return6m]: row.return6m,
+        [FUND_UNIVERSE_FIELD_KEYS.last]: row.last,
+        [FUND_UNIVERSE_FIELD_KEYS.changePct]: row.changePct,
+        [FUND_UNIVERSE_FIELD_KEYS.turnover]: row.turnover,
       },
     })),
   };
@@ -229,14 +290,17 @@ export function createEastMoneyMarketDataProvider(
     },
 
     /**
-     * 全市场快照（v1.2 智能筛选）。走原生命令 `market_list_stock_universe`
-     * （东财 clist 分页拉全）；本切片只覆盖 stock 范围。
+     * 全市场快照（v1.2 智能筛选）。按 kind 分派原生命令：stock →
+     * `market_list_stock_universe`（东财 clist 沪深 A 股），fund →
+     * `market_list_fund_universe`（场外榜单 + 场内 ETF）。两者字段键
+     * 不同，各自映射（`UNIVERSE_FIELD_KEYS` / `FUND_UNIVERSE_FIELD_KEYS`）。
      */
     async listUniverse(kind: "stock" | "fund"): Promise<UniverseSnapshot> {
-      if (kind !== "stock") {
-        throw new EastMoneyError(`暂不支持的市场范围: ${kind}`, "market_error");
-      }
       try {
+        if (kind === "fund") {
+          const payload = (await invokeFn("market_list_fund_universe", {})) as UniverseSnapshotPayload<FundUniverseRowPayload>;
+          return normalizeFundUniversePayload(payload, providerId);
+        }
         const payload = (await invokeFn("market_list_stock_universe", {})) as UniverseSnapshotPayload;
         return normalizeUniversePayload(payload, providerId, kind);
       } catch (cause) {

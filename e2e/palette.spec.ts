@@ -6,12 +6,13 @@ async function openApp(page: Page, route: string) {
   await page.goto(route);
 }
 
-/** 导航注册表（`src/nav/nav-registry.ts`）的 14 条路由，字面量副本用于交叉校验。 */
+/** 导航注册表（`src/nav/nav-registry.ts`）的 15 条路由，字面量副本用于交叉校验。 */
 const PALETTE_ROUTES: { label: string; path: string }[] = [
   { label: "研究工作台", path: "/" },
   { label: "我的观察列表", path: "/watchlist" },
   { label: "智能分析", path: "/intelligence" },
   { label: "智能选股", path: "/smart-stocks" },
+  { label: "智能选基", path: "/smart-funds" },
   { label: "研究回放", path: "/replay" },
   { label: "因子实验室", path: "/experiments" },
   { label: "持仓研究", path: "/portfolio" },
@@ -57,7 +58,7 @@ test("command palette exposes every route from the navigation registry", async (
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  // 空查询下注册表里的 14 条路由全部在面板中（列表可滚动）。
+  // 空查询下注册表里的 15 条路由全部在面板中（列表可滚动）。
   for (const route of PALETTE_ROUTES) {
     await expect(
       dialog.getByRole("button", { name: new RegExp(escapeRegExp(route.label)) }),
@@ -65,7 +66,7 @@ test("command palette exposes every route from the navigation registry", async (
   }
 });
 
-test("command palette finds and opens all 14 routes", async ({ page }) => {
+test("command palette finds and opens all 15 routes", async ({ page }) => {
   await openApp(page, "/");
 
   for (const route of PALETTE_ROUTES) {
@@ -94,7 +95,7 @@ test("command palette shows the real keyboard shortcuts", async ({ page }) => {
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  await expect(dialog.getByText(/14 个页面/)).toBeVisible();
+  await expect(dialog.getByText(/15 个页面/)).toBeVisible();
   await expect(
     dialog.getByText("⌘/Ctrl", { exact: true }),
   ).toBeVisible();

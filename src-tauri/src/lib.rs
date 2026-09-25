@@ -91,6 +91,7 @@ pub fn run() {
             market::eastmoney_search_instruments,
             market::market_get_quotes,
             market::market_list_stock_universe,
+            market::market_list_fund_universe,
             market::market_check_sources,
             market::market_source_status,
             market::context::market_get_context,

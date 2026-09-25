@@ -48,18 +48,18 @@ function firstEnglishKeyword(route: (typeof NAV_ROUTES)[number]): string {
 }
 
 describe("navigation registry", () => {
-  it("covers exactly the 14 routes declared in App.tsx with unique paths", () => {
+  it("covers exactly the 15 routes declared in App.tsx with unique paths", () => {
     const registryPaths = NAV_ROUTES.map((route) => route.path);
 
-    expect(NAV_ROUTES).toHaveLength(14);
-    expect(new Set(registryPaths).size).toBe(14);
+    expect(NAV_ROUTES).toHaveLength(15);
+    expect(new Set(registryPaths).size).toBe(15);
     expect([...registryPaths].sort()).toEqual(appRoutePaths().sort());
   });
 
-  it("keeps the rail layout contract: 13 primary routes plus a footer entry", () => {
+  it("keeps the rail layout contract: 14 primary routes plus a footer entry", () => {
     const primary = NAV_ROUTES.filter((route) => route.primary);
 
-    expect(primary).toHaveLength(13);
+    expect(primary).toHaveLength(14);
     expect(primary.map((route) => route.path)).not.toContain("/modules/preferences");
     expect(
       NAV_ROUTES.find((route) => route.path === "/modules/preferences")?.primary,
@@ -76,6 +76,7 @@ describe("navigation registry", () => {
       "/watchlist",
       "/intelligence",
       "/smart-stocks",
+      "/smart-funds",
       "/replay",
       "/experiments",
     ]);
@@ -90,6 +91,23 @@ describe("navigation registry", () => {
     expect(searchNavRoutes("筛选").map((match) => match.path)).toContain(
       "/smart-stocks",
     );
+  });
+
+  it("places 智能选基 in the research group right after 智能选股 (v1.2 R27-4)", () => {
+    const route = NAV_ROUTES.find((item) => item.path === "/smart-funds")!;
+    expect(route.group).toBe("research");
+    expect(route.label).toBe("智能选基");
+    expect(route.shortLabel).toBe("选基");
+    for (const keyword of ["智能选基", "选基", "基金", "筛选", "发现"]) {
+      expect(route.keywords).toContain(keyword);
+    }
+    expect(searchNavRoutes("智能选基")[0].path).toBe("/smart-funds");
+    expect(searchNavRoutes("选基")[0].path).toBe("/smart-funds");
+    expect(searchNavRoutes("筛选").map((match) => match.path)).toContain(
+      "/smart-funds",
+    );
+    // 「选股」检索不被选基条目抢占首位（关键词互不吞并）。
+    expect(searchNavRoutes("选股")[0].path).toBe("/smart-stocks");
   });
 
   it("produces a unique, non-empty top-bar title for every route", () => {

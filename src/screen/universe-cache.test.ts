@@ -75,6 +75,41 @@ describe("UniverseSnapshotStore", () => {
     storage.setItem(UNIVERSE_CACHE_STORAGE_KEY, JSON.stringify({ version: 2, snapshots: {} }));
     expect(store.get("stock")).toBeNull();
   });
+
+  it("stores stock and fund snapshots side by side without clobbering each other", () => {
+    const storage = memoryStorage();
+    const store = new UniverseSnapshotStore(storage);
+    const fundSnapshot: UniverseSnapshot = {
+      kind: "fund",
+      tradingDay: "2026-09-24",
+      fetchedAt: "2026-09-24T15:40:00+08:00",
+      providerId: "eastmoney",
+      rows: [
+        {
+          id: "CN:017811",
+          name: "东方人工智能主题混合C",
+          kind: "fund",
+          exchange: "OTC",
+          fields: { unitNav: 3.2984, return1m: -1.69, return3m: -6.59, return6m: 92.51 },
+        },
+      ],
+    };
+
+    store.put(snapshotAt("2026-09-24", "2026-09-24T15:35:00+08:00"));
+    store.put(fundSnapshot);
+    // 两个 kind 各自完整可读。
+    expect(store.get("stock")?.rows[0].id).toBe("CN:600519");
+    expect(store.get("fund")?.rows[0].id).toBe("CN:017811");
+    expect(store.get("fund")?.rows[0].exchange).toBe("OTC");
+
+    // 刷新 fund 不覆盖 stock，反之亦然。
+    store.put({ ...fundSnapshot, tradingDay: "2026-09-28", fetchedAt: "2026-09-28T10:05:00+08:00" });
+    expect(store.get("stock")?.tradingDay).toBe("2026-09-24");
+    expect(store.get("fund")?.tradingDay).toBe("2026-09-28");
+
+    const document = JSON.parse(storage.dump().get(UNIVERSE_CACHE_STORAGE_KEY)!);
+    expect(Object.keys(document.snapshots).sort()).toEqual(["fund", "stock"]);
+  });
 });
 
 describe("createCachedUniverseProvider", () => {

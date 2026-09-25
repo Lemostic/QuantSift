@@ -149,4 +149,40 @@ describe("buildSelectionVerdict", () => {
     expect(verdicts[0].disagreement).toBe(true);
     expect(verdicts[0].perModel).toEqual([]);
   });
+
+  it("attaches fund factor evidence when a map is given and keeps stock shape without one", () => {
+    const sessionA = makeSession("CN:017811", [ok("a", "buy", 70)], { signal: "buy", confidence: 70, summary: "" });
+    const sessionB = makeSession("CN:017812", [ok("a", "watch", 50)], { signal: "watch", confidence: 50, summary: "" });
+    const fundRows: UniverseRow[] = [
+      { id: "CN:017811", name: "东方人工智能主题混合C", kind: "fund", exchange: "OTC", fields: { return3m: 92.51 } },
+      { id: "CN:017812", name: "另一只基金", kind: "fund", exchange: "OTC", fields: { return3m: 5 } },
+    ];
+    const factors = new Map([
+      [
+        "CN:017811",
+        {
+          return1m: -1.69,
+          return3m: -6.59,
+          return6m: 92.51,
+          annualVolatilityPct: 12.5,
+          maxDrawdownPct: -18.2,
+          drawdownFromHighPct: -3.4,
+        },
+      ],
+    ]);
+
+    const verdicts = buildSelectionVerdict([sessionA, sessionB], fundRows, factors);
+    expect(verdicts[0].fundFactors).toEqual(factors.get("CN:017811"));
+    expect(verdicts[0].fundFactors?.maxDrawdownPct).toBe(-18.2);
+    // 无因子条目的 verdict 不产生该字段（additive，非 null 占位）。
+    expect("fundFactors" in verdicts[1]).toBe(false);
+    expect(verdicts[1].instrument.exchange).toBe("OTC");
+
+    // 不传证据（股票路径）：形状与既有契约一致，无 fundFactors 字段。
+    const stockVerdicts = buildSelectionVerdict(
+      [makeSession("CN:600001", [ok("a", "buy", 70)], { signal: "buy", confidence: 70, summary: "" })],
+      [row("CN:600001")],
+    );
+    expect(stockVerdicts[0]).not.toHaveProperty("fundFactors");
+  });
 });
