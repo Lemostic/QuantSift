@@ -22,6 +22,14 @@ const KLINE_NETEASE_URL: &str = "http://img1.money.126.net/data/hs/kline/day/tim
 const NAV_URL: &str = "https://api.fund.eastmoney.com/f10/lsjz";
 const NAV_MOB_URL: &str = "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList";
 const QUOTE_EASTMONEY_URL: &str = "https://push2.eastmoney.com/api/qt/ulist.np/get";
+/// 全市场快照（clist）：沪深 A 股一股不漏的分页列表端点。
+const UNIVERSE_EASTMONEY_URL: &str = "https://push2.eastmoney.com/api/qt/clist/get";
+/// clist `fs`：深主板 t:6 + 创业板 t:80 + 沪主板 t:2 + 科创板 t:23。
+const UNIVERSE_FS: &str = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23";
+/// clist 固定字段：代码/名称/最新价/涨跌幅/成交额/换手率/总市值/60日涨跌幅。
+const UNIVERSE_FIELDS: &str = "f12,f14,f2,f3,f6,f8,f20,f24";
+/// clist 排序键：成交额降序（`po=1`），作为分页遍历的稳定锚。
+const UNIVERSE_SORT_FIELD: &str = "f6";
 const QUOTE_TENCENT_URL: &str = "https://qt.gtimg.cn/q=";
 const QUOTE_SINA_URL: &str = "https://hq.sinajs.cn/list=";
 /// 新浪快照端点缺 Referer 直接返回 Forbidden（实测）。
@@ -139,6 +147,13 @@ pub fn eastmoney_quotes_url(secids: &[String]) -> String {
     format!(
         "{QUOTE_EASTMONEY_URL}?fltt=2&secids={}&fields={QUOTE_EASTMONEY_FIELDS}",
         secids.join(",")
+    )
+}
+
+/// 东财全市场快照 URL：`pn` 为 1-based 页码，`pz` 为页大小。
+pub fn eastmoney_universe_url(page: u32, page_size: u32) -> String {
+    format!(
+        "{UNIVERSE_EASTMONEY_URL}?pn={page}&pz={page_size}&po=1&np=1&fltt=2&invt=2&fid={UNIVERSE_SORT_FIELD}&fs={UNIVERSE_FS}&fields={UNIVERSE_FIELDS}"
     )
 }
 
@@ -274,6 +289,21 @@ pub async fn fetch_eastmoney_quotes_body(
     get_text_with_timeout(
         client,
         &eastmoney_quotes_url(secids),
+        "https://quote.eastmoney.com/",
+        Some(QUOTE_TIMEOUT),
+    )
+    .await
+}
+
+/// 东财 push2 全市场快照（clist）单页。UTF-8 直出，与快照链路共用 20s 超时。
+pub async fn fetch_eastmoney_universe_body(
+    client: &Client,
+    page: u32,
+    page_size: u32,
+) -> Result<String, String> {
+    get_text_with_timeout(
+        client,
+        &eastmoney_universe_url(page, page_size),
         "https://quote.eastmoney.com/",
         Some(QUOTE_TIMEOUT),
     )
@@ -615,5 +645,20 @@ mod tests {
         );
         // 新浪缺 Referer 会被 403，常量必须指向财经首页。
         assert_eq!(QUOTE_SINA_REFERER, "https://finance.sina.com.cn");
+    }
+
+    #[test]
+    fn builds_universe_url() {
+        let url = eastmoney_universe_url(2, 100);
+        assert!(url.starts_with(UNIVERSE_EASTMONEY_URL));
+        assert!(url.contains("pn=2"));
+        assert!(url.contains("pz=100"));
+        assert!(url.contains("po=1"), "成交额降序");
+        assert!(url.contains("np=1"));
+        assert!(url.contains("fltt=2"));
+        assert!(url.contains("invt=2"));
+        assert!(url.contains("fid=f6"));
+        assert!(url.contains(&format!("fs={UNIVERSE_FS}")));
+        assert!(url.contains(&format!("fields={UNIVERSE_FIELDS}")));
     }
 }

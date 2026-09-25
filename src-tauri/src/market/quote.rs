@@ -59,7 +59,7 @@ fn parse_f64(value: &str) -> Option<f64> {
 }
 
 /// JSON 字段数值化：东财在停牌时把数值字段写成 `"-"` 字符串。
-fn value_f64(value: Option<&Value>) -> Option<f64> {
+pub(crate) fn value_f64(value: Option<&Value>) -> Option<f64> {
     match value? {
         Value::Number(number) => number.as_f64().filter(|parsed| parsed.is_finite()),
         Value::String(text) => parse_f64(text),
@@ -68,7 +68,7 @@ fn value_f64(value: Option<&Value>) -> Option<f64> {
 }
 
 /// JSON 字段文本化：`f12`（代码）在不同部署里可能是字符串或数字。
-fn value_str(value: Option<&Value>) -> Option<String> {
+pub(crate) fn value_str(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(text) => {
             let trimmed = text.trim();

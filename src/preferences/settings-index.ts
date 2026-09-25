@@ -323,9 +323,15 @@ export function searchSettings(query: string): SettingsEntry[] {
     .map((candidate) => candidate.entry);
 }
 
-/** 深链解析：合法值原样返回，`null` / 空串 / 非法值一律回落到 "data"。 */
+/**
+ * 深链解析：合法分区值原样返回；设置条目 id（如 R26-6 智能选股空态使用的
+ * `?section=ai-providers`）映射到条目所属分区；`null` / 空串 / 其余非法值
+ * 一律回落到 "data"。
+ */
 export function normalizeSection(value: string | null): SettingsSection {
   const candidate = (value ?? "").trim().toLowerCase();
   const known = SETTINGS_SECTIONS.some((section) => section.id === candidate);
-  return known ? (candidate as SettingsSection) : "data";
+  if (known) return candidate as SettingsSection;
+  const entry = SETTINGS_INDEX.find((item) => item.id === candidate);
+  return entry?.section ?? "data";
 }

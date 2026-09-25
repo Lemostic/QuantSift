@@ -48,22 +48,48 @@ function firstEnglishKeyword(route: (typeof NAV_ROUTES)[number]): string {
 }
 
 describe("navigation registry", () => {
-  it("covers exactly the 13 routes declared in App.tsx with unique paths", () => {
+  it("covers exactly the 14 routes declared in App.tsx with unique paths", () => {
     const registryPaths = NAV_ROUTES.map((route) => route.path);
 
-    expect(NAV_ROUTES).toHaveLength(13);
-    expect(new Set(registryPaths).size).toBe(13);
+    expect(NAV_ROUTES).toHaveLength(14);
+    expect(new Set(registryPaths).size).toBe(14);
     expect([...registryPaths].sort()).toEqual(appRoutePaths().sort());
   });
 
-  it("keeps the rail layout contract: 12 primary routes plus a footer entry", () => {
+  it("keeps the rail layout contract: 13 primary routes plus a footer entry", () => {
     const primary = NAV_ROUTES.filter((route) => route.primary);
 
-    expect(primary).toHaveLength(12);
+    expect(primary).toHaveLength(13);
     expect(primary.map((route) => route.path)).not.toContain("/modules/preferences");
     expect(
       NAV_ROUTES.find((route) => route.path === "/modules/preferences")?.primary,
     ).toBe(false);
+  });
+
+  it("places 智能选股 in the research group right after 智能分析 (v1.2)", () => {
+    const researchPaths = NAV_ROUTES.filter(
+      (route) => route.group === "research",
+    ).map((route) => route.path);
+
+    expect(researchPaths).toEqual([
+      "/",
+      "/watchlist",
+      "/intelligence",
+      "/smart-stocks",
+      "/replay",
+      "/experiments",
+    ]);
+
+    const route = NAV_ROUTES.find((item) => item.path === "/smart-stocks")!;
+    expect(route.label).toBe("智能选股");
+    expect(route.shortLabel).toBe("选股");
+    for (const keyword of ["智能选股", "选股", "筛选", "发现"]) {
+      expect(route.keywords).toContain(keyword);
+    }
+    expect(searchNavRoutes("智能选股")[0].path).toBe("/smart-stocks");
+    expect(searchNavRoutes("筛选").map((match) => match.path)).toContain(
+      "/smart-stocks",
+    );
   });
 
   it("produces a unique, non-empty top-bar title for every route", () => {

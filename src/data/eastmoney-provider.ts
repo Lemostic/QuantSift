@@ -2,6 +2,8 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type { MarketDataProvider } from "./market-data-provider";
 import { mergeInstruments, getInstrumentDirectory } from "./instrument-directory";
 import { createInvokeQuoteProvider, type Quote } from "./quotes";
+import { latestExpectedTradeDate } from "@/cache/freshness";
+import type { UniverseSnapshot } from "@/screen/types";
 import type { DailyBar, Instrument } from "@/quant/types";
 
 /**
@@ -41,6 +43,25 @@ interface MarketBar {
   adjustment: "none" | "forward" | "backward";
   provider: string;
   fetchedAt: string;
+}
+
+/** Rust `market_list_stock_universe` 的一行（camelCase 序列化）。 */
+interface UniverseRowPayload {
+  symbol: string;
+  name: string;
+  exchange: string;
+  last: number | null;
+  changePct: number | null;
+  turnover: number | null;
+  turnoverRate: number | null;
+  marketCap: number | null;
+  changePct60d: number | null;
+}
+
+interface UniverseSnapshotPayload {
+  total: number;
+  fetchedAt: string;
+  rows: UniverseRowPayload[];
 }
 
 export class EastMoneyError extends Error {
@@ -91,6 +112,40 @@ function normalizeError(cause: unknown): EastMoneyError {
 }
 
 /**
+ * Rust 全市场快照 → `UniverseSnapshot`。
+ *
+ * id 归一化与行情/K线命令完全一致（`CN:{symbol}`，目录外标的由原生命令
+ * 按代码前缀推断市场通道），因此短名单标的可以直接进 `getDailyBars` 与
+ * `runAnalysis`，无需目录登记。`fields` 键与 `UNIVERSE_FIELD_KEYS` 对齐。
+ */
+export function normalizeUniversePayload(
+  payload: UniverseSnapshotPayload,
+  providerId: string,
+  kind: "stock" | "fund",
+  now: Date = new Date(),
+): UniverseSnapshot {
+  return {
+    kind,
+    tradingDay: latestExpectedTradeDate(now),
+    fetchedAt: payload.fetchedAt,
+    providerId,
+    rows: payload.rows.map((row) => ({
+      id: `CN:${row.symbol}`,
+      name: row.name,
+      kind,
+      fields: {
+        last: row.last,
+        changePct: row.changePct,
+        turnover: row.turnover,
+        turnoverRate: row.turnoverRate,
+        marketCap: row.marketCap,
+        changePct60d: row.changePct60d,
+      },
+    })),
+  };
+}
+
+/**
  * MarketDataProvider backed by the native Rust market commands, which fetch
  * A-share/ETF daily bars and fund NAVs through the free-source chain.
  * UI and strategy code keep depending on the provider contract; they never
@@ -106,8 +161,9 @@ export function createEastMoneyMarketDataProvider(
   // 快照链路（R17）由原生命令内部按 eastmoney → tencent → sina 回退，
   // 与日线的 source 选择无关，因此这里只复用同一份 invoke 桥。
   const quoteProvider = createInvokeQuoteProvider(invokeFn);
+  const providerId = source === "auto" ? "eastmoney" : source;
   return {
-    id: source === "auto" ? "eastmoney" : source,
+    id: providerId,
 
     async listInstruments(): Promise<Instrument[]> {
       try {
@@ -168,6 +224,22 @@ export function createEastMoneyMarketDataProvider(
       } catch (cause) {
         // 与日线一致：本 provider 对外只抛 EastMoneyError（含可降级的
         // network_error 分类），便于调用方统一处理。
+        throw normalizeError(cause);
+      }
+    },
+
+    /**
+     * 全市场快照（v1.2 智能筛选）。走原生命令 `market_list_stock_universe`
+     * （东财 clist 分页拉全）；本切片只覆盖 stock 范围。
+     */
+    async listUniverse(kind: "stock" | "fund"): Promise<UniverseSnapshot> {
+      if (kind !== "stock") {
+        throw new EastMoneyError(`暂不支持的市场范围: ${kind}`, "market_error");
+      }
+      try {
+        const payload = (await invokeFn("market_list_stock_universe", {})) as UniverseSnapshotPayload;
+        return normalizeUniversePayload(payload, providerId, kind);
+      } catch (cause) {
         throw normalizeError(cause);
       }
     },

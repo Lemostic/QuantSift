@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createEastMoneyMarketDataProvider,
   EastMoneyError,
+  normalizeUniversePayload,
   type InvokeFn,
 } from "./eastmoney-provider";
 import {
@@ -129,6 +130,101 @@ describe("eastMoneyMarketDataProvider", () => {
       name: "EastMoneyError",
       code: "market_error",
     });
+  });
+});
+
+describe("eastMoneyMarketDataProvider.listUniverse", () => {
+  const universePayload = {
+    total: 2,
+    fetchedAt: "2026-09-25T10:00:00+08:00",
+    rows: [
+      {
+        symbol: "600519",
+        name: "贵州茅台",
+        exchange: "SSE",
+        last: 1257.12,
+        changePct: -0.78,
+        turnover: 3135849108,
+        turnoverRate: 1.2,
+        marketCap: 1.5e12,
+        changePct60d: -21.62,
+      },
+      {
+        // 停牌：数值字段全为 null，行仍保留。
+        symbol: "000002",
+        name: "万科A",
+        exchange: "SZSE",
+        last: null,
+        changePct: null,
+        turnover: null,
+        turnoverRate: null,
+        marketCap: null,
+        changePct60d: null,
+      },
+    ],
+  };
+
+  it("normalizes clist rows with the CN: instrument id convention", async () => {
+    const provider = fakeProvider(async (cmd, args) => {
+      expect(cmd).toBe("market_list_stock_universe");
+      expect(args).toEqual({});
+      return universePayload;
+    });
+
+    const snapshot = await provider.listUniverse!("stock");
+    expect(snapshot.providerId).toBe("eastmoney");
+    expect(snapshot.kind).toBe("stock");
+    expect(snapshot.fetchedAt).toBe("2026-09-25T10:00:00+08:00");
+    expect(snapshot.rows).toHaveLength(2);
+    // id 归一化与行情/K线命令一致，短名单标的可直接 getDailyBars。
+    expect(snapshot.rows[0].id).toBe("CN:600519");
+    expect(snapshot.rows[0].name).toBe("贵州茅台");
+    expect(snapshot.rows[0].fields).toEqual({
+      last: 1257.12,
+      changePct: -0.78,
+      turnover: 3135849108,
+      turnoverRate: 1.2,
+      marketCap: 1.5e12,
+      changePct60d: -21.62,
+    });
+    // 停牌行保留为 null 字段（容忍，不抛错）。
+    expect(snapshot.rows[1]).toMatchObject({ id: "CN:000002", name: "万科A" });
+    expect(snapshot.rows[1].fields.last).toBeNull();
+  });
+
+  it("discloses the pinned source as the provider id", async () => {
+    const pinned = createEastMoneyMarketDataProvider(async () => universePayload, "sina");
+    const snapshot = await pinned.listUniverse!("stock");
+    expect(snapshot.providerId).toBe("sina");
+  });
+
+  it("rejects non-stock kinds until the fund universe lands", async () => {
+    const provider = fakeProvider(async () => universePayload);
+    await expect(provider.listUniverse!("fund")).rejects.toMatchObject({
+      name: "EastMoneyError",
+      code: "market_error",
+    });
+  });
+
+  it("classifies network failures as EastMoneyError", async () => {
+    const provider = fakeProvider(async () => {
+      throw new Error("网络请求失败: HTTP 503");
+    });
+    await expect(provider.listUniverse!("stock")).rejects.toMatchObject({
+      name: "EastMoneyError",
+      code: "network_error",
+    });
+  });
+
+  it("computes the trading day with the injected clock in normalizeUniversePayload", () => {
+    const snapshot = normalizeUniversePayload(
+      universePayload,
+      "eastmoney",
+      "stock",
+      new Date("2026-09-24T16:00:00+08:00"),
+    );
+    // 2026-09-24 是周四；次日 09-25 为中秋休市（交易日历覆盖）。
+    expect(snapshot.tradingDay).toBe("2026-09-24");
   });
 });
 

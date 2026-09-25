@@ -182,6 +182,14 @@ describe("normalizeSection", () => {
     expect(normalizeSection(" Display ")).toBe("display");
   });
 
+  it("maps settings entry ids onto their section (deep-link aliases)", () => {
+    for (const entry of SETTINGS_INDEX) {
+      expect(normalizeSection(entry.id)).toBe(entry.section);
+    }
+    // R26-6：智能选股空态深链 `?section=ai-providers` 必须落在 AI 分区。
+    expect(normalizeSection("ai-providers")).toBe("ai");
+  });
+
   it("falls back to data for null, empty and unknown values", () => {
     expect(normalizeSection(null)).toBe("data");
     expect(normalizeSection("")).toBe("data");

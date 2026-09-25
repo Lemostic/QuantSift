@@ -1,5 +1,6 @@
 import type { DailyBar, Instrument } from "@/quant/types";
 import type { Quote } from "./quotes";
+import type { UniverseSnapshot } from "@/screen/types";
 
 export interface MarketDataProvider {
   readonly id: string;
@@ -16,4 +17,9 @@ export interface MarketDataProvider {
    * 形状与 `QuoteProvider.getQuotes` 相同，UI 仍只注入 `MarketDataProvider`。
    */
   getQuotes?(instrumentIds: string[]): Promise<Quote[]>;
+  /**
+   * 可选：全市场快照（v1.2 智能筛选）。缺省表示该 provider 不支持
+   * 全市场列表，调用方给出引导态而不是报错堆栈。
+   */
+  listUniverse?(kind: "stock" | "fund"): Promise<UniverseSnapshot>;
 }

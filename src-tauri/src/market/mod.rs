@@ -12,6 +12,7 @@ pub mod context;
 pub mod parse;
 pub mod quote;
 pub mod search;
+pub mod universe;
 
 #[cfg(test)]
 mod live_check;
@@ -523,6 +524,62 @@ pub async fn market_get_quotes(
 ) -> Result<Vec<QuoteSnapshot>, String> {
     let client = http_client()?;
     Ok(fetch_quote_snapshots(client, instruments).await)
+}
+
+// ---------------------------------------------------------------------------
+// Full-market universe snapshot (clist, paginated)
+// ---------------------------------------------------------------------------
+
+/// 全市场快照负载：行已去重并按成交额降序稳定排序。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UniverseSnapshot {
+    /// 去重后的实际行数（真实可用的行数，与服务端 total 可能不同）。
+    pub total: u64,
+    pub fetched_at: String,
+    pub rows: Vec<universe::UniverseRow>,
+}
+
+/// 每页行数：clist 部署对超大 pz 会截断，100 是实测稳定值。
+const UNIVERSE_PAGE_SIZE: u32 = 100;
+/// 分页上限：覆盖 ~8000 行（当前全市场 ~5600 行）并防御 total 漂移死循环。
+const MAX_UNIVERSE_PAGES: u32 = 80;
+
+/// 沪深 A 股全市场快照（v1.2 智能选股的数据源）。
+///
+/// 分页拉全后本地去重 + 稳定排序，跨页行情漂移不影响输出确定性。
+/// 停牌/`"-"` 字段降级为 null（解析层保证，绝不出现 NaN）。
+/// 网络失败错误字符串带「网络」标记（错误分类约定，前端据此降级）。
+#[tauri::command]
+pub async fn market_list_stock_universe() -> Result<UniverseSnapshot, String> {
+    let client = http_client()?;
+    let fetched_at = shanghai_iso_now();
+    let mut pages: Vec<Vec<universe::UniverseRow>> = Vec::new();
+    let mut expected_total: u64 = 0;
+    for page in 1..=MAX_UNIVERSE_PAGES {
+        let body =
+            client::fetch_eastmoney_universe_body(client, page, UNIVERSE_PAGE_SIZE).await?;
+        let parsed = universe::parse_eastmoney_universe_page(&body)?;
+        if parsed.rows.is_empty() {
+            break; // 越界空页：可靠的分页终止信号。
+        }
+        expected_total = expected_total.max(parsed.total);
+        let collected: u64 = pages.iter().map(Vec::len).sum::<usize>() as u64
+            + parsed.rows.len() as u64;
+        pages.push(parsed.rows);
+        if collected >= expected_total {
+            break;
+        }
+    }
+    if pages.is_empty() {
+        return Err("东方财富无全市场快照数据".to_string());
+    }
+    let rows = universe::merge_universe_rows(pages);
+    Ok(UniverseSnapshot {
+        total: rows.len() as u64,
+        fetched_at,
+        rows,
+    })
 }
 
 // ---------------------------------------------------------------------------

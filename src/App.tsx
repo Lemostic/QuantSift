@@ -32,6 +32,11 @@ const IntelligencePage = lazy(() =>
     default: module.IntelligencePage,
   })),
 );
+const SmartStocksPage = lazy(() =>
+  import("@/routes/smart-stocks-page").then((module) => ({
+    default: module.SmartStocksPage,
+  })),
+);
 const ReplayPage = lazy(() => import("@/routes/replay-page").then((module) => ({ default: module.ReplayPage })));
 const ExperimentsPage = lazy(() => import("@/routes/experiments-page").then((module) => ({ default: module.ExperimentsPage })));
 const MissionPage = lazy(() => import("@/routes/mission-page").then((module) => ({ default: module.MissionPage })));
@@ -67,6 +72,7 @@ const router = createBrowserRouter([
       { path: "portfolio", element: <PortfolioPage /> },
       { path: "backtest", element: <BacktestPage /> },
       { path: "intelligence", element: <IntelligencePage /> },
+      { path: "smart-stocks", element: <SmartStocksPage /> },
       { path: "replay", element: <ReplayPage /> },
       { path: "experiments", element: <ExperimentsPage /> },
       { path: "mission", element: <MissionPage /> },
