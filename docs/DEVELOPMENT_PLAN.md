@@ -597,3 +597,72 @@ re-litigate them:
 - **`liveQuotesEnabled` is the runtime rollback switch** for the real-time path
   (design §6): disabling it returns the app to the v1.0 daily-close behaviour
   without touching the cache or the calendar.
+
+## Slice 25-26: Smart Screening Verticals (v1.2.0)
+
+Status: planned (planning artifacts: `.trellis/tasks/09-25-v1-2-smart-screen/`,
+with child tasks for each vertical).
+
+Goal: extend QuantSift from analysing an owner-owned watchlist to discovering
+candidates across the whole market, with two two-stage screening pipelines —
+智能选股 (stocks) and 智能选基 (funds). A deterministic local pre-filter reduces
+a full-market snapshot to a shortlist (cap 20 by default); every shortlist item
+then runs the existing multi-model pipeline (`runAnalysis` fans out to all
+enabled providers, `buildConsensus` majority vote), and a screen-level
+aggregation ranks consensus picks with per-model verdicts and disclosed
+disagreement. The 研究 navigation group and every existing page stay unchanged
+(2026-09-25 decision, superseding an earlier draft that removed the group);
+the two new routes join the 研究 group.
+
+Deliverables:
+
+- Slice 25 (stocks; child task `09-25-v1-2-smart-stock-screen`): Rust
+  `market_list_stock_universe` (EastMoney free clist snapshot, recorded
+  fixtures, `网络` error marker); optional `MarketDataProvider.listUniverse`
+  with cache-first fallback and trading-day freshness; deterministic
+  `buildStockShortlist` (ST/退市 exclusion, configurable bounds, cap); per-item
+  reuse of `runAnalysis`; `buildSelectionVerdict` screen-level aggregation
+  (consensus ranking, per-model verdict matrix, disagreement flag);
+  `runSmartScreen` + `useSmartScreen` orchestration with progress, cancel and a
+  pre-run cost estimate (shortlist × enabled models); `SelectionSessionStore`
+  (versioned localStorage, cap, time-dimension filter); `/smart-stocks` page
+  (freshness header, screening controls, consensus result table, per-model
+  drawer, session history, one-click add-to-watchlist); nav registry, palette
+  and top-bar coverage extended (13 → 14 routes).
+- Slice 26 (funds; child task `09-25-v1-2-smart-fund-screen`, depends on
+  Slice 25): Rust `market_list_fund_universe` (OTC fund ranking + ETF list);
+  `buildFundScreenFactors` — NAV-based factors (1m/3m/6m returns, volatility,
+  max drawdown, distance from high, scale when available) with explicit
+  NAV (T+1) basis disclosure; the same framework behind a `/smart-funds` page;
+  nav coverage extended (14 → 15 routes).
+
+Public test seams (planned):
+
+- `market_list_stock_universe` / `market_list_fund_universe` (Rust commands)
+  with recorded fixtures
+- `MarketDataProvider.listUniverse` (optional), cache-first wrapper behaviour
+- `buildStockShortlist`, `buildFundScreenFactors`, `buildSelectionVerdict`
+- `runSmartScreen`, `SelectionSessionStore`, `filterSelectionsByDimension`
+- `NAV_ROUTES` additions
+
+Acceptance criteria:
+
+- LLM input is always the shortlist: tests assert the rows entering prompts
+  never exceed the cap; the UI shows the estimated call count before starting.
+- Every recommendation keeps consensus signal, confidence, per-model verdicts,
+  disagreement flag, reasons, risks, market date, provider and fetch time;
+  copies/exports contain no secrets.
+- A single instrument or single model failure never blocks the screen and is
+  disclosed in the result; with no enabled model the page shows a guided empty
+  state deep-linking the preferences AI section.
+- The pre-filter is a pure deterministic function; a universe fetch failure
+  falls back to the latest cached snapshot with a visible freshness banner.
+- One-click add-to-watchlist reuses existing dedupe; research-only wording
+  throughout, no trading semantics.
+- `pnpm test`, `pnpm lint`, `pnpm build`, `cargo test --lib`, `pnpm test:e2e`
+  and `pnpm tauri build` pass with a 1.2.0 installer under the release bundle.
+
+Deferred (unchanged from v1.1): scorecard-driven calibration, index benchmark
+series, minute bars / order-book depth, SQLite `BarCacheStore` adapter, OS
+background scheduling. Automatic scheduled full-market screening is explicitly
+out of scope for v1.2 (manual runs only, for cost control).
