@@ -74,6 +74,18 @@ v1.1 additions:
 - `NAV_ROUTES`, `navTitleFor`, `searchNavRoutes`
 - `buildTodayInbox`, `shouldShowOnboarding` / `pickRecommendedSource`
 
+v1.2 additions:
+
+- `market_list_stock_universe` / `market_list_fund_universe` (Rust commands,
+  recorded fixtures) and `MarketDataProvider.listUniverse` (optional) with
+  cache-first fallback
+- `buildStockShortlist`, `buildFundShortlist`, `buildFundScreenFactors`,
+  `buildSelectionVerdict`
+- `runSmartScreen`, `useSmartScreen`, `estimateSmartScreenCalls`
+- `SelectionSessionStore` and `filterSelectionsByDimension`
+- shared screening page skeleton (`SmartScreenPage` / `SmartScreenProfile`)
+  behind `/smart-stocks` and `/smart-funds`
+
 Tests should describe behavior at these seams and use deterministic fixtures.
 Do not depend on live financial endpoints in the test suite.
 

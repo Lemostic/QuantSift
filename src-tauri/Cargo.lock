@@ -2469,7 +2469,7 @@ dependencies = [
 
 [[package]]
 name = "quantsift"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "futures",
  "reqwest 0.12.28",

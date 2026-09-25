@@ -600,8 +600,8 @@ re-litigate them:
 
 ## Slice 25-26: Smart Screening Verticals (v1.2.0)
 
-Status: planned (planning artifacts: `.trellis/tasks/09-25-v1-2-smart-screen/`,
-with child tasks for each vertical).
+Status: implemented (v1.2.0; child tasks `09-25-v1-2-smart-stock-screen` and
+`09-25-v1-2-smart-fund-screen` delivered and integrated).
 
 Goal: extend QuantSift from analysing an owner-owned watchlist to discovering
 candidates across the whole market, with two two-stage screening pipelines —
@@ -666,3 +666,44 @@ Deferred (unchanged from v1.1): scorecard-driven calibration, index benchmark
 series, minute bars / order-book depth, SQLite `BarCacheStore` adapter, OS
 background scheduling. Automatic scheduled full-market screening is explicitly
 out of scope for v1.2 (manual runs only, for cost control).
+
+### Implementation notes (v1.2.0)
+
+Deliberate deviations from the planning drafts, recorded so later slices do not
+re-litigate them:
+
+- **The fund pre-filter never fetches per-row bars.** The planning draft let
+  NAV-derived factors "feed the shortlist scoring"; implemented, that would
+  have meant thousands of bar fetches. `buildFundShortlist` scores snapshot
+  columns only (trailing 1m/3m/6m returns + scale, money-market funds excluded
+  by name by default); `buildFundScreenFactors` (volatility, max drawdown,
+  distance from high) enriches only shortlisted items and reuses the exact bar
+  fetch the analysis step already performs (`bars.slice(-60)` feeds the LLM —
+  no double fetch).
+- **Fund universe endpoints were measured, not guessed.** OTC ranking
+  (`fund.eastmoney.com/data/rankhandler.aspx`, pseudo-JSON) measured at 20390
+  records / 11 pages at `pn=2000`; ETF list via push2 clist
+  `fs=b:MK0021..MK0024` measured at 1625 rows. Termination caps derive from
+  those measurements (30 pages each). The clist `f24` 60-trading-day column is
+  mapped to `return3m` for ETF rows with the mapping disclosed at every
+  consumption point.
+- **ETF exchange classification is ETF-aware.** The stock rule (6-digit code →
+  SSE unless 深 prefix) would misroute ETFs; `51/56/58 → SSE, else SZSE` is
+  applied for fund rows, verified against 588xxx/159xxx in Rust tests.
+- **OTC fund ids need registration before bar fetches.** OTC fund codes share
+  the 000/001/002/003 prefixes with stocks, and the NAV channel only resolves
+  with kind/exchange metadata, so `runSmartScreen` registers shortlisted fund
+  instruments into the local instrument directory (optional `registerInstruments`
+  dep) before analysis.
+- **The screen pages share one skeleton.** All mechanics live in
+  `src/components/screen/smart-screen-page.tsx`; `/smart-stocks` and
+  `/smart-funds` are thin kind profiles (copy, boundary disclosure, NAV
+  captions, fund-factor evidence). The stock e2e spec was not edited during
+  the extraction and served as the regression gate.
+- **Preferences deep links now accept entry ids.** The `/smart-stocks` empty
+  state exposed that `?section=ai-providers` previously fell back to the 数据
+  section; `normalizeSection` maps settings-entry ids onto their sections
+  (section ids and the unknown→`data` fallback unchanged, unit-tested).
+- **Installer versioning trailed child delivery by design.** Both child tasks
+  shipped with 1.1.0 installers; the 1.2.0 bump happened once at this
+  integration review so each commit stayed a single vertical feature.

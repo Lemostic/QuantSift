@@ -1,6 +1,6 @@
 [package]
 name = "quantsift"
-version = "1.1.0"
+version = "1.2.0"
 description = "QuantSift - a local quantitative research assistant"
 authors = ["lemostic"]
 edition = "2021"
