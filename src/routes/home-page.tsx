@@ -94,8 +94,9 @@ const signalMeta: Record<
 /** 盘中重跑一次「快照 → 合成 bar → 推荐」的间隔：与缓存盘中预算一致（5 分钟）。 */
 const QUOTE_RELOAD_INTERVAL_MS = 5 * 60_000;
 
-/** 收件箱首屏最多直接显示几条，其余由「查看全部」就地展开（R22）。 */
-const INBOX_PREVIEW_COUNT = 5;
+/** 收件箱首屏最多直接显示几条，其余由「查看全部」就地展开（R22）。
+ * 工作台首屏以 K 线图为核心，仅展示 3 条高严重度项；其余折叠在面板内。 */
+const INBOX_PREVIEW_COUNT = 3;
 
 /** 收件箱严重度标记：沿用现有语义色（rose = 风险 / amber = 关注 / primary = 提示）。 */
 const inboxSeverityMeta: Record<
@@ -540,13 +541,8 @@ export function HomePage() {
         fellBack={fellBack}
         servedFromCache={servedFromCache}
         degraded={cacheError !== null}
+        inboxCount={inbox.items.length}
         onRefresh={() => void runManualScan()}
-      />
-      <TodayInboxPanel
-        items={inbox.items}
-        emptyHint={inbox.emptyHint}
-        loading={loading && inbox.items.length === 0}
-        onOpen={openInboxItem}
       />
 
       {loading && recommendations.length === 0 ? (
@@ -658,6 +654,14 @@ export function HomePage() {
         </>
       )}
 
+      <TodayInboxPanel
+        id="today-inbox"
+        items={inbox.items}
+        emptyHint={inbox.emptyHint}
+        loading={loading && inbox.items.length === 0}
+        onOpen={openInboxItem}
+      />
+
       <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
         <ShieldWarning size={15} className="mt-0.5 shrink-0" />
         <span>个人研究工具 · 数据可能延迟或失真 · 投资决策需自行核验并承担风险</span>
@@ -679,6 +683,7 @@ function DashboardHeader({
   fellBack,
   servedFromCache,
   degraded,
+  inboxCount,
   onRefresh,
 }: {
   loading: boolean;
@@ -688,6 +693,8 @@ function DashboardHeader({
   servedFromCache: boolean;
   /** Live source failed; the visible result came from the local cache. */
   degraded: boolean;
+  /** Number of pending inbox items rendered below the chart workspace. */
+  inboxCount: number;
   onRefresh: () => void;
 }) {
   const sourceLabel = `${dataSource === "recorded" ? "RECORDED" : dataSource.toUpperCase()} · ${
@@ -696,7 +703,8 @@ function DashboardHeader({
   return (
     <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
       <div className="min-w-0">
-        <div className="flex items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+
           <span className="flex items-center gap-1.5">
             <span
               className={cn(
@@ -708,6 +716,20 @@ function DashboardHeader({
           </span>
           <span className="text-foreground-subtle">/</span>
           <span className="text-foreground-muted">DAILY RESEARCH</span>
+          <span className="text-foreground-subtle">/</span>
+          <Link
+            to="#today-inbox"
+            className="inline-flex items-center gap-1 rounded-sm border border-border/70 px-1.5 py-0.5 font-mono text-[9px] text-foreground-muted transition-colors hover:border-primary/45 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`跳转至今日待办 · ${inboxCount} 项`}
+          >
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                inboxCount > 0 ? "bg-accent-rose" : "bg-foreground-subtle",
+              )}
+            />
+            今日待办 {inboxCount} 项
+          </Link>
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold sm:text-2xl">市场研究台</h1>
@@ -748,15 +770,20 @@ function DashboardHeader({
 }
 
 /**
- * 首屏今日待办收件箱（R22）：最多先显示 5 条，其余用「查看全部」就地展开；
- * 空态给出下一步（去添加自选 / 去开扫描）。每条都是单一点击目标。
+ * 研究台下方的今日待办收件箱（R22 + 工作台布局重构）：
+ * - 只展示 `INBOX_PREVIEW_COUNT` 条高严重度项，其余折叠在「查看全部」里；
+ * - 收件箱移到 K 线图与因子研究之下，不再占据首屏主舞台；
+ * - 头部条带高度收紧，行内 padding 从 2.5 降到 2，整体高度比旧版小一截；
+ * - 接收 `id`，与 `<DashboardHeader>` 的「今日待办 N 项」锚点跳转配对使用。
  */
 function TodayInboxPanel({
+  id,
   items,
   emptyHint,
   loading,
   onOpen,
 }: {
+  id?: string;
   items: InboxItem[];
   emptyHint: { text: string; route: string } | null;
   loading: boolean;
@@ -768,10 +795,11 @@ function TodayInboxPanel({
 
   return (
     <section
+      id={id}
       aria-label="今日待办"
-      className="border border-border bg-background-elevated/35"
+      className="border border-border bg-background-elevated/35 scroll-mt-32"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[8px] font-semibold text-primary">
             TODAY INBOX
@@ -789,7 +817,6 @@ function TodayInboxPanel({
             : "按信号、持仓、数据与扫描状态自动汇总"}
         </span>
       </div>
-
       {loading ? (
         <div aria-label="正在汇总今日待办" className="space-y-2 px-3 py-3 sm:px-4">
           <div className="h-9 rounded bg-muted/60 shimmer" />
@@ -854,7 +881,7 @@ function InboxRow({
         type="button"
         onClick={() => onOpen(item)}
         className={cn(
-          "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-l-2 px-3 py-2.5 text-left transition-colors hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.995] sm:px-4",
+          "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-l-2 px-3 py-2 text-left transition-colors hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.995] sm:px-4",
           severity.borderClassName,
         )}
       >
