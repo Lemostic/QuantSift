@@ -6,6 +6,11 @@ import path from "node:path";
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
+// Generated native/sidecar artifacts can contain locked downloads while the
+// sidecar is being built. Watching them makes Vite crash with EBUSY and causes
+// the Tauri window to enter its repeated reconnect loop.
+export const VITE_WATCH_IGNORED = ["**/src-tauri/**", "**/sidecar/**"];
+
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react(), tailwindcss()],
@@ -48,8 +53,8 @@ export default defineConfig(async () => ({
         }
       : undefined,
     watch: {
-      // tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // Native and sidecar build trees are not frontend inputs.
+      ignored: VITE_WATCH_IGNORED,
     },
   },
 }));
