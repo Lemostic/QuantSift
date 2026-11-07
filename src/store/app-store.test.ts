@@ -281,13 +281,13 @@ describe("app store onboarding (R23 / persist v15)", () => {
         false,
       );
 
-      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 15。
+      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 16。
       const options = useAppStore.persist.getOptions();
       const partialized = options.partialize?.(
         useAppStore.getState(),
       ) as Record<string, unknown>;
       expect(partialized.onboarding).toEqual(next);
-      expect(options.version).toBe(15);
+      expect(options.version).toBe(16);
     } finally {
       useAppStore.getState().setOnboarding(previous);
     }
@@ -321,11 +321,11 @@ describe("app store onboarding (R23 / persist v15)", () => {
       expect(state.recentRoutes).toEqual(["/scans", "/watchlist"]);
       expect(state.marketDataSource).toBe("recorded");
       expect(state.allowOfflineFallback).toBe(false);
-      // 迁移结果被写回 storage，且版本升到 15。
+      // 迁移结果被写回 storage，且版本升到 16。
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number };
-      expect(written.version).toBe(15);
+      expect(written.version).toBe(16);
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();
@@ -336,6 +336,69 @@ describe("app store onboarding (R23 / persist v15)", () => {
         allowOfflineFallback: true,
         onboarding: initialOnboardingState(),
       });
+    }
+  });
+
+  it("applies the v15 → v16 migration and fills the push defaults", async () => {
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({ state: { theme: "dark" }, version: 15 }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      const state = useAppStore.getState();
+
+      // 老用户默认不开启推送（不改变既有行为），但配置形状完整。
+      expect(state.pushSettings.enabled).toBe(false);
+      expect(state.pushSettings.server).toBe("https://api.day.app");
+      expect(state.pushSettings.deviceKey).toBe("");
+      expect(state.pushSettings.windows).toEqual([]);
+      expect(state.pushSettings.modelRefresh).toBe("per-day");
+      expect(state.pushSettings.useLiveQuotes).toBe(true);
+
+      const written = JSON.parse(
+        memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
+      ) as { version: number };
+      expect(written.version).toBe(16);
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
+    }
+  });
+
+  it("keeps an existing push configuration across rehydration", async () => {
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          theme: "dark",
+          pushSettings: {
+            enabled: true,
+            server: "https://bark.example.com",
+            deviceKey: "test-device-key",
+            windows: [
+              { id: "w1", time: "09:30", label: "早盘", weekdaysOnly: true },
+            ],
+            modelRefresh: "per-window",
+            useLiveQuotes: false,
+          },
+        },
+        version: 16,
+      }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      const state = useAppStore.getState();
+      expect(state.pushSettings.enabled).toBe(true);
+      expect(state.pushSettings.server).toBe("https://bark.example.com");
+      expect(state.pushSettings.windows).toHaveLength(1);
+      expect(state.pushSettings.windows[0].time).toBe("09:30");
+      expect(state.pushSettings.modelRefresh).toBe("per-window");
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
     }
   });
 });

@@ -66,7 +66,7 @@ test("command palette exposes every route from the navigation registry", async (
   }
 });
 
-test("command palette finds and opens all 15 routes", async ({ page }) => {
+test("command palette finds and opens every registered route", async ({ page }) => {
   await openApp(page, "/");
 
   for (const route of PALETTE_ROUTES) {
@@ -95,7 +95,7 @@ test("command palette shows the real keyboard shortcuts", async ({ page }) => {
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  await expect(dialog.getByText(/15 个页面/)).toBeVisible();
+  await expect(dialog.getByText(/16 个页面/)).toBeVisible();
   await expect(
     dialog.getByText("⌘/Ctrl", { exact: true }),
   ).toBeVisible();

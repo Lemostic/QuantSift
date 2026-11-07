@@ -8,7 +8,7 @@ import {
   type SettingsSection,
 } from "./settings-index";
 
-/** 偏好页当前 11 个设置组标题（与页面上 `<h2>` 文案逐字一致）。 */
+/** 偏好页当前 12 个设置组标题（与页面上 `<h2>` 文案逐字一致）。 */
 const KNOWN_GROUP_LABELS = [
   "市场数据",
   "内容边距",
@@ -21,6 +21,7 @@ const KNOWN_GROUP_LABELS = [
   "本地行情缓存",
   "K 线关键点分析",
   "AI 提示词模板（自迭代）",
+  "每日推送（Bark）",
 ];
 
 /** 每个设置组一个英文/别名关键词，验证跨语言检索。 */
@@ -36,6 +37,7 @@ const ALIAS_KEYWORDS: Array<[string, string]> = [
   ["本地行情缓存", "cache"],
   ["K 线关键点分析", "kline"],
   ["AI 提示词模板（自迭代）", "prompt"],
+  ["每日推送（Bark）", "bark"],
 ];
 
 const byLabel = (label: string): SettingsEntry => {
@@ -45,11 +47,11 @@ const byLabel = (label: string): SettingsEntry => {
 };
 
 describe("SETTINGS_INDEX", () => {
-  it("covers all 11 preference groups exactly once", () => {
+  it("covers all 12 preference groups exactly once", () => {
     expect(SETTINGS_INDEX.map((entry) => entry.label).sort()).toEqual(
       [...KNOWN_GROUP_LABELS].sort(),
     );
-    expect(SETTINGS_INDEX).toHaveLength(11);
+    expect(SETTINGS_INDEX).toHaveLength(12);
   });
 
   it("keeps every anchorId and id unique", () => {
@@ -140,8 +142,8 @@ describe("searchSettings", () => {
 
   it("returns an empty list when nothing matches, and the full index for blank queries", () => {
     expect(searchSettings("zzz-不存在的设置")).toEqual([]);
-    expect(searchSettings("   ")).toHaveLength(11);
-    expect(searchSettings("")).toHaveLength(11);
+    expect(searchSettings("   ")).toHaveLength(12);
+    expect(searchSettings("")).toHaveLength(12);
   });
 
   it("ranks deterministically for the same input", () => {

@@ -373,6 +373,23 @@ export async function installTauriMock(
         "quantsift.portfolio.v1",
         JSON.stringify({ version: 1, positions: [] }),
       );
+      // 偏好文档每次加载都会被重新预置（保证 spec 从同一起点开始），
+      // 但「每日推送」配置需要能跨刷新保留，否则无法验证它的持久化。
+      // 这里只把已存在的 pushSettings 带回来，其余字段仍用预置值。
+      const existingAppState = localStorage.getItem(appStateKey);
+      if (existingAppState) {
+        try {
+          const parsed = JSON.parse(existingAppState) as {
+            state?: { pushSettings?: unknown };
+          };
+          if (parsed?.state?.pushSettings) {
+            (appState.state as Record<string, unknown>).pushSettings =
+              parsed.state.pushSettings;
+          }
+        } catch {
+          // 损坏文档按未预置处理。
+        }
+      }
       localStorage.setItem(appStateKey, JSON.stringify(appState));
       if (mockLlm.staleUniverseDoc) {
         localStorage.setItem(
@@ -473,6 +490,19 @@ export async function installTauriMock(
             return {
               content: mockAdviceReply(String(provider.id ?? ""), messages),
             };
+          }
+          // Bark 推送：mock 只回执，不发真实网络请求。
+          if (cmd === "bark_push") {
+            return { ok: true, code: 200, message: "success" };
+          }
+          if (cmd === "push_schedule_tick") {
+            return null;
+          }
+          if (cmd === "autostart_status") {
+            return false;
+          }
+          if (cmd === "autostart_enable" || cmd === "autostart_disable") {
+            return null;
           }
           if (cmd === "market_get_quotes") {
             const requested = (args?.instruments ?? []) as Array<{
