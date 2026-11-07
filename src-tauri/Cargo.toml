@@ -1,6 +1,6 @@
 [package]
 name = "quantsift"
-version = "1.2.0"
+version = "1.3.0"
 description = "QuantSift - a local quantitative research assistant"
 authors = ["lemostic"]
 edition = "2021"
@@ -21,7 +21,8 @@ tauri-build = { version = "2", features = [] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 [dependencies]
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+tauri-plugin-autostart = "2"
 reqwest = { version = "0.12", features = ["json"] }
 tokio = { version = "1", features = ["time", "macros", "rt-multi-thread"] }
 futures = "0.3"
@@ -30,3 +31,6 @@ serde_json = "1"
 thiserror = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+
+
