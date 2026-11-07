@@ -1,3 +1,9 @@
+import {
+  exchangeClock,
+  isTradingDay,
+  shanghaiInstant,
+  sessionsFor,
+} from "@/market-session/phase";
 import type { DueIntradayScan, IntradaySchedule } from "./types";
 
 const VALID_INTERVALS = new Set([5, 10, 15, 30, 60]);
@@ -10,10 +16,15 @@ function clampInterval(minutes: number): number {
 /**
  * 交易时段智能扫描调度（确定性）：
  *
- * - 未启用 / 周末 / 窗口外 → null
- * - 窗口内按 intervalMinutes 划分时间槽；`now` 落在某个时间槽且该槽从未
- *   执行过（lastRunAt 早于槽起点或不是同一交易日）→ 返回该槽。
- * - 每个槽最多触发一次。
+ * - 未启用 / 非交易日（周末或已核对的休市日）/ 非连续竞价时段（盘前、
+ *   集合竞价、午休、收盘后）→ null。
+ * - `now` 所在的那个交易时段与配置窗口取交集，槽位在交集内按
+ *   `intervalMinutes` 对齐，因此槽位不会跨越午休，也不会落在 09:30 之前。
+ * - `now` 落在某个槽内且该槽从未执行过（lastRunAt 早于槽起点）→ 返回该槽。
+ * - 每个槽在每个交易日最多触发一次。
+ *
+ * 所有判断都按交易所本地时间（Asia/Shanghai）计算，与 `marketPhaseAt`
+ * 使用同一套日历。
  */
 export function getDueIntradayScan(
   schedule: IntradaySchedule,
@@ -21,28 +32,29 @@ export function getDueIntradayScan(
   lastRunAt: Date | null,
 ): DueIntradayScan | null {
   if (!schedule.enabled) return null;
-  const day = now.getDay();
-  if (day === 0 || day === 6) return null;
 
-  const start = Math.max(0, Math.min(1440, schedule.startMinutes));
-  const end = Math.max(start + 1, Math.min(1440, schedule.endMinutes));
+  const clock = exchangeClock(now);
+  if (!isTradingDay(clock.date)) return null;
+
+  const session = sessionsFor(clock.date).find(
+    (window) => clock.minutes >= window.start && clock.minutes < window.end,
+  );
+  if (!session) return null;
+
+  const start = Math.max(session.start, schedule.startMinutes);
+  const end = Math.min(session.end, schedule.endMinutes);
+  if (clock.minutes < start || clock.minutes >= end) return null;
+
   const interval = clampInterval(schedule.intervalMinutes);
-  const minutes = now.getHours() * 60 + now.getMinutes();
-
-  if (minutes < start || minutes >= end) return null;
-
-  const slotIndex = Math.floor((minutes - start) / interval);
+  const slotIndex = Math.floor((clock.minutes - start) / interval);
   const slotMinutes = start + slotIndex * interval;
+  const slotAt = shanghaiInstant(clock.date, slotMinutes);
 
-  const slotDate = new Date(now);
-  slotDate.setHours(0, slotMinutes, 0, 0);
+  if (lastRunAt !== null && lastRunAt.getTime() >= slotAt.getTime()) return null;
 
-  const ranThisSlot =
-    lastRunAt !== null &&
-    lastRunAt.toDateString() === slotDate.toDateString() &&
-    lastRunAt.getTime() >= slotDate.getTime();
-
-  if (ranThisSlot) return null;
-
-  return { slotAt: slotDate.toISOString(), slotMinutes, intervalMinutes: interval };
+  return {
+    slotAt: slotAt.toISOString(),
+    slotMinutes,
+    intervalMinutes: interval,
+  };
 }

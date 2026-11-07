@@ -40,5 +40,39 @@ describe("getDueScan", () => {
       ),
     ).toBeNull();
   });
+
+  it("does not run on a weekday holiday", () => {
+    // 2026-09-25 (周五, 中秋) and 2026-10-01 (周四, 国庆) are verified closures.
+    expect(
+      getDueScan(schedule, new Date("2026-09-25T15:31:00+08:00"), null),
+    ).toBeNull();
+    expect(
+      getDueScan(schedule, new Date("2026-10-01T15:31:00+08:00"), null),
+    ).toBeNull();
+    expect(
+      getDueScan(schedule, new Date("2026-10-07T15:31:00+08:00"), null),
+    ).toBeNull();
+  });
+
+  it("runs on the first trading day after a closure week", () => {
+    const due = getDueScan(
+      schedule,
+      new Date("2026-10-08T15:31:00+08:00"),
+      null,
+    );
+    expect(due).toEqual({
+      windowId: "2026-10-08@15:30",
+      scheduledFor: "2026-10-08T15:30:00+08:00",
+    });
+  });
+
+  it("keeps running on a holiday when weekdaysOnly is off", () => {
+    const due = getDueScan(
+      { ...schedule, weekdaysOnly: false },
+      new Date("2026-10-01T15:31:00+08:00"),
+      null,
+    );
+    expect(due!.windowId).toBe("2026-10-01@15:30");
+  });
 });
 

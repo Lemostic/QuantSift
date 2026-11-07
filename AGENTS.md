@@ -59,6 +59,33 @@ localStorage（浏览器/WebView 本地存储），严禁进入 Git 仓库、提
 - `runAnalysis` / `runIntelligentScan` and `buildConsensus`
 - `AnalysisSessionStore` and `filterSessionsByDimension`
 
+v1.1 additions:
+
+- `market_get_quotes` (Rust command) and `parse_eastmoney_quotes` /
+  `parse_tencent_quotes` / `parse_sina_quotes`
+- `QuoteProvider`, `normalizeQuote`, `MarketDataProvider.getQuotes` (optional)
+- `useQuoteTicker`, `planQuoteTick`, `quotePollDelayMs`
+- `isTradingDay`, `sessionsFor`, `marketPhaseAt`, `nextSessionStart`,
+  `isHoliday` / `CN_HOLIDAYS` / `HOLIDAY_TABLE_COVERAGE`
+- `computeCacheFreshness` (optional fourth argument) and `CacheFreshness.reason`
+- `composeSessionBars`, `resolvePriceBasis` / `buildBasisLabel`
+- `loadCachedMarketData` (optional `quotes` input)
+- `LocalSignalLedgerRepository`, `buildSignalScorecard`, `alertDedupeKey`
+- `NAV_ROUTES`, `navTitleFor`, `searchNavRoutes`
+- `buildTodayInbox`, `shouldShowOnboarding` / `pickRecommendedSource`
+
+v1.2 additions:
+
+- `market_list_stock_universe` / `market_list_fund_universe` (Rust commands,
+  recorded fixtures) and `MarketDataProvider.listUniverse` (optional) with
+  cache-first fallback
+- `buildStockShortlist`, `buildFundShortlist`, `buildFundScreenFactors`,
+  `buildSelectionVerdict`
+- `runSmartScreen`, `useSmartScreen`, `estimateSmartScreenCalls`
+- `SelectionSessionStore` and `filterSelectionsByDimension`
+- shared screening page skeleton (`SmartScreenPage` / `SmartScreenProfile`)
+  behind `/smart-stocks` and `/smart-funds`
+
 Tests should describe behavior at these seams and use deterministic fixtures.
 Do not depend on live financial endpoints in the test suite.
 

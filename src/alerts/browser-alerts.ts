@@ -1,4 +1,4 @@
-import type { Recommendation } from "@/quant/types";
+import type { Recommendation, RecommendationSignal } from "@/quant/types";
 import type { ScanRun } from "@/scans/types";
 import { buildScanAlerts, isValidMainlandMobile } from "./alert-builder";
 import { AlertDispatcher } from "./dispatcher";
@@ -40,6 +40,13 @@ function canDispatch(settings: AlertSettings): boolean {
 export async function processCompletedScanAlerts(
   run: ScanRun,
   recommendations: Recommendation[],
+  options: {
+    previousSignalFor?: (
+      instrumentId: string,
+      marketDate: string,
+      signal: RecommendationSignal,
+    ) => RecommendationSignal | null;
+  } = {},
 ): Promise<void> {
   const repository = getAlertRepository();
   const settings = await repository.getSettings();
@@ -49,6 +56,7 @@ export async function processCompletedScanAlerts(
   const candidates = buildScanAlerts({
     recommendations,
     policy: settings.policy,
+    previousSignalFor: options.previousSignalFor,
   });
   await dispatcher.enqueueForScan(run.id, settings.phoneNumber, candidates);
   if (canDispatch(settings)) await dispatcher.dispatchDue();
@@ -94,6 +102,8 @@ export async function sendTestAlert(settings: AlertSettings): Promise<void> {
         provider: "system-test",
         fetchedAt: now.toISOString(),
         scheduledFor: now.toISOString(),
+        // 测试提醒不是扫描结论：每次点击都要产生一条新任务，不参与状态转移去重。
+        transition: `test:${now.getTime()}`,
       },
     ],
   );

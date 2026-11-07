@@ -36,6 +36,17 @@ export interface AlertCandidate {
   provider: string;
   fetchedAt: string;
   scheduledFor: string;
+  /**
+   * 同一交易日、同一标的上一条**不同**结论（信号台账判定）。缺省或 null
+   * 表示当日首次结论；与 `signal` 相同时也按「首次」处理，避免同一结论
+   * 重复扫描时生成新的去重键（R20 状态转移去重）。
+   */
+  previousSignal?: RecommendationSignal | null;
+  /**
+   * 显式状态转移覆盖。扫描候选不设置，由 `previousSignal` 推导；非扫描来源
+   * （如手动「发送测试提醒」）用它保证每次都是独立去重键。
+   */
+  transition?: string;
 }
 
 export type AlertJobStatus = "queued" | "sending" | "sent" | "failed";

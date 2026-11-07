@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowClockwise,
@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   ArrowsOut,
   Brain,
+  CaretDown,
   ChartBar,
   ChartLineUp,
   ClockCountdown,
@@ -17,13 +18,31 @@ import {
   Target,
   TrendUp,
   Warning,
+  type Icon,
 } from "@phosphor-icons/react";
 import { loadWithFallback, configuredProvider } from "@/data/provider-registry";
 import type { DataSourceId } from "@/data/provider-registry";
+import type { MarketDataProvider } from "@/data/market-data-provider";
+import type { Quote } from "@/data/quotes";
+import { useQuoteTicker } from "@/data/use-quote-ticker";
+import { marketPhaseAt } from "@/market-session/phase";
 import { summarizeDashboard } from "@/dashboard/summary";
+import {
+  buildTodayInbox,
+  type InboxItem,
+  type InboxKind,
+  type InboxRiskLevel,
+  type InboxSeverity,
+} from "@/dashboard/today-inbox";
+import { buildPositionSnapshot } from "@/portfolio/risk";
+import { usePortfolio } from "@/portfolio/use-portfolio";
+import type { PositionRiskSignal } from "@/portfolio/types";
+import { useAlertCenter } from "@/alerts/use-alert-center";
+import { useAnalysisCenter } from "@/ai/use-analysis-center";
 import { buildBuyTimingMarkers, buildSellTimingMarkers } from "@/quant/buy-timing";
 import { buildSignalIntelligence } from "@/intelligence/signal-intelligence";
 import type { SignalIntelligence } from "@/intelligence/signal-intelligence";
+import { resolvePriceBasis } from "@/quant/trading-header";
 import {
   createCachedMarketDataProvider,
   type CachedBarsResult,
@@ -47,7 +66,7 @@ import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog
 import { ProfessionalMarketChart } from "@/components/market-chart/professional-market-chart";
 import { buildKeyPoints } from "@/quant/key-points";
 import { useAppStore } from "@/store/app-store";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 const signalMeta: Record<
   RecommendationSignal,
@@ -72,13 +91,93 @@ const signalMeta: Record<
     dotClassName: "bg-accent-rose",
   },
 };
+/** 盘中重跑一次「快照 → 合成 bar → 推荐」的间隔：与缓存盘中预算一致（5 分钟）。 */
+const QUOTE_RELOAD_INTERVAL_MS = 5 * 60_000;
+
+/** 收件箱首屏最多直接显示几条，其余由「查看全部」就地展开（R22）。
+ * 工作台首屏以 K 线图为核心，仅展示 3 条高严重度项；其余折叠在面板内。 */
+const INBOX_PREVIEW_COUNT = 3;
+
+/** 收件箱严重度标记：沿用现有语义色（rose = 风险 / amber = 关注 / primary = 提示）。 */
+const inboxSeverityMeta: Record<
+  InboxSeverity,
+  { label: string; borderClassName: string; dotClassName: string; textClassName: string }
+> = {
+  high: {
+    label: "高",
+    borderClassName: "border-accent-rose",
+    dotClassName: "bg-accent-rose",
+    textClassName: "text-accent-rose",
+  },
+  medium: {
+    label: "中",
+    borderClassName: "border-accent-amber",
+    dotClassName: "bg-accent-amber",
+    textClassName: "text-accent-amber",
+  },
+  low: {
+    label: "低",
+    borderClassName: "border-border",
+    dotClassName: "bg-primary",
+    textClassName: "text-primary",
+  },
+};
+
+const inboxKindIcon: Record<InboxKind, Icon> = {
+  signal: Target,
+  position_risk: ShieldWarning,
+  data_stale: Database,
+  scan_error: Warning,
+  alert_backlog: ClockCountdown,
+  analysis_review: Brain,
+};
+
+/** 持仓风险引擎（`buildPositionSnapshot`）的信号 → 收件箱风险等级。 */
+const RISK_LEVEL_BY_SIGNAL: Record<PositionRiskSignal, InboxRiskLevel> = {
+  hold: "none",
+  stop_loss_review: "stop_loss",
+  take_profit_review: "take_profit",
+  trend_exit_review: "trend",
+};
+
+/**
+ * 取一次批量快照（R19）：
+ * - provider 不支持 `getQuotes` → 返回 undefined，调用方保持 v1.0 日线口径；
+ * - 轮询 hook 已有成功快照 → 直接用（避免每次刷新都多打一次网络）；
+ * - 否则直接问一次 provider；失败返回空数组（推荐会如实标注「实时源不可用」，
+ *   绝不因为快照失败而让整页报错）。
+ */
+async function resolveQuotes(
+  provider: MarketDataProvider,
+  instrumentIds: string[],
+  latest: Quote[],
+  liveQuotesEnabled: boolean,
+): Promise<Quote[] | undefined> {
+  // 总开关关闭（design §6 回退）：调用方保持 v1.0 收盘口径，且不触网。
+  if (!liveQuotesEnabled) return undefined;
+  if (typeof provider.getQuotes !== "function") return undefined;
+  if (latest.length > 0) return latest;
+  try {
+    return await provider.getQuotes(instrumentIds);
+  } catch {
+    return [];
+  }
+}
+
 export function HomePage() {
   const watchlist = useWatchlist();
   const scans = useScanCenter();
+  const portfolio = usePortfolio();
+  const alerts = useAlertCenter();
+  const analysis = useAnalysisCenter();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const preferredDataSource = useAppStore((state) => state.marketDataSource);
   const allowOfflineFallback = useAppStore(
     (state) => state.allowOfflineFallback,
   );
+  /** 实时快照总开关（design §6）：关闭即回到 v1.0 的收盘口径，不轮询、不合成。 */
+  const liveQuotesEnabled = useAppStore((state) => state.liveQuotesEnabled);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +191,15 @@ export function HomePage() {
   const [cacheError, setCacheError] = useState<string | null>(null);
   /** 数据源失败的详细原因（展示在横幅上，便于诊断）。 */
   const [sourceDetail, setSourceDetail] = useState<string | null>(null);
+  /**
+   * 缓存元信息中收件箱要用的三个字段（R22「数据过期/来源失败」来源）：
+   * 只留纯数据，避免把 `CacheLoadMeta` 整个塞进页面状态。
+   */
+  const [cacheMeta, setCacheMeta] = useState<{
+    anyStale: boolean;
+    refreshErrors: string[];
+    latestTradeDate: string | null;
+  } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [chartBars, setChartBars] = useState<DailyBar[]>([]);
@@ -108,6 +216,26 @@ export function HomePage() {
   );
   const watchedIdsKey = watchedIds.join("|");
 
+  const baseProvider = useMemo(
+    () => configuredProvider(),
+    [preferredDataSource, allowOfflineFallback],
+  );
+  // 实时快照轮询（R17/R19）：只在交易时段内、窗口可见时按 30s 批量拉一次，
+  // 离开时段/隐藏即停；失败保留上一份快照。provider 未实现 getQuotes 时
+  // hook 完全不触网，页面回落日线口径。
+  const quoteTicker = useQuoteTicker({
+    instrumentIds: watchedIds,
+    provider: baseProvider,
+    isSessionOpen: (now: Date) => marketPhaseAt(now).sessionOpen,
+    enabled: liveQuotesEnabled,
+  });
+  const quotesRef = useRef<Quote[]>([]);
+  useEffect(() => {
+    quotesRef.current = quoteTicker.quotes;
+  }, [quoteTicker.quotes]);
+  /** 上一次把快照合成进推荐的时间；避免每 30s 轮询都重跑一次全量刷新。 */
+  const lastQuoteLoadRef = useRef(0);
+
   const refresh = async () => {
     setLoading(true);
     setError(null);
@@ -115,11 +243,19 @@ export function HomePage() {
     setCacheAsOf(null);
     setSourceDetail(null);
     try {
-      const provider = configuredProvider();
+      const provider = baseProvider;
+      const quotes = await resolveQuotes(
+        provider,
+        watchedIds,
+        quotesRef.current,
+        liveQuotesEnabled,
+      );
+      lastQuoteLoadRef.current = Date.now();
       const result = await loadCachedMarketData({
         cache: getBrowserBarCache(),
         provider,
         instrumentIds: watchedIds,
+        ...(quotes === undefined ? {} : { quotes }),
         // Fast path: render from persisted local bars before the live
         // refresh completes, so the dashboard is never blank on startup.
         onCacheServed: (snapshot) => {
@@ -142,6 +278,11 @@ export function HomePage() {
         null,
       );
       setCacheAsOf(latestTradeDate);
+      setCacheMeta({
+        anyStale: result.meta.anyStale,
+        refreshErrors: result.meta.refreshErrors,
+        latestTradeDate,
+      });
       setCacheError(
         result.meta.refreshErrors.length > 0 &&
           result.recommendations.length > 0
@@ -207,6 +348,15 @@ export function HomePage() {
     preferredDataSource,
     allowOfflineFallback,
   ]);
+
+  // 拿到新快照后按 5 分钟预算重跑一次合成（盘中「实时推荐」）；非交易时段
+  // 轮询本身不发请求，因此这里不会有额外刷新。
+  useEffect(() => {
+    if (!watchlist.ready || quoteTicker.quotes.length === 0) return;
+    const stamp = Date.now();
+    if (stamp - lastQuoteLoadRef.current < QUOTE_RELOAD_INTERVAL_MS) return;
+    void refresh();
+  }, [quoteTicker.fetchedAt, watchlist.ready, watchedIdsKey]);
 
   const summary = useMemo(
     () => summarizeDashboard(recommendations),
@@ -276,6 +426,107 @@ export function HomePage() {
         : null,
     [chartBars, selected],
   );
+
+  /**
+   * 深链选中（R22 一跳的承载方式）：收件箱跳转统一带 `?instrument=<id>`，
+   * 与仓库既有的查询参数深链一致（`/glossary?term=`、`/modules/preferences?section=`）。
+   * 每个参数值只应用一次，之后用户手动切换不再被覆盖。
+   */
+  const requestedInstrument = searchParams.get("instrument");
+  const appliedInstrumentRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedInstrument) return;
+    if (appliedInstrumentRef.current === requestedInstrument) return;
+    if (!recommendations.some((item) => item.instrument.id === requestedInstrument)) {
+      return;
+    }
+    appliedInstrumentRef.current = requestedInstrument;
+    setSelectedId(requestedInstrument);
+  }, [requestedInstrument, recommendations]);
+
+  // ---- R22 今日待办收件箱：数据装配留在页面，聚合交给纯函数 ----
+  const inboxPositions = useMemo(() => {
+    const byId = new Map(recommendations.map((item) => [item.instrument.id, item]));
+    return portfolio.positions.map((position) => {
+      const item = byId.get(position.instrumentId);
+      if (!item) {
+        return {
+          instrumentId: position.instrumentId,
+          name: position.instrumentId,
+          risks: [],
+        };
+      }
+      const snapshot = buildPositionSnapshot(position, item);
+      return {
+        instrumentId: position.instrumentId,
+        name: item.instrument.name,
+        risks: [
+          {
+            level: RISK_LEVEL_BY_SIGNAL[snapshot.riskSignal],
+            label: snapshot.riskReason,
+          },
+        ],
+      };
+    });
+  }, [portfolio.positions, recommendations]);
+
+  const inboxScanRuns = useMemo(
+    () =>
+      scans.runs.map((run) => ({
+        id: run.id,
+        status: run.status,
+        completedAt: run.completedAt,
+        error: run.error,
+      })),
+    [scans.runs],
+  );
+
+  const inboxAlertJobs = useMemo(
+    () =>
+      alerts.jobs.flatMap((job) =>
+        // 只在途中的 sending 不算积压，收件箱只统计排队与失败。
+        job.status === "queued" || job.status === "failed"
+          ? [{ id: job.id, status: job.status, attemptCount: job.attemptCount }]
+          : [],
+      ),
+    [alerts.jobs],
+  );
+
+  const inboxAnalysisSessions = useMemo(
+    () =>
+      analysis.sessions.map((session) => ({
+        instrumentId: session.instrumentId,
+        instrumentName: session.instrumentName,
+        asOfDate: session.asOfDate,
+        adviceSignal: session.advice?.signal ?? null,
+      })),
+    [analysis.sessions],
+  );
+
+  // 每次渲染重算：`now` 与市场阶段必须跟着时间走（成本只有几十个元素的排序）。
+  const inboxNow = new Date();
+  const inboxPhase = marketPhaseAt(inboxNow);
+  const inbox = buildTodayInbox({
+    now: inboxNow,
+    recommendations,
+    freshness: cacheMeta,
+    positions: inboxPositions,
+    scanRuns: inboxScanRuns,
+    alertJobs: inboxAlertJobs,
+    analysisSessions: inboxAnalysisSessions,
+    phase: { id: inboxPhase.id, sessionOpen: inboxPhase.sessionOpen },
+    watchlistCount: watchlist.entries.length,
+  });
+
+  const openInboxItem = (item: InboxItem) => {
+    const instrumentId = item.target.instrumentId;
+    if (instrumentId) setSelectedId(instrumentId);
+    navigate(
+      instrumentId
+        ? `${item.target.route}?instrument=${encodeURIComponent(instrumentId)}`
+        : item.target.route,
+    );
+  };
   return (
     <div
       className={cn(
@@ -290,12 +541,9 @@ export function HomePage() {
         fellBack={fellBack}
         servedFromCache={servedFromCache}
         degraded={cacheError !== null}
+        inboxCount={inbox.items.length}
         onRefresh={() => void runManualScan()}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-primary/25 bg-primary/[0.04] px-3 py-2.5 sm:px-4">
-        <div><div className="font-mono text-[8px] font-semibold text-primary">OPENING 90 SECONDS</div><div className="mt-0.5 text-xs font-medium">今天最值得复核的研究任务</div><div className="mt-0.5 text-[10px] text-foreground-muted">把当前信号、历史验证、反方观点和风险一次串起来</div></div>
-        <Link to="/mission" className="inline-flex h-8 items-center border border-primary/40 bg-primary/[0.1] px-3 text-[10px] font-medium text-primary hover:bg-primary/[0.16]">开始研究任务 →</Link>
-      </div>
 
       {loading && recommendations.length === 0 ? (
         <DashboardSkeleton />
@@ -406,6 +654,14 @@ export function HomePage() {
         </>
       )}
 
+      <TodayInboxPanel
+        id="today-inbox"
+        items={inbox.items}
+        emptyHint={inbox.emptyHint}
+        loading={loading && inbox.items.length === 0}
+        onOpen={openInboxItem}
+      />
+
       <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
         <ShieldWarning size={15} className="mt-0.5 shrink-0" />
         <span>个人研究工具 · 数据可能延迟或失真 · 投资决策需自行核验并承担风险</span>
@@ -427,6 +683,7 @@ function DashboardHeader({
   fellBack,
   servedFromCache,
   degraded,
+  inboxCount,
   onRefresh,
 }: {
   loading: boolean;
@@ -436,6 +693,8 @@ function DashboardHeader({
   servedFromCache: boolean;
   /** Live source failed; the visible result came from the local cache. */
   degraded: boolean;
+  /** Number of pending inbox items rendered below the chart workspace. */
+  inboxCount: number;
   onRefresh: () => void;
 }) {
   const sourceLabel = `${dataSource === "recorded" ? "RECORDED" : dataSource.toUpperCase()} · ${
@@ -444,7 +703,8 @@ function DashboardHeader({
   return (
     <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
       <div className="min-w-0">
-        <div className="flex items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+
           <span className="flex items-center gap-1.5">
             <span
               className={cn(
@@ -456,6 +716,20 @@ function DashboardHeader({
           </span>
           <span className="text-foreground-subtle">/</span>
           <span className="text-foreground-muted">DAILY RESEARCH</span>
+          <span className="text-foreground-subtle">/</span>
+          <Link
+            to="#today-inbox"
+            className="inline-flex items-center gap-1 rounded-sm border border-border/70 px-1.5 py-0.5 font-mono text-[9px] text-foreground-muted transition-colors hover:border-primary/45 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`跳转至今日待办 · ${inboxCount} 项`}
+          >
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                inboxCount > 0 ? "bg-accent-rose" : "bg-foreground-subtle",
+              )}
+            />
+            今日待办 {inboxCount} 项
+          </Link>
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold sm:text-2xl">市场研究台</h1>
@@ -492,6 +766,147 @@ function DashboardHeader({
         </Button>
       </div>
     </header>
+  );
+}
+
+/**
+ * 研究台下方的今日待办收件箱（R22 + 工作台布局重构）：
+ * - 只展示 `INBOX_PREVIEW_COUNT` 条高严重度项，其余折叠在「查看全部」里；
+ * - 收件箱移到 K 线图与因子研究之下，不再占据首屏主舞台；
+ * - 头部条带高度收紧，行内 padding 从 2.5 降到 2，整体高度比旧版小一截；
+ * - 接收 `id`，与 `<DashboardHeader>` 的「今日待办 N 项」锚点跳转配对使用。
+ */
+function TodayInboxPanel({
+  id,
+  items,
+  emptyHint,
+  loading,
+  onOpen,
+}: {
+  id?: string;
+  items: InboxItem[];
+  emptyHint: { text: string; route: string } | null;
+  loading: boolean;
+  onOpen: (item: InboxItem) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? items : items.slice(0, INBOX_PREVIEW_COUNT);
+  const hiddenCount = items.length - INBOX_PREVIEW_COUNT;
+
+  return (
+    <section
+      id={id}
+      aria-label="今日待办"
+      className="border border-border bg-background-elevated/35 scroll-mt-32"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[8px] font-semibold text-primary">
+            TODAY INBOX
+          </span>
+          <span className="text-xs font-medium">今日待办</span>
+          {items.length > 0 && (
+            <span className="font-mono text-[9px] text-foreground-subtle">
+              {items.length} 项待复核
+            </span>
+          )}
+        </div>
+        <span className="text-[10px] text-foreground-subtle">
+          {items.length > 0
+            ? "严重度优先 · 点击直接跳到处理位置"
+            : "按信号、持仓、数据与扫描状态自动汇总"}
+        </span>
+      </div>
+      {loading ? (
+        <div aria-label="正在汇总今日待办" className="space-y-2 px-3 py-3 sm:px-4">
+          <div className="h-9 rounded bg-muted/60 shimmer" />
+          <div className="h-9 rounded bg-muted/60 shimmer" />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4">
+          <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+            {emptyHint?.text ?? "今天没有需要复核的待办"}
+          </p>
+          {emptyHint && (
+            <Link
+              to={emptyHint.route}
+              className="inline-flex h-8 shrink-0 items-center border border-primary/40 bg-primary/[0.1] px-3 text-[10px] font-medium text-primary hover:bg-primary/[0.16]"
+            >
+              {emptyHint.route === "/watchlist" ? "去添加自选 →" : "去开扫描 →"}
+            </Link>
+          )}
+        </div>
+      ) : (
+        <>
+          <ul className="divide-y divide-border/70">
+            {visible.map((item) => (
+              <InboxRow key={item.id} item={item} onOpen={onOpen} />
+            ))}
+          </ul>
+          {hiddenCount > 0 && (
+            <div className="border-t border-border/70 px-3 py-2 sm:px-4">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((value) => !value)}
+                className="inline-flex items-center gap-1.5 text-[10px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <CaretDown
+                  size={12}
+                  className={cn("transition-transform", expanded && "rotate-180")}
+                />
+                {expanded ? "收起" : `查看全部 ${items.length} 项`}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function InboxRow({
+  item,
+  onOpen,
+}: {
+  item: InboxItem;
+  onOpen: (item: InboxItem) => void;
+}) {
+  const severity = inboxSeverityMeta[item.severity];
+  const Icon = inboxKindIcon[item.kind];
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(item)}
+        className={cn(
+          "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-l-2 px-3 py-2 text-left transition-colors hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.995] sm:px-4",
+          severity.borderClassName,
+        )}
+      >
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <Icon size={13} className={severity.textClassName} />
+            <span className="truncate text-xs font-semibold">{item.title}</span>
+          </span>
+          <span className="mt-0.5 block line-clamp-2 text-[10px] leading-4 text-foreground-muted">
+            {item.why}
+          </span>
+          <span className="mt-0.5 block truncate font-mono text-[9px] text-foreground-subtle">
+            {item.evidence}
+          </span>
+        </span>
+        <span className="mt-0.5 flex shrink-0 items-center gap-1.5 font-mono text-[9px] text-foreground-subtle">
+          <span className={cn("h-1.5 w-1.5 rounded-full", severity.dotClassName)} />
+          {severity.label}
+          <ArrowUpRight
+            size={12}
+            className={cn("transition-colors", severity.textClassName)}
+          />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -599,6 +1014,14 @@ function ChartWorkspace({
 }) {
   const meta = signalMeta[recommendation.signal];
   const positive = recommendation.dailyChangePct >= 0;
+  // 口径文案（R19）：与 HUD / 推荐卡 / AI 会话共用同一份实现。
+  const basis = resolvePriceBasis({
+    priceBasis: recommendation.priceBasis,
+    sessionPhase: recommendation.sessionPhase,
+    provisional: recommendation.provisional,
+    quoteAt: recommendation.quoteAt ?? null,
+    asOfDate: recommendation.asOfDate,
+  });
 
   return (
     <motion.div
@@ -622,10 +1045,21 @@ function ChartWorkspace({
                 {meta.label}
               </Badge>
             </div>
-            <div className="mt-0.5 flex items-center gap-2 font-mono text-[9px] text-foreground-subtle sm:text-[10px]">
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[9px] text-foreground-subtle sm:text-[10px]">
               <span>{recommendation.instrument.symbol}</span>
               <span>{recommendation.instrument.exchange}</span>
               <span>{recommendation.asOfDate}</span>
+              <span
+                className={cn(
+                  "rounded-sm border px-1",
+                  basis.state === "intraday" || basis.state === "fallback"
+                    ? "border-accent-amber/40 text-accent-amber"
+                    : "border-border/70 text-foreground-muted",
+                )}
+                title={basis.phaseLabel}
+              >
+                {basis.caption}
+              </span>
             </div>
           </div>
         </div>

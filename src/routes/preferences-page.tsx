@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowCounterClockwise,
@@ -11,6 +12,7 @@ import {
   Eraser,
   HardDrives,
   Key,
+  MagnifyingGlass,
   Palette,
   Plus,
   Robot,
@@ -20,6 +22,7 @@ import {
   Trash,
   WifiHigh,
   Warning,
+  X,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
@@ -66,6 +69,35 @@ import {
 } from "@/ai/use-analysis-center";
 import { LocalPointAnalysisCache } from "@/ai/point-analysis-cache";
 import type { TemplateParams } from "@/ai/types";
+import {
+  SETTINGS_INDEX,
+  SETTINGS_SECTIONS,
+  normalizeSection,
+  searchSettings,
+  type SettingsEntry,
+  type SettingsSection,
+} from "@/preferences/settings-index";
+
+/** 分区筛选值：除五个分区外，允许「全部」（= 不带 `?section=` 的单页总览）。 */
+type SettingsSectionFilter = SettingsSection | "all";
+
+/** 设置条目 id → 分区 / 锚点 id。SETTINGS_INDEX 是唯一真源，页面不重复字面量。 */
+const SETTINGS_SECTION_BY_ID = new Map<string, SettingsSection>(
+  SETTINGS_INDEX.map((entry) => [entry.id, entry.section]),
+);
+const SETTINGS_ANCHOR_BY_ID = new Map<string, string>(
+  SETTINGS_INDEX.map((entry) => [entry.id, entry.anchorId]),
+);
+const SETTINGS_SECTION_LABEL = new Map<SettingsSection, string>(
+  SETTINGS_SECTIONS.map((section) => [section.id, section.label]),
+);
+
+/** 命中高亮的持续时间（毫秒）。 */
+const SETTINGS_HIGHLIGHT_MS = 1200;
+
+function anchorFor(entryId: string): string {
+  return SETTINGS_ANCHOR_BY_ID.get(entryId) ?? `settings-${entryId}`;
+}
 
 export function PreferencesPage() {
   const contentPadding = useAppStore((s) => s.contentPadding);
@@ -81,6 +113,8 @@ export function PreferencesPage() {
   const setAllowOfflineFallback = useAppStore(
     (s) => s.setAllowOfflineFallback,
   );
+  const liveQuotesEnabled = useAppStore((s) => s.liveQuotesEnabled);
+  const setLiveQuotesEnabled = useAppStore((s) => s.setLiveQuotesEnabled);
   const setBeginnerMode = useAppStore((s) => s.setBeginnerMode);
   const aiProviders = useAppStore((s) => s.aiProviders);
   const setAiProviders = useAppStore((s) => s.setAiProviders);
@@ -88,6 +122,78 @@ export function PreferencesPage() {
   const setAiFactorConfig = useAppStore((s) => s.setAiFactorConfig);
   const aiIntradaySchedule = useAppStore((s) => s.aiIntradaySchedule);
   const setAiIntradaySchedule = useAppStore((s) => s.setAiIntradaySchedule);
+
+  // ---- R24：分区 Tab + ?section= 深链 + 设置检索（只加组织层，不改任何控件）----
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionParam = searchParams.get("section");
+  // 不带 `?section=` 时保持单页总览（既有入口与 e2e 不受影响）；
+  // 一旦给出参数就必须是合法分区，非法值回落到 "data"。
+  const activeSection: SettingsSectionFilter =
+    sectionParam === null ? "all" : normalizeSection(sectionParam);
+
+  const [query, setQuery] = useState("");
+  const [highlightAnchorId, setHighlightAnchorId] = useState<string | null>(
+    null,
+  );
+  const [scrollTarget, setScrollTarget] = useState<{
+    anchorId: string;
+    nonce: number;
+  } | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const trimmedQuery = query.trim();
+  const isSearching = trimmedQuery.length > 0;
+  const results = useMemo(
+    () => (isSearching ? searchSettings(trimmedQuery) : []),
+    [isSearching, trimmedQuery],
+  );
+  const matchedIds = useMemo(
+    () => new Set(results.map((entry) => entry.id)),
+    [results],
+  );
+
+  /** 检索中：只显示命中的设置组（可跨分区）；否则按当前分区过滤。 */
+  const isVisible = (entryId: string) => {
+    if (isSearching) return matchedIds.has(entryId);
+    if (activeSection === "all") return true;
+    return SETTINGS_SECTION_BY_ID.get(entryId) === activeSection;
+  };
+
+  const selectSection = (section: SettingsSectionFilter) => {
+    // 切换分区即退出检索视图，避免「点了分区却没有变化」。
+    setQuery("");
+    const next = new URLSearchParams(searchParams);
+    if (section === "all") next.delete("section");
+    else next.set("section", section);
+    setSearchParams(next, { replace: true });
+  };
+
+  const clearSearch = () => {
+    setQuery("");
+    searchInputRef.current?.focus();
+  };
+
+  /** 选中检索命中项：滚动到对应设置组并短暂高亮。 */
+  const locateEntry = (entry: SettingsEntry) => {
+    setHighlightAnchorId(entry.anchorId);
+    setScrollTarget((current) => ({
+      anchorId: entry.anchorId,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+  };
+
+  useEffect(() => {
+    if (!scrollTarget) return;
+    document
+      .getElementById(scrollTarget.anchorId)
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const timer = window.setTimeout(() => {
+      setHighlightAnchorId((current) =>
+        current === scrollTarget.anchorId ? null : current,
+      );
+    }, SETTINGS_HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [scrollTarget]);
 
   return (
     <div
@@ -106,104 +212,263 @@ export function PreferencesPage() {
         </div>
       </header>
 
-      {/* Live preview — visualises the current vertical/horizontal padding */}
-      <SettingsGroup
-        title="市场数据"
-        description="选择全局行情提供商。首页、观察列表、持仓、扫描和 K 线会使用同一配置。"
-        icon={<Database className="h-4 w-4" />}
+      {/* 分区 Tab + 设置检索：新增的导航层，控件本身仍在各自设置组内 */}
+      <section
+        className="flex flex-col gap-3 border-b border-border/70 pb-4"
+        aria-label="设置导航"
       >
-        <MarketDataSettings
-          source={marketDataSource}
-          allowFallback={allowOfflineFallback}
-          onSourceChange={setMarketDataSource}
-          onFallbackChange={setAllowOfflineFallback}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SettingsSectionTab
+            section="all"
+            active={activeSection === "all"}
+            description="按页面原顺序显示全部设置"
+            onClick={() => selectSection("all")}
+          >
+            全部
+          </SettingsSectionTab>
+          {SETTINGS_SECTIONS.map((section) => (
+            <SettingsSectionTab
+              key={section.id}
+              section={section.id}
+              active={activeSection === section.id}
+              description={section.description}
+              onClick={() => selectSection(section.id)}
+            >
+              {section.label}
+            </SettingsSectionTab>
+          ))}
+        </div>
+
+        <div className="relative w-full max-w-md">
+          <MagnifyingGlass
+            size={14}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-foreground-subtle"
+          />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                clearSearch();
+              }
+            }}
+            aria-label="检索设置项"
+            placeholder="检索设置项，如：间隔、主题、缓存"
+            className="w-full rounded-md border border-border/60 bg-background py-1.5 pl-8 pr-8 text-xs focus:border-primary/50 focus:outline-none"
+          />
+          {isSearching && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="清除设置检索"
+              className="absolute right-1.5 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-foreground-subtle transition-colors hover:text-foreground"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+
+        {isSearching &&
+          (results.length > 0 ? (
+            <ul
+              aria-label="设置检索结果"
+              className="max-h-56 w-full max-w-md divide-y divide-border/70 overflow-y-auto rounded-md border border-border/60 bg-card/30"
+            >
+              {results.map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    onClick={() => locateEntry(entry)}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs transition-colors hover:bg-accent/60"
+                  >
+                    <span className="truncate">{entry.label}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-foreground-subtle">
+                      {SETTINGS_SECTION_LABEL.get(entry.section)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              role="status"
+              className="w-full max-w-md rounded-md border border-dashed border-border/60 bg-card/30 px-3 py-2 text-[11px] text-foreground-muted"
+            >
+              没有与“{trimmedQuery}”匹配的设置项，按 Esc 清除检索。
+            </p>
+          ))}
+      </section>
+
+      <SettingsAnchor
+        entryId="market-data"
+        visible={isVisible("market-data")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <SettingsGroup
+          title="市场数据"
+          description="选择全局行情提供商。首页、观察列表、持仓、扫描和 K 线会使用同一配置。"
+          icon={<Database className="h-4 w-4" />}
+        >
+          <MarketDataSettings
+            source={marketDataSource}
+            allowFallback={allowOfflineFallback}
+            onSourceChange={setMarketDataSource}
+            onFallbackChange={setAllowOfflineFallback}
+            liveQuotesEnabled={liveQuotesEnabled}
+            onLiveQuotesChange={setLiveQuotesEnabled}
+          />
+        </SettingsGroup>
+      </SettingsAnchor>
+
+      <SettingsAnchor
+        entryId="bar-cache"
+        visible={isVisible("bar-cache")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <BarCacheSettings />
+      </SettingsAnchor>
+
+      <SettingsAnchor
+        entryId="ai-providers"
+        visible={isVisible("ai-providers")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <LlmProviderSettings providers={aiProviders} onChange={setAiProviders} />
+      </SettingsAnchor>
+
+      <SettingsAnchor
+        entryId="beginner-mode"
+        visible={isVisible("beginner-mode")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <BeginnerModeSettings
+          enabled={beginnerMode}
+          onChange={setBeginnerMode}
         />
-      </SettingsGroup>
+      </SettingsAnchor>
 
-      <BarCacheSettings />
+      <SettingsAnchor
+        entryId="ai-factors"
+        visible={isVisible("ai-factors")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <AiFactorSettings
+          config={aiFactorConfig}
+          onChange={setAiFactorConfig}
+        />
+      </SettingsAnchor>
 
-      <LlmProviderSettings providers={aiProviders} onChange={setAiProviders} />
+      <SettingsAnchor
+        entryId="ai-schedule"
+        visible={isVisible("ai-schedule")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <AiScheduleSettings
+          schedule={aiIntradaySchedule}
+          onChange={setAiIntradaySchedule}
+        />
+      </SettingsAnchor>
 
-      <BeginnerModeSettings
-        enabled={beginnerMode}
-        onChange={setBeginnerMode}
-      />
+      <SettingsAnchor
+        entryId="ai-templates"
+        visible={isVisible("ai-templates")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <TemplateSettings />
+      </SettingsAnchor>
 
-      <AiFactorSettings
-        config={aiFactorConfig}
-        onChange={setAiFactorConfig}
-      />
+      <SettingsAnchor
+        entryId="key-points"
+        visible={isVisible("key-points")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <KeyPointSettings />
+      </SettingsAnchor>
 
-      <AiScheduleSettings
-        schedule={aiIntradaySchedule}
-        onChange={setAiIntradaySchedule}
-      />
-
-      <TemplateSettings />
-
-      <KeyPointSettings />
-
-      <PaddingPreview value={contentPadding} />
+      {isVisible("content-padding") && (
+        <PaddingPreview value={contentPadding} />
+      )}
 
       {/* Preset row + per-axis sliders */}
-      <SettingsGroup
-        title="内容边距"
-        description="分别控制主区域上下边距和左右边距。上下保持一致、左右保持一致。值越大阅读越舒适；值越小每屏能展示更多内容。点击预设可一键填入，或拖动滑块微调。"
-        icon={<SlidersHorizontal className="h-4 w-4" />}
+      <SettingsAnchor
+        entryId="content-padding"
+        visible={isVisible("content-padding")}
+        highlightAnchorId={highlightAnchorId}
       >
-        <PaddingEditor value={contentPadding} onChange={setContentPadding} />
-      </SettingsGroup>
+        <SettingsGroup
+          title="内容边距"
+          description="分别控制主区域上下边距和左右边距。上下保持一致、左右保持一致。值越大阅读越舒适；值越小每屏能展示更多内容。点击预设可一键填入，或拖动滑块微调。"
+          icon={<SlidersHorizontal className="h-4 w-4" />}
+        >
+          <PaddingEditor value={contentPadding} onChange={setContentPadding} />
+        </SettingsGroup>
+      </SettingsAnchor>
 
       {/* Theme */}
-      <SettingsGroup
-        title="主题"
-        description="应用整体配色方案。暗色是 Velora 的默认。"
-        icon={<Palette className="h-4 w-4" />}
+      <SettingsAnchor
+        entryId="theme"
+        visible={isVisible("theme")}
+        highlightAnchorId={highlightAnchorId}
       >
-        <div className="grid grid-cols-3 gap-2">
-          {(["dark", "light", "system"] as const).map((t) => {
-            const active = t === theme;
-            return (
-              <button
-                key={t}
-                onClick={() => setTheme(t)}
-                className={cn(
-                  "rounded-lg border p-3 text-sm font-medium tracking-tight transition-all",
-                  active
-                    ? "border-primary/50 bg-primary/[0.06]"
-                    : "border-border/60 bg-card/40 hover:border-border hover:bg-card/70",
-                )}
-              >
-                {t === "dark" ? "暗色" : t === "light" ? "亮色" : "跟随系统"}
-              </button>
-            );
-          })}
-        </div>
-      </SettingsGroup>
+        <SettingsGroup
+          title="主题"
+          description="应用整体配色方案。暗色是 Velora 的默认。"
+          icon={<Palette className="h-4 w-4" />}
+        >
+          <div className="grid grid-cols-3 gap-2">
+            {(["dark", "light", "system"] as const).map((t) => {
+              const active = t === theme;
+              return (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  className={cn(
+                    "rounded-lg border p-3 text-sm font-medium tracking-tight transition-all",
+                    active
+                      ? "border-primary/50 bg-primary/[0.06]"
+                      : "border-border/60 bg-card/40 hover:border-border hover:bg-card/70",
+                  )}
+                >
+                  {t === "dark" ? "暗色" : t === "light" ? "亮色" : "跟随系统"}
+                </button>
+              );
+            })}
+          </div>
+        </SettingsGroup>
+      </SettingsAnchor>
 
       {/* Recent modules */}
-      <SettingsGroup
-        title="最近使用"
-        description="按访问顺序排列，最多 8 个。"
-        icon={<Sparkle className="h-4 w-4" />}
+      <SettingsAnchor
+        entryId="recent-modules"
+        visible={isVisible("recent-modules")}
+        highlightAnchorId={highlightAnchorId}
       >
-        {recentModules.length === 0 ? (
-          <div className="rounded-lg border border-dashed bg-card/30 p-6 text-center text-sm text-muted-foreground">
-            还没有访问过模块。打开任意模块后会出现在这里。
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {recentModules.map((id) => (
-              <span
-                key={id}
-                className="rounded-full border border-border/60 bg-background/40 px-2.5 py-0.5 font-mono text-[11px] tracking-tight text-muted-foreground"
-              >
-                {id}
-              </span>
-            ))}
-          </div>
-        )}
-      </SettingsGroup>
+        <SettingsGroup
+          title="最近使用"
+          description="按访问顺序排列，最多 8 个。"
+          icon={<Sparkle className="h-4 w-4" />}
+        >
+          {recentModules.length === 0 ? (
+            <div className="rounded-lg border border-dashed bg-card/30 p-6 text-center text-sm text-muted-foreground">
+              还没有访问过模块。打开任意模块后会出现在这里。
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {recentModules.map((id) => (
+                <span
+                  key={id}
+                  className="rounded-full border border-border/60 bg-background/40 px-2.5 py-0.5 font-mono text-[11px] tracking-tight text-muted-foreground"
+                >
+                  {id}
+                </span>
+              ))}
+            </div>
+          )}
+        </SettingsGroup>
+      </SettingsAnchor>
 
       {/* Reset */}
       <div className="flex items-center justify-end gap-2">
@@ -783,15 +1048,20 @@ function MarketDataSettings({
   allowFallback,
   onSourceChange,
   onFallbackChange,
+  liveQuotesEnabled,
+  onLiveQuotesChange,
 }: {
   source: DataSourceId;
   allowFallback: boolean;
   onSourceChange: (source: DataSourceId) => void;
   onFallbackChange: (allow: boolean) => void;
+  liveQuotesEnabled: boolean;
+  onLiveQuotesChange: (enabled: boolean) => void;
 }) {
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState<SourceStatus | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   /** 进入偏好页自动检测（Rust 侧 5 分钟缓存，不会频繁请求端点）。 */
   useEffect(() => {
@@ -899,6 +1169,29 @@ function MarketDataSettings({
         />
       </label>
 
+      <label
+        className={cn(
+          "flex items-center justify-between gap-4 border-b border-border/60 py-3",
+          source === "recorded" && "opacity-50",
+        )}
+      >
+        <span>
+          <span className="block text-xs font-medium">实时快照（盘中口径）</span>
+          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+            开启后，交易时段内每 30 秒批量取一次最新价，推荐会标注「盘中 · 未收盘」；
+            关闭则回到收盘口径，不发起任何快照请求。场外基金始终是 T+1 净值口径。
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          aria-label="实时快照（盘中口径）"
+          checked={liveQuotesEnabled}
+          disabled={source === "recorded"}
+          onChange={(event) => onLiveQuotesChange(event.target.checked)}
+          className="h-4 w-4 shrink-0 accent-primary"
+        />
+      </label>
+
       {selectedUnavailable && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
@@ -965,6 +1258,22 @@ function MarketDataSettings({
           ))}
         </div>
       )}
+
+      {/* R23 入口：重跑首次启动引导（自检 → 选源 → 加自选 → 开扫描）。
+          force=1 只作用于该页面，不修改任何持久化状态。 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+        <span className="text-[11px] text-foreground-muted">
+          重新走一遍首次启动引导，检查数据源并配置自选与扫描。
+        </span>
+        <button
+          type="button"
+          onClick={() => navigate("/welcome?force=1")}
+          className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-accent"
+        >
+          <Sparkle size={14} />
+          重新运行首次引导
+        </button>
+      </div>
     </div>
   );
 }
@@ -1490,6 +1799,72 @@ function ResetButton({ onReset }: { onReset: () => void }) {
     >
       <ArrowCounterClockwise className="h-3 w-3 transition-transform group-hover:-rotate-45" />
       恢复默认设置
+    </button>
+  );
+}
+
+/**
+ * 设置组的锚点容器（R24）：在既有设置组外面**只**加一层定位容器，
+ * 承载 SETTINGS_INDEX 里的 anchorId 与检索命中的高亮环；不改变组内任何控件。
+ * 不可见时整体不渲染（分区切换 / 检索过滤）。
+ */
+function SettingsAnchor({
+  entryId,
+  visible,
+  highlightAnchorId,
+  children,
+}: {
+  entryId: string;
+  visible: boolean;
+  highlightAnchorId: string | null;
+  children: React.ReactNode;
+}) {
+  if (!visible) return null;
+  const anchorId = anchorFor(entryId);
+  return (
+    <div
+      id={anchorId}
+      data-settings-group={entryId}
+      className={cn(
+        "scroll-mt-24 rounded-lg transition-shadow",
+        highlightAnchorId === anchorId &&
+          "ring-2 ring-primary/70 ring-offset-2 ring-offset-background",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** 分区 Tab：沿用仓库既有筛选按钮的 aria-pressed 约定。 */
+function SettingsSectionTab({
+  section,
+  active,
+  description,
+  onClick,
+  children,
+}: {
+  section: SettingsSectionFilter;
+  active: boolean;
+  description: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      title={description}
+      data-settings-section={section}
+      onClick={onClick}
+      className={cn(
+        "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+        active
+          ? "border-primary/40 bg-primary/[0.08] text-primary"
+          : "border-border/60 text-foreground-muted hover:border-border",
+      )}
+    >
+      {children}
     </button>
   );
 }

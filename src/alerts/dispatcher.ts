@@ -2,6 +2,23 @@ import type { AlertCandidate, AlertJob } from "./types";
 import type { SmsGateway } from "./gateways";
 import type { AlertOutboxStore } from "./repository";
 
+/**
+ * 状态转移片段：同一交易日内同一结论只提醒一次，只有方向翻转
+ * （如 hold → buy_watch）才产生新的去重键。`previousSignal` 与当前结论相同
+ * 或缺失时按 `initial` 处理，重复扫描不会再次提醒（R20）。
+ */
+function alertTransition(candidate: AlertCandidate): string {
+  if (candidate.transition) return candidate.transition;
+  return candidate.previousSignal && candidate.previousSignal !== candidate.signal
+    ? `flip:${candidate.previousSignal}>${candidate.signal}`
+    : "initial";
+}
+
+/** 去重键：标的 + 交易日 + 方向 + 状态转移。 */
+export function alertDedupeKey(candidate: AlertCandidate): string {
+  return `${candidate.instrumentId}:${candidate.marketDate}:${candidate.signal}:${alertTransition(candidate)}`;
+}
+
 export class AlertDispatcher {
   constructor(
     private readonly store: AlertOutboxStore,
@@ -17,7 +34,7 @@ export class AlertDispatcher {
   ): Promise<AlertJob[]> {
     const created: AlertJob[] = [];
     for (const candidate of candidates) {
-      const dedupeKey = `${scanId}:${candidate.instrumentId}:${candidate.signal}`;
+      const dedupeKey = alertDedupeKey(candidate);
       if (await this.store.findByDedupeKey(dedupeKey)) continue;
 
       const job: AlertJob = {

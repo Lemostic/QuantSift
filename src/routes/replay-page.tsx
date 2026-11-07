@@ -6,10 +6,24 @@ import { buildReplayTimeline } from "@/replay/timeline";
 import { evaluateReplayOutcome } from "@/replay/outcome";
 import { ReplayDecisionRepository, replayDecisionToMarkdown } from "@/replay/repository";
 import type { ReplayDecisionStatus } from "@/replay/types";
+import { LocalSignalLedgerRepository } from "@/signals/ledger";
+import { buildSignalScorecard, type Scorecard } from "@/signals/scorecard";
+import { SignalScorecardCard } from "@/components/signals/signal-scorecard-card";
 import { Button } from "@/components/ui/button";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 
 const repo = new ReplayDecisionRepository(window.localStorage);
+
+let signalLedger: LocalSignalLedgerRepository | null = null;
+function getSignalLedger(): LocalSignalLedgerRepository {
+  if (signalLedger === null) {
+    signalLedger = new LocalSignalLedgerRepository(window.localStorage);
+  }
+  return signalLedger;
+}
+
+type LedgerState = "loading" | "ready" | "unavailable";
+
 export function ReplayPage() {
   const watchlist = useWatchlist();
   const [instrumentId, setInstrumentId] = useState("");
@@ -19,10 +33,22 @@ export function ReplayPage() {
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(repo.list());
   const [loading, setLoading] = useState(false);
+  const [scorecard, setScorecard] = useState<Scorecard | null>(null);
+  const [ledgerState, setLedgerState] = useState<LedgerState>("loading");
   const entries = watchlist.entries.filter((entry) => entry.enabled);
   useEffect(() => { if (!instrumentId && entries[0]) setInstrumentId(entries[0].instrumentId); }, [entries, instrumentId]);
   useEffect(() => { if (!instrumentId) return; setLoading(true); void configuredProvider().getDailyBars(instrumentId, 180).then(setBars).finally(() => setLoading(false)); }, [instrumentId]);
   const timeline = useMemo(() => instrumentId ? buildReplayTimeline({ instrumentId, bars }) : null, [instrumentId, bars]);
+  // 后验记分卡：台账（本地信号留痕）+ 已加载的历史 bar，纯展示、不回写排序。
+  useEffect(() => {
+    if (!instrumentId || bars.length === 0) { setScorecard(null); setLedgerState("unavailable"); return; }
+    let cancelled = false;
+    setLedgerState("loading");
+    void getSignalLedger().listByInstrument(instrumentId)
+      .then((records) => { if (cancelled) return; setScorecard(records.length === 0 ? null : buildSignalScorecard({ records, bars })); setLedgerState("ready"); })
+      .catch(() => { if (cancelled) return; setScorecard(null); setLedgerState("unavailable"); });
+    return () => { cancelled = true; };
+  }, [instrumentId, bars]);
   useEffect(() => { if (timeline && !selectedDate) setSelectedDate(timeline.dates.at(-1) ?? ""); }, [timeline, selectedDate]);
   const event = timeline?.events.find((item) => item.tradeDate === selectedDate) ?? timeline?.events.at(-1);
   const save = () => { if (!event) return; const decision = { id: `${instrumentId}:${event.tradeDate}`, instrumentId, signalDate: event.tradeDate, status, note, evidenceSummary: event.summary, provider: event.provider ?? "unknown", marketDate: event.tradeDate, createdAt: new Date().toISOString() }; repo.upsert(decision); setSaved(repo.list()); };
@@ -36,6 +62,7 @@ export function ReplayPage() {
       <div className="border-y border-border p-3"><h2 className="text-sm font-semibold">判断复盘</h2>{event ? <><div className="mt-3 text-[10px] text-foreground-muted">{event.tradeDate} · {event.provider ?? "未知数据源"}</div><p className="mt-2 text-xs leading-5">{event.summary}</p><div className="mt-4 grid grid-cols-3 gap-1">{(["adopted", "ignored", "review"] as const).map((value) => <button key={value} type="button" onClick={() => setStatus(value)} className={`border px-2 py-1.5 text-[10px] ${status === value ? "border-primary bg-primary/[0.08] text-primary" : "border-border"}`}>{value === "adopted" ? "采纳" : value === "ignored" ? "忽略" : "待复核"}</button>)}</div><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="记录当时的理由或后续验证条件" rows={3} className="mt-3 w-full resize-none border border-input bg-background p-2 text-[10px]"/><Button className="mt-2 w-full" onClick={save}>保存复盘卡</Button><Button variant="outline" className="mt-2 w-full" onClick={() => void copy()}>复制已保存 Markdown</Button></> : <p className="mt-8 text-xs text-foreground-muted">选择一个证据点开始复盘</p>}</div>
     </section>
     <section className="border-y border-border p-3"><h2 className="text-sm font-semibold">后验结果</h2><div className="mt-3 grid grid-cols-3 gap-2">{outcomes.map((outcome) => <div key={outcome.horizon} className="border border-border/70 p-2"><div className="font-mono text-[9px] text-foreground-subtle">+{outcome.horizon} 日</div><div className={`mt-1 font-mono text-sm font-semibold ${outcome.returnPct !== null && outcome.returnPct >= 0 ? "text-accent-emerald" : "text-accent-rose"}`}>{outcome.returnPct === null ? "样本不足" : `${outcome.returnPct >= 0 ? "+" : ""}${outcome.returnPct.toFixed(2)}%`}</div><div className="mt-1 font-mono text-[9px] text-foreground-subtle">{outcome.tradeDate ?? "--"}</div></div>)}</div></section>
+    {instrumentId && bars.length > 0 ? <SignalScorecardCard scorecard={scorecard} loading={ledgerState === "loading"} unavailable={ledgerState === "unavailable"} defaultOpen /> : null}
     <footer className="text-[10px] text-foreground-subtle">复盘结果仅用于研究一致性验证，不代表未来收益或交易建议。已保存 {saved.length} 张本地复盘卡。</footer>
   </div>;
 }

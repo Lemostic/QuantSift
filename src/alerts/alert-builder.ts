@@ -82,10 +82,20 @@ export function buildScanAlerts({
   recommendations,
   policy,
   now = new Date(),
+  previousSignalFor,
 }: {
   recommendations: Recommendation[];
   policy: AlertPolicy;
   now?: Date;
+  /**
+   * 由信号台账提供的「同一交易日同标的上一条不同结论」。缺省时全部按当日
+   * 首次结论处理（`previousSignal: null` → transition `initial`）。
+   */
+  previousSignalFor?: (
+    instrumentId: string,
+    marketDate: string,
+    signal: RecommendationSignal,
+  ) => RecommendationSignal | null;
 }): AlertCandidate[] {
   if (!policy.enabled) return [];
 
@@ -106,5 +116,11 @@ export function buildScanAlerts({
       provider: recommendation.provider,
       fetchedAt: recommendation.fetchedAt,
       scheduledFor: scheduledFor(policy, now),
+      previousSignal:
+        previousSignalFor?.(
+          recommendation.instrument.id,
+          recommendation.asOfDate,
+          recommendation.signal,
+        ) ?? null,
     }));
 }

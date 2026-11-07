@@ -159,3 +159,81 @@ describe("createCachedMarketDataProvider", () => {
     expect(instruments.map((i) => i.id)).toEqual(["CN:TEST"]);
   });
 });
+
+/**
+ * R18/R19 session-aware freshness. `2026-01-06` is a Tuesday inside the
+ * maintained calendar: 10:00 is an open session, 15:30 is after the close.
+ */
+describe("createCachedMarketDataProvider (intraday refresh budget)", () => {
+  const lastWrittenAt = "2026-01-06T09:50:00+08:00";
+
+  async function seedTodayCache(cache: BarCacheStore) {
+    // Trading-day fresh (lastTradeDate === expected trade date, daysOld 0) but
+    // written 10 minutes ago — only the intraday dimension can catch this.
+    await cache.putBars("CN:TEST", [
+      { ...bar("CN:TEST", "2026-01-05", 4), fetchedAt: lastWrittenAt },
+      { ...bar("CN:TEST", "2026-01-06", 5), fetchedAt: lastWrittenAt },
+    ]);
+  }
+
+  it("refreshes a trading-day-fresh cache while the session is open", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await seedTodayCache(cache);
+    const base = fakeProvider();
+    const provider = createCachedMarketDataProvider(
+      base,
+      cache,
+      {},
+      { now: () => new Date("2026-01-06T10:00:00+08:00") },
+    );
+
+    const result = await provider.getDailyBarsCached("CN:TEST", 30);
+
+    expect(result.servedFrom).toBe("live");
+    expect(base.callCount()).toBe(1);
+    // The freshly fetched 10:00 today-bar is discarded before the merge, so the
+    // cached copy of today keeps its own seed values (close 5, not the
+    // provider's 4).
+    const cached = await cache.getBars("CN:TEST");
+    expect(cached.at(-1)?.tradeDate).toBe("2026-01-06");
+    expect(cached.at(-1)?.close).toBe(5);
+    expect(cached.at(-1)?.fetchedAt).toBe(lastWrittenAt);
+  });
+
+  it("serves the same cache from memory once the session is closed", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await seedTodayCache(cache);
+    const base = fakeProvider();
+    const provider = createCachedMarketDataProvider(
+      base,
+      cache,
+      {},
+      { now: () => new Date("2026-01-06T15:30:00+08:00") },
+    );
+
+    const result = await provider.getDailyBarsCached("CN:TEST", 30);
+
+    expect(result.servedFrom).toBe("cache");
+    expect(base.callCount()).toBe(0);
+    expect(result.bars.at(-1)?.tradeDate).toBe("2026-01-06");
+  });
+
+  it("serves a fresh cache inside the intraday budget even while the session is open", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", [
+      { ...bar("CN:TEST", "2026-01-05", 4), fetchedAt: "2026-01-06T09:58:00+08:00" },
+    ]);
+    const base = fakeProvider();
+    const provider = createCachedMarketDataProvider(
+      base,
+      cache,
+      {},
+      { now: () => new Date("2026-01-06T10:00:00+08:00") },
+    );
+
+    const result = await provider.getDailyBarsCached("CN:TEST", 30);
+
+    expect(result.servedFrom).toBe("cache");
+    expect(base.callCount()).toBe(0);
+  });
+});

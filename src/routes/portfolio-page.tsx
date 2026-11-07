@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowDownRight,
@@ -41,6 +42,7 @@ import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
+import { useInstrumentDeepLink } from "@/lib/use-instrument-deep-link";
 import { buildPositionSizing, type PositionSizingPlan } from "@/quant/position-sizing";
 import { buildMultiTimeframeSnapshots, type TimeframeSnapshot } from "@/quant/multi-timeframe";
 import { buildPortfolioRiskOverview, type PortfolioRiskOverview } from "@/portfolio/overview";
@@ -199,6 +201,19 @@ export function PortfolioPage() {
       setSelectedId(portfolio.positions[0]?.instrumentId ?? null);
     }
   }, [creating, existingIds, portfolio.positions, selectedId]);
+
+  // R22 深链：从首屏收件箱点持仓风险项跳转时携带 `?instrument=<id>`，
+  // 这里消费参数并在持仓已加载、且 id 确实存在时选中它。
+  // 一旦选中就不应被路由/状态变化覆盖——hook 内部有 ref 守卫。
+  const [searchParams] = useSearchParams();
+  const positionsReady = portfolio.positions.length > 0;
+  useInstrumentDeepLink(
+    searchParams,
+    (instrumentId) => {
+      if (existingIds.has(instrumentId)) setSelectedId(instrumentId);
+    },
+    !creating && positionsReady,
+  );
 
   const savePosition = async (draft: PortfolioPositionDraft) => {
     try {
@@ -615,6 +630,12 @@ function PositionRow({
       variants={{ hidden: { opacity: 0, y: 5 }, visible: { opacity: 1, y: 0 } }}
       transition={{ type: "spring", stiffness: 130, damping: 20 }}
       onClick={onSelect}
+      // 选中状态同时暴露在 aria-current 与 data-selected 上：
+      // aria-current="true" 让屏幕阅读器与 e2e 都能命中这一项，
+      // data-selected 是给 e2e 断言用的稳定钩子（视觉样式仍在 bg 上）。
+      aria-current={selected ? "true" : undefined}
+      data-selected={selected ? "true" : "false"}
+      data-portfolio-row={instrument.id}
       className={cn(
         "relative grid cursor-pointer gap-3 px-3 py-3 transition-colors hover:bg-accent/45 lg:grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] lg:items-center lg:px-4",
         selected && "bg-primary/[0.06]",

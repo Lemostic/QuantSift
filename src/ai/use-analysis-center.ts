@@ -4,6 +4,11 @@ import { createInvokeMarketContextProvider } from "@/data/market-context";
 import { getBrowserBarCache } from "@/cache/browser-store";
 import { createCachedMarketDataProvider } from "@/cache/cached-provider";
 import { useAppStore } from "@/store/app-store";
+import type { RecommendationSignal } from "@/quant/types";
+import {
+  buildSignalRecord,
+  LocalSignalLedgerRepository,
+} from "@/signals/ledger";
 import { createInvokeLlmClient } from "./llm";
 import { runIntelligentScan } from "./analysis";
 import { offlineWebResearchProvider } from "./research";
@@ -22,7 +27,66 @@ const LAST_RUN_KEY = "quantsift.ai-last-scan.v1";
 
 let browserRepository: LocalAnalysisSessionRepository | null = null;
 let templateRepository: LocalTemplateRepository | null = null;
+let signalLedgerRepository: LocalSignalLedgerRepository | null = null;
 let scanInFlight = false;
+
+function getSignalLedger(): LocalSignalLedgerRepository {
+  if (signalLedgerRepository === null) {
+    signalLedgerRepository = new LocalSignalLedgerRepository(
+      window.localStorage,
+    );
+  }
+  return signalLedgerRepository;
+}
+
+/**
+ * 会话背后的基础推荐方向。`AnalysisSession` 只保留 `baseScore`（= 推荐分数）
+ * 与 `priceAtAnalysis`（= 推荐价格），这里按 `src/quant/recommendation.ts`
+ * 完全一致的阈值（70 / 45）还原推荐方向，不引入第二套口径。
+ */
+function signalFromBaseScore(score: number): RecommendationSignal {
+  if (score >= 70) return "buy_watch";
+  if (score >= 45) return "hold";
+  return "avoid";
+}
+
+/**
+ * 会话落库后写入信号台账（定时盘中扫描 → `intraday_scan`，手动分析 → `analysis`）。
+ * 台账任何失败都静默跳过，不改变分析结果、模板自迭代或返回的 errors。
+ */
+async function recordSessionSignals(
+  sessions: AnalysisSession[],
+  trigger: "manual" | "scheduled",
+): Promise<void> {
+  try {
+    const ledger = getSignalLedger();
+    const source = trigger === "scheduled" ? "intraday_scan" : "analysis";
+    for (const session of sessions) {
+      const context = session as AnalysisSession & {
+        priceBasis?: "close" | "intraday" | "nav";
+        sessionPhase?: string;
+      };
+      await ledger.upsert(
+        buildSignalRecord({
+          instrumentId: session.instrumentId,
+          tradeDate: session.asOfDate,
+          signal: signalFromBaseScore(session.baseScore),
+          score: session.baseScore,
+          price: session.priceAtAnalysis,
+          priceBasis: context.priceBasis ?? "close",
+          sessionPhase: context.sessionPhase ?? "closed",
+          // 会话不保留基础推荐的因子明细，分析来源的台账条目因子留空。
+          factors: [],
+          source,
+          runId: null,
+          seenAt: session.createdAt || new Date().toISOString(),
+        }),
+      );
+    }
+  } catch {
+    // 台账不可用：分析结果不受影响。
+  }
+}
 
 function getTemplateRepository(): LocalTemplateRepository {
   if (templateRepository === null) {
@@ -136,6 +200,8 @@ export async function executeIntelligentScan(
         getTemplateRepository().write(refined.state);
       }
     }
+    // 信号台账：每轮扫描的产出留痕，台账失败不影响返回结果。
+    await recordSessionSignals(result.sessions, trigger);
     announceChange();
     return result;
   } finally {

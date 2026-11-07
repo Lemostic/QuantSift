@@ -4,7 +4,7 @@ import { AlertDispatcher } from "./dispatcher";
 import type { SmsGateway, SmsSendRequest } from "./gateways";
 import type { AlertOutboxStore } from "./repository";
 import { DEFAULT_ALERT_SETTINGS, type AlertJob } from "./types";
-import type { Recommendation } from "@/quant/types";
+import type { Recommendation, RecommendationSignal } from "@/quant/types";
 
 function recommendation(
   symbol: string,
@@ -120,5 +120,130 @@ describe("AlertDispatcher", () => {
       attemptCount: 1,
       providerMessageId: "message-1",
     });
+  });
+});
+
+describe("AlertDispatcher transition dedupe", () => {
+  const policy = {
+    ...DEFAULT_ALERT_SETTINGS.policy,
+    enabled: true,
+    minimumScore: 80,
+    signals: ["buy_watch", "hold"] as RecommendationSignal[],
+    quietHours: { enabled: false, start: "22:00", end: "08:00" },
+  };
+  const now = () => new Date("2026-08-11T16:00:00+08:00");
+
+  function alerts(
+    signal: RecommendationSignal,
+    previousSignal?: RecommendationSignal,
+  ) {
+    return buildScanAlerts({
+      recommendations: [recommendation("600001", 90, signal)],
+      policy,
+      now: now(),
+      previousSignalFor:
+        previousSignal === undefined ? undefined : () => previousSignal,
+    });
+  }
+
+  function dispatcherFor(outbox: MemoryOutbox) {
+    let index = 0;
+    return new AlertDispatcher(
+      outbox,
+      new RecordingGateway(),
+      now,
+      () => `job-${(index += 1)}`,
+    );
+  }
+
+  it("keys a repeated scan of one conclusion once, across scan ids", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("buy_watch"));
+    await dispatcher.enqueueForScan("scan-2", "13812345678", alerts("buy_watch"));
+
+    expect(outbox.jobs).toHaveLength(1);
+    expect(outbox.jobs[0].dedupeKey).toBe(
+      "CN:600001:2026-08-11:buy_watch:initial",
+    );
+  });
+
+  it("keeps one job when repeated scans confirm the same conclusion", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("hold"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "13812345678",
+      alerts("hold", "hold"),
+    );
+
+    expect(outbox.jobs).toHaveLength(1);
+    expect(outbox.jobs[0].dedupeKey).toBe("CN:600001:2026-08-11:hold:initial");
+  });
+
+  it("creates a new job when the conclusion flips, and only once", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("hold"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "13812345678",
+      alerts("buy_watch", "hold"),
+    );
+    await dispatcher.enqueueForScan(
+      "scan-3",
+      "13812345678",
+      alerts("buy_watch", "hold"),
+    );
+
+    expect(outbox.jobs).toHaveLength(2);
+    expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
+      "CN:600001:2026-08-11:buy_watch:flip:hold>buy_watch",
+      "CN:600001:2026-08-11:hold:initial",
+    ]);
+  });
+
+  it("treats a missing previous signal as the first conclusion of the day", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("buy_watch"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "13812345678",
+      alerts("buy_watch", "hold"),
+    );
+
+    expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
+      "CN:600001:2026-08-11:buy_watch:flip:hold>buy_watch",
+      "CN:600001:2026-08-11:buy_watch:initial",
+    ]);
+  });
+
+  it("records the transition on the alert candidate", () => {
+    expect(alerts("buy_watch")[0].previousSignal).toBeNull();
+    expect(alerts("buy_watch", "avoid")[0].previousSignal).toBe("avoid");
+  });
+
+  it("honors an explicit transition override for non-scan candidates", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+    const candidate = alerts("hold")[0];
+
+    await dispatcher.enqueueForScan("test-1", "13812345678", [
+      { ...candidate, transition: "test:1" },
+    ]);
+    await dispatcher.enqueueForScan("test-2", "13812345678", [
+      { ...candidate, transition: "test:2" },
+    ]);
+
+    expect(outbox.jobs).toHaveLength(2);
+    expect(outbox.jobs[0].dedupeKey).toBe(
+      "CN:600001:2026-08-11:hold:test:2",
+    );
   });
 });

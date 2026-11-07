@@ -6,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { navTitleFor } from "@/nav/nav-registry";
 
 interface TopBarProps {
   appInfo: {
@@ -17,21 +18,10 @@ interface TopBarProps {
   error: string | null;
 }
 
-const PAGE_TITLE: Record<string, { section: string; title: string }> = {
-  "/": { section: "QUANTSIFT", title: "研究工作台" },
-  "/watchlist": { section: "MONITOR", title: "观察列表" },
-  "/portfolio": { section: "PORTFOLIO", title: "持仓研究" },
-  "/scans": { section: "AUTOMATION", title: "扫描调度" },
-  "/alerts": { section: "DELIVERY", title: "提醒中心" },
-  "/modules/preferences": { section: "SYSTEM", title: "偏好设置" },
-};
-
 export function TopBar({ appInfo, error }: TopBarProps) {
   const location = useLocation();
-  const current = PAGE_TITLE[location.pathname] ?? {
-    section: "QUANTSIFT",
-    title: "研究工具",
-  };
+  // 分区与标题来自导航注册表（单一真源），未知路径回落到「研究工具」。
+  const current = navTitleFor(location.pathname);
   const online = !error && appInfo != null;
 
   return (

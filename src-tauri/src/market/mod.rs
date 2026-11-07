@@ -9,19 +9,23 @@
 pub mod catalog;
 pub mod client;
 pub mod context;
+pub mod fund_universe;
 pub mod parse;
+pub mod quote;
 pub mod screener;
 pub mod search;
+pub mod universe;
 
 #[cfg(test)]
 mod live_check;
 
 use futures::FutureExt;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 use catalog::{lookup_instrument, shanghai_iso_now, shanghai_today};
 use parse::{parse_fund_nav_response, parse_kline_response, KlineRow, NavRow};
+use quote::{parse_eastmoney_quotes, parse_sina_quotes, parse_tencent_quotes, QuoteRow};
 
 /// Boxed future alias so heterogeneous fetchers share one type in join_all.
 type Fetcher = futures::future::BoxFuture<'static, Result<String, String>>;
@@ -251,6 +255,450 @@ pub async fn eastmoney_get_daily_bars(
 }
 
 // ---------------------------------------------------------------------------
+// Realtime quote snapshots (batch)
+// ---------------------------------------------------------------------------
+
+/// 快照请求：目录内标的只需要 id；目录外标的（用户搜索添加）带上
+/// exchange/kind，用于解析行情通道。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteRequest {
+    pub instrument_id: String,
+    pub exchange: Option<String>,
+    pub kind: Option<String>,
+}
+
+/// 单个标的的快照。停牌/无数据时价格字段为 `None`（绝不出现 NaN）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteSnapshot {
+    pub instrument_id: String,
+    pub symbol: String,
+    pub name: Option<String>,
+    pub last: Option<f64>,
+    pub change_pct: Option<f64>,
+    pub change_amount: Option<f64>,
+    pub open: Option<f64>,
+    pub high: Option<f64>,
+    pub low: Option<f64>,
+    pub prev_close: Option<f64>,
+    pub volume: Option<f64>,
+    pub turnover: Option<f64>,
+    /// 实际应答的免费源：eastmoney / tencent / sina / nav / none。
+    pub provider: String,
+    /// 口径：intraday（日内快照）| nav（场外基金净值 T+1）。
+    pub basis: String,
+    pub fetched_at: String,
+    pub error: Option<String>,
+}
+
+impl QuoteSnapshot {
+    /// 无价格字段的骨架：失败/净值口径都从这里派生，保证不伪造任何价格。
+    fn empty(
+        target: &QuoteTarget,
+        provider: &str,
+        basis: &str,
+        fetched_at: &str,
+        error: Option<String>,
+    ) -> Self {
+        QuoteSnapshot {
+            instrument_id: target.instrument_id.clone(),
+            symbol: target.symbol.clone(),
+            name: target.name.clone(),
+            last: None,
+            change_pct: None,
+            change_amount: None,
+            open: None,
+            high: None,
+            low: None,
+            prev_close: None,
+            volume: None,
+            turnover: None,
+            provider: provider.to_string(),
+            basis: basis.to_string(),
+            fetched_at: fetched_at.to_string(),
+            error,
+        }
+    }
+
+    fn from_row(
+        target: &QuoteTarget,
+        row: &QuoteRow,
+        provider: &str,
+        fetched_at: &str,
+    ) -> Self {
+        // 名称优先用厂商返回的（东财 UTF-8）；腾讯/新浪是 GBK，解析器丢弃了
+        // 名称，这里回落到自有目录。
+        let name = row.name.clone().or_else(|| target.name.clone());
+        QuoteSnapshot {
+            name,
+            last: row.last,
+            change_pct: row.change_pct,
+            change_amount: row.change_amount,
+            open: row.open,
+            high: row.high,
+            low: row.low,
+            prev_close: row.prev_close,
+            volume: row.volume,
+            turnover: row.turnover,
+            ..QuoteSnapshot::empty(target, provider, quote::BASIS_INTRADAY, fetched_at, None)
+        }
+    }
+
+    fn unavailable(target: &QuoteTarget, provider: &str, fetched_at: &str, error: String) -> Self {
+        QuoteSnapshot::empty(
+            target,
+            provider,
+            quote::BASIS_INTRADAY,
+            fetched_at,
+            Some(error),
+        )
+    }
+
+    /// 场外基金没有日内快照：标注净值口径，不返回伪造实时价。
+    fn nav(target: &QuoteTarget, fetched_at: &str) -> Self {
+        QuoteSnapshot::empty(
+            target,
+            "nav",
+            quote::BASIS_NAV,
+            fetched_at,
+            Some("场外基金无日内快照".to_string()),
+        )
+    }
+}
+
+/// 解析后的快照目标：把标的 id 归一化为三个源都能寻址的代码。
+#[derive(Debug, Clone)]
+struct QuoteTarget {
+    instrument_id: String,
+    symbol: String,
+    /// 自有目录里的名称（GBK 源解不出名称时兜底）。
+    name: Option<String>,
+    /// 沪深快照目标（与 K 线同一套市场前缀语义）；场外基金/无法归类为 None。
+    kline: Option<client::KlineTarget>,
+    otc_fund: bool,
+}
+
+fn resolve_quote_target(request: &QuoteRequest) -> QuoteTarget {
+    let instrument_id = request.instrument_id.clone();
+    let (symbol, name, market, otc_fund) = match lookup_instrument(&instrument_id) {
+        Ok(entry) => (
+            entry.symbol.to_string(),
+            Some(entry.name.to_string()),
+            entry.market,
+            entry.otc_fund,
+        ),
+        Err(_) => {
+            let symbol = instrument_id
+                .strip_prefix("CN:")
+                .unwrap_or(instrument_id.as_str())
+                .to_string();
+            let (market, otc) = resolve_unknown_instrument(
+                &symbol,
+                request.exchange.as_deref(),
+                request.kind.as_deref(),
+            );
+            (symbol, None, market, otc)
+        }
+    };
+    let kline = match market {
+        Some(market) if !otc_fund => Some(client::KlineTarget::for_market(market, &symbol)),
+        _ => None,
+    };
+    QuoteTarget {
+        instrument_id,
+        symbol,
+        name,
+        kline,
+        otc_fund,
+    }
+}
+
+/// 把整批快照行回填到各标的：按代码匹配，行缺失只影响该标的；
+/// 同一代码只消费一次，且已填好的槽位（OTC 净值/无法归类）不会被覆盖。
+fn fill_quote_snapshots(
+    targets: &[QuoteTarget],
+    snapshots: &mut [Option<QuoteSnapshot>],
+    rows: &[QuoteRow],
+    provider: &str,
+    fetched_at: &str,
+) {
+    let mut used = vec![false; rows.len()];
+    for (index, slot) in snapshots.iter_mut().enumerate() {
+        if slot.is_some() {
+            continue;
+        }
+        let target = &targets[index];
+        let found = rows
+            .iter()
+            .enumerate()
+            .find(|(row_index, row)| !used[*row_index] && row.symbol == target.symbol);
+        *slot = Some(match found {
+            Some((row_index, row)) => {
+                used[row_index] = true;
+                QuoteSnapshot::from_row(target, row, provider, fetched_at)
+            }
+            None => QuoteSnapshot::unavailable(
+                target,
+                provider,
+                fetched_at,
+                format!("{} 快照源未返回该标的", target.instrument_id),
+            ),
+        });
+    }
+}
+
+/// 批量抓取快照：整批一次请求（eastmoney → tencent → sina 依次尝试），
+/// OTC 基金与无法确定市场的标的不进入请求。
+async fn fetch_quote_snapshots(
+    client: &reqwest::Client,
+    requests: Vec<QuoteRequest>,
+) -> Vec<QuoteSnapshot> {
+    let fetched_at = shanghai_iso_now();
+    let targets: Vec<QuoteTarget> = requests.iter().map(resolve_quote_target).collect();
+    let mut snapshots: Vec<Option<QuoteSnapshot>> = targets
+        .iter()
+        .map(|target| {
+            if target.otc_fund {
+                Some(QuoteSnapshot::nav(target, &fetched_at))
+            } else if target.kline.is_none() {
+                Some(QuoteSnapshot::unavailable(
+                    target,
+                    "none",
+                    &fetched_at,
+                    format!("{} 无法确定市场通道", target.instrument_id),
+                ))
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    let batch: Vec<&QuoteTarget> = targets
+        .iter()
+        .zip(snapshots.iter())
+        .filter(|(_, snapshot)| snapshot.is_none())
+        .map(|(target, _)| target)
+        .collect();
+
+    if !batch.is_empty() {
+        let secids: Vec<String> = batch
+            .iter()
+            .filter_map(|target| target.kline.as_ref())
+            .map(|kline| kline.em_secid.clone())
+            .collect();
+        let prefixed: Vec<String> = batch
+            .iter()
+            .filter_map(|target| target.kline.as_ref())
+            .filter_map(|kline| kline.sina_symbol.clone())
+            .collect();
+        match client::fetch_quotes_with_fallback(client, &secids, &prefixed).await {
+            Ok((rows, provider)) => {
+                fill_quote_snapshots(&targets, &mut snapshots, &rows, provider, &fetched_at);
+            }
+            // 三源全失败：每个标的各自带错误，前端回落到日线口径。
+            Err(err) => {
+                for (index, slot) in snapshots.iter_mut().enumerate() {
+                    if slot.is_none() {
+                        *slot = Some(QuoteSnapshot::unavailable(
+                            &targets[index],
+                            "none",
+                            &fetched_at,
+                            err.clone(),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    snapshots.into_iter().flatten().collect()
+}
+
+/// 实时快照行情（批量，一次请求覆盖整个自选列表）。
+///
+/// 只有网络客户端构建失败才整命令失败（错误信息带「网络」标记，前端据此
+/// 归类为可降级的网络错误）；单标的失败写在该标的的 `error` 字段里，
+/// 绝不影响其他标的。场外基金返回净值口径且不含价格。
+#[tauri::command]
+pub async fn market_get_quotes(
+    instruments: Vec<QuoteRequest>,
+) -> Result<Vec<QuoteSnapshot>, String> {
+    let client = http_client()?;
+    Ok(fetch_quote_snapshots(client, instruments).await)
+}
+
+// ---------------------------------------------------------------------------
+// Full-market universe snapshot (clist, paginated)
+// ---------------------------------------------------------------------------
+
+/// 全市场快照负载：行已去重并按成交额降序稳定排序。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UniverseSnapshot {
+    /// 去重后的实际行数（真实可用的行数，与服务端 total 可能不同）。
+    pub total: u64,
+    pub fetched_at: String,
+    pub rows: Vec<universe::UniverseRow>,
+}
+
+/// 每页行数：clist 部署对超大 pz 会截断，100 是实测稳定值。
+const UNIVERSE_PAGE_SIZE: u32 = 100;
+/// 分页上限：覆盖 ~8000 行（当前全市场 ~5600 行）并防御 total 漂移死循环。
+const MAX_UNIVERSE_PAGES: u32 = 80;
+
+/// 沪深 A 股全市场快照（v1.2 智能选股的数据源）。
+///
+/// 分页拉全后本地去重 + 稳定排序，跨页行情漂移不影响输出确定性。
+/// 停牌/`"-"` 字段降级为 null（解析层保证，绝不出现 NaN）。
+/// 网络失败错误字符串带「网络」标记（错误分类约定，前端据此降级）。
+#[tauri::command]
+pub async fn market_list_stock_universe() -> Result<UniverseSnapshot, String> {
+    let client = http_client()?;
+    let fetched_at = shanghai_iso_now();
+    let mut pages: Vec<Vec<universe::UniverseRow>> = Vec::new();
+    let mut expected_total: u64 = 0;
+    for page in 1..=MAX_UNIVERSE_PAGES {
+        let body =
+            client::fetch_eastmoney_universe_body(client, page, UNIVERSE_PAGE_SIZE).await?;
+        let parsed = universe::parse_eastmoney_universe_page(&body)?;
+        if parsed.rows.is_empty() {
+            break; // 越界空页：可靠的分页终止信号。
+        }
+        expected_total = expected_total.max(parsed.total);
+        let collected: u64 = pages.iter().map(Vec::len).sum::<usize>() as u64
+            + parsed.rows.len() as u64;
+        pages.push(parsed.rows);
+        if collected >= expected_total {
+            break;
+        }
+    }
+    if pages.is_empty() {
+        return Err("东方财富无全市场快照数据".to_string());
+    }
+    let rows = universe::merge_universe_rows(pages);
+    Ok(UniverseSnapshot {
+        total: rows.len() as u64,
+        fetched_at,
+        rows,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Fund universe snapshot (OTC ranking + on-exchange ETF list)
+// ---------------------------------------------------------------------------
+
+/// 基金全市场快照负载：场外 + ETF 行已去重并按代码升序稳定排序。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FundUniverseSnapshot {
+    /// 去重后的实际行数（真实可用的行数，与服务端 total 可能不同）。
+    pub total: u64,
+    pub fetched_at: String,
+    pub rows: Vec<fund_universe::FundUniverseRow>,
+}
+
+/// 场外榜单每页行数：2026-09-25 实测 pn=2000 被服务端原样接受
+/// （allRecords=20390 → allPages=11），比网页端 pn=50 少 40 次请求。
+const FUND_RANK_PAGE_SIZE: u32 = 2000;
+/// 场外榜单分页上限：30 页覆盖约 6 万条（2026-09-25 实测 2.04 万条、
+/// 年增数千条），同时防御 total 漂移导致的死循环。注意与股票侧 ≤80 页
+/// 上限口径不同：场外基金数量级远超 A 股，按本端点实测行为设计。
+const MAX_FUND_RANK_PAGES: u32 = 30;
+/// ETF clist 每页行数：与股票 clist 同一实测稳定值。
+const FUND_ETF_PAGE_SIZE: u32 = 100;
+/// ETF 分页上限：2026-09-25 实测 total=1625，30 页覆盖约 3000 只。
+const MAX_FUND_ETF_PAGES: u32 = 30;
+
+/// 分页拉全一个快照流：空页终止 + collected ≥ total 终止 + 页数上限兜底。
+/// 返回各页行与已收集行数。
+async fn collect_universe_pages<T, F, P>(
+    max_pages: u32,
+    mut fetch_page: F,
+    mut parse_page: P,
+) -> Result<(Vec<Vec<T>>, u64), String>
+where
+    F: FnMut(u32) -> futures::future::BoxFuture<'static, Result<String, String>>,
+    P: FnMut(&str) -> Result<(u64, Vec<T>), String>,
+{
+    let mut pages: Vec<Vec<T>> = Vec::new();
+    let mut total: u64 = 0;
+    for page in 1..=max_pages {
+        let body = fetch_page(page).await?;
+        let (page_total, rows) = parse_page(&body)?;
+        if rows.is_empty() {
+            break; // 越界空页：可靠的分页终止信号。
+        }
+        total = total.max(page_total);
+        pages.push(rows);
+        let collected: u64 = pages.iter().map(Vec::len).sum::<usize>() as u64;
+        if total > 0 && collected >= total {
+            break;
+        }
+    }
+    Ok((pages, total))
+}
+
+/// 基金全市场快照（v1.2 智能选基的数据源，R27-1）：
+/// 场外开放型基金榜单（rankhandler，`dt=kf`，服务端已排除货币/理财类别）
+/// + 场内 ETF 列表（push2 clist）。
+///
+/// 分页拉全后本地去重 + 按代码升序稳定排序，跨页漂移不影响输出确定性。
+/// 停牌/`"-"` 字段降级为 null（解析层保证，绝不出现 NaN）。
+/// 网络失败错误字符串带「网络」标记（错误分类约定，前端据此降级）。
+#[tauri::command]
+pub async fn market_list_fund_universe() -> Result<FundUniverseSnapshot, String> {
+    let client = http_client()?;
+    let fetched_at = shanghai_iso_now();
+
+    let (rank_pages, _) = collect_universe_pages(
+        MAX_FUND_RANK_PAGES,
+        |page| {
+            let client = client.clone();
+            Box::pin(async move {
+                client::fetch_eastmoney_fund_rank_body(&client, page, FUND_RANK_PAGE_SIZE).await
+            })
+        },
+        |body| {
+            fund_universe::parse_eastmoney_fund_rank_page(body)
+                .map(|page| (page.total, page.rows))
+        },
+    )
+    .await?;
+
+    let (etf_pages, _) = collect_universe_pages(
+        MAX_FUND_ETF_PAGES,
+        |page| {
+            let client = client.clone();
+            Box::pin(async move {
+                client::fetch_eastmoney_fund_etf_body(&client, page, FUND_ETF_PAGE_SIZE).await
+            })
+        },
+        |body| {
+            universe::parse_eastmoney_universe_page(body).map(|page| {
+                (
+                    page.total,
+                    page.rows.iter().map(fund_universe::fund_row_from_etf).collect(),
+                )
+            })
+        },
+    )
+    .await?;
+
+    let mut pages = rank_pages;
+    pages.extend(etf_pages);
+    if pages.iter().all(Vec::is_empty) {
+        return Err("东方财富无基金快照数据".to_string());
+    }
+    let rows = fund_universe::merge_fund_universe_rows(pages);
+    Ok(FundUniverseSnapshot {
+        total: rows.len() as u64,
+        fetched_at,
+        rows,
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Data-source health check (preferences UI)
 // ---------------------------------------------------------------------------
 
@@ -317,7 +765,42 @@ async fn check_nav_source(
     }
 }
 
-/// 执行一次完整的数据源体检（K 线四源 + 净值两源 + 搜索）。
+/// 实时快照源体检（供偏好页与后续首次引导向导复用同一套判定）。
+async fn check_quote_source(
+    id: &'static str,
+    label: &'static str,
+    fetcher: Fetcher,
+    parser: fn(&str) -> Result<Vec<QuoteRow>, String>,
+) -> SourceCheck {
+    let outcome = match tokio::time::timeout(std::time::Duration::from_secs(10), fetcher).await {
+        Ok(Ok(body)) => match parser(&body) {
+            Ok(rows) => {
+                let sample = rows
+                    .first()
+                    .and_then(|row| row.last)
+                    .map(|value| format!("{value:.2}"))
+                    .unwrap_or_else(|| "-".to_string());
+                Ok(format!(
+                    "OK，{} 条快照（{} {sample}）",
+                    rows.len(),
+                    rows.first().map(|row| row.symbol.as_str()).unwrap_or("-")
+                ))
+            }
+            Err(err) => Err(format!("数据解析失败：{err}")),
+        },
+        Ok(Err(err)) => Err(err),
+        Err(_) => Err("超时（10s）".to_string()),
+    };
+    SourceCheck {
+        id,
+        label,
+        kind: "quote",
+        ok: outcome.is_ok(),
+        detail: outcome.unwrap_or_else(|err| err),
+    }
+}
+
+/// 执行一次完整的数据源体检（K 线四源 + 实时快照三源 + 净值两源 + 搜索）。
 async fn run_source_checks() -> Vec<SourceCheck> {
     let client = match http_client() {
         Ok(client) => client,
@@ -387,6 +870,36 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     ])
     .await;
 
+    // 实时快照三源：同一套「整批请求」形态，样本用沪市 600519。
+    let em_secids = vec![em.em_secid.clone()];
+    let em_symbols = vec![em.sina_symbol.clone().unwrap_or_default()];
+    let em_symbols_tencent = em_symbols.clone();
+    let em_symbols_sina = em_symbols.clone();
+    let quote_checks = futures::future::join_all(vec![
+        check_quote_source(
+            "quote_eastmoney",
+            "东方财富实时快照",
+            async move { client::fetch_eastmoney_quotes_body(client, &em_secids).await }.boxed(),
+            parse_eastmoney_quotes,
+        ),
+        check_quote_source(
+            "quote_tencent",
+            "腾讯行情实时快照",
+            async move {
+                client::fetch_tencent_quotes_body(client, &em_symbols_tencent).await
+            }
+            .boxed(),
+            parse_tencent_quotes,
+        ),
+        check_quote_source(
+            "quote_sina",
+            "新浪财经实时快照",
+            async move { client::fetch_sina_quotes_body(client, &em_symbols_sina).await }.boxed(),
+            parse_sina_quotes,
+        ),
+    ])
+    .await;
+
     let search_check = match search::search_instruments("茅台".to_string()).await {
         Ok(instruments) => SourceCheck {
             id: "search",
@@ -406,6 +919,7 @@ async fn run_source_checks() -> Vec<SourceCheck> {
 
     let mut checks = Vec::new();
     checks.extend(kline_checks);
+    checks.extend(quote_checks);
     checks.extend(nav_checks);
     checks.push(search_check);
     checks
@@ -472,6 +986,185 @@ mod resolution_tests {
     }
 }
 
+#[cfg(test)]
+mod quote_tests {
+    use super::*;
+
+    const STAMP: &str = "2026-09-18T15:34:59+08:00";
+
+    fn request(instrument_id: &str) -> QuoteRequest {
+        QuoteRequest {
+            instrument_id: instrument_id.to_string(),
+            exchange: None,
+            kind: None,
+        }
+    }
+
+    fn target(instrument_id: &str) -> QuoteTarget {
+        resolve_quote_target(&request(instrument_id))
+    }
+
+    fn eastmoney_rows() -> Vec<QuoteRow> {
+        parse_eastmoney_quotes(include_str!("fixtures/quotes_eastmoney.json"))
+            .expect("东财快照 fixture 必须可解析")
+    }
+
+    #[test]
+    fn otc_funds_get_nav_basis_without_fabricated_prices() {
+        let fund = target("CN:012734");
+        assert!(fund.otc_fund, "目录内 012734 是场外基金");
+        assert!(fund.kline.is_none(), "场外基金不进入日内快照请求");
+
+        let snapshot = QuoteSnapshot::nav(&fund, STAMP);
+        assert_eq!(snapshot.instrument_id, "CN:012734");
+        assert_eq!(snapshot.basis, "nav");
+        assert_eq!(snapshot.provider, "nav");
+        assert_eq!(snapshot.last, None);
+        assert_eq!(snapshot.change_pct, None);
+        assert_eq!(snapshot.open, None);
+        assert_eq!(snapshot.prev_close, None);
+        assert_eq!(snapshot.error.as_deref(), Some("场外基金无日内快照"));
+    }
+
+    #[test]
+    fn resolves_targets_for_catalog_and_searched_instruments() {
+        // 目录内：用目录元数据 + 与 K 线相同的市场前缀。
+        let catalog = target("CN:600519");
+        let kline = catalog.kline.as_ref().expect("目录内标的必须有快照通道");
+        assert_eq!(kline.em_secid, "1.600519");
+        assert_eq!(kline.sina_symbol.as_deref(), Some("sh600519"));
+        assert_eq!(catalog.name.as_deref(), Some("贵州茅台"));
+        assert!(!catalog.otc_fund);
+
+        // 目录外：用前端传入的 exchange/kind 解析通道，名称交给厂商响应。
+        let searched = resolve_quote_target(&QuoteRequest {
+            instrument_id: "CN:301236".to_string(),
+            exchange: Some("SZSE".to_string()),
+            kind: Some("stock".to_string()),
+        });
+        let kline = searched.kline.as_ref().expect("深市标的必须有快照通道");
+        assert_eq!(kline.em_secid, "0.301236");
+        assert_eq!(kline.tencent_symbol.as_deref(), Some("sz301236"));
+        assert_eq!(searched.name, None);
+
+        // 目录外场外基金 / 无法归类代码：净值口径。
+        for (id, exchange, kind) in [
+            ("CN:017811", Some("OTC"), Some("fund")),
+            ("CN:011479", None, None),
+        ] {
+            let otc = resolve_quote_target(&QuoteRequest {
+                instrument_id: id.to_string(),
+                exchange: exchange.map(|value| value.to_string()),
+                kind: kind.map(|value| value.to_string()),
+            });
+            assert!(otc.otc_fund, "{id} 应按场外基金处理");
+            assert!(otc.kline.is_none());
+        }
+    }
+
+    #[test]
+    fn assigns_rows_per_instrument_and_isolates_missing_ones() {
+        let targets: Vec<QuoteTarget> = ["CN:600519", "CN:000001", "CN:000002"]
+            .iter()
+            .map(|id| target(id))
+            .collect();
+        let rows = eastmoney_rows();
+        assert_eq!(rows.len(), 3);
+
+        let mut snapshots: Vec<Option<QuoteSnapshot>> = vec![None, None, None];
+        fill_quote_snapshots(&targets, &mut snapshots, &rows, "eastmoney", STAMP);
+        let filled: Vec<QuoteSnapshot> = snapshots.iter().flatten().cloned().collect();
+        assert_eq!(filled.len(), 3);
+        assert_eq!(filled[0].instrument_id, "CN:600519");
+        assert_eq!(filled[0].last, Some(1257.12));
+        assert_eq!(filled[0].provider, "eastmoney");
+        assert_eq!(filled[0].basis, "intraday");
+        assert_eq!(filled[0].error, None);
+        // 停牌标的：有行但价格缺失，且不算错误（前端显示「无数据」）。
+        assert_eq!(filled[2].instrument_id, "CN:000002");
+        assert_eq!(filled[2].last, None);
+        assert_eq!(filled[2].error, None);
+
+        // 源只返回部分标的时，缺失的标的各自带错误，其他标的照常返回。
+        let mut partial: Vec<Option<QuoteSnapshot>> = vec![None, None, None];
+        fill_quote_snapshots(&targets, &mut partial, &rows[..1], "eastmoney", STAMP);
+        let first = partial[0].as_ref().expect("首个标的必须回填");
+        assert_eq!(first.last, Some(1257.12));
+        assert_eq!(first.error, None);
+        for (index, instrument_id) in [(1, "CN:000001"), (2, "CN:000002")] {
+            let failed = partial[index].as_ref().expect("缺失标的也要有快照对象");
+            assert_eq!(failed.instrument_id, instrument_id);
+            assert_eq!(failed.last, None);
+            let error = failed.error.as_deref().unwrap_or_default();
+            assert!(error.contains(instrument_id), "错误应指向该标的: {error}");
+            assert_eq!(failed.basis, "intraday");
+        }
+    }
+
+    #[test]
+    fn falls_back_to_the_local_directory_name_when_the_source_drops_it() {
+        // 腾讯是 GBK，解析器丢弃名称；回填时用自有目录补上。
+        let rows =
+            parse_tencent_quotes(include_str!("fixtures/quotes_tencent.txt")).expect("fixture");
+        let targets = vec![target("CN:600519")];
+        let mut snapshots: Vec<Option<QuoteSnapshot>> = vec![None];
+        fill_quote_snapshots(&targets, &mut snapshots, &rows, "tencent", STAMP);
+        let snapshot = snapshots[0].as_ref().expect("必须回填");
+        assert_eq!(snapshot.provider, "tencent");
+        assert_eq!(snapshot.name.as_deref(), Some("贵州茅台"));
+        assert_eq!(snapshot.last, Some(1257.12));
+        assert_eq!(snapshot.basis, "intraday");
+    }
+
+    #[test]
+    fn prefilled_nav_slots_are_not_overwritten_by_intraday_rows() {
+        let targets = vec![target("CN:012734"), target("CN:600519")];
+        let mut snapshots: Vec<Option<QuoteSnapshot>> = vec![
+            Some(QuoteSnapshot::nav(&targets[0], STAMP)),
+            None,
+        ];
+        fill_quote_snapshots(&targets, &mut snapshots, &eastmoney_rows(), "eastmoney", STAMP);
+        let fund = snapshots[0].as_ref().expect("净值口径必须保留");
+        assert_eq!(fund.basis, "nav");
+        assert_eq!(fund.provider, "nav");
+        assert_eq!(fund.last, None);
+        let stock = snapshots[1].as_ref().expect("股票必须回填");
+        assert_eq!(stock.basis, "intraday");
+        assert_eq!(stock.last, Some(1257.12));
+    }
+
+    #[test]
+    fn source_status_summary_counts_snapshot_sources() {
+        let checks = vec![
+            SourceCheck {
+                id: "eastmoney",
+                label: "东方财富 K 线",
+                kind: "kline",
+                ok: true,
+                detail: String::new(),
+            },
+            SourceCheck {
+                id: "quote_eastmoney",
+                label: "东方财富实时快照",
+                kind: "quote",
+                ok: true,
+                detail: String::new(),
+            },
+            SourceCheck {
+                id: "quote_tencent",
+                label: "腾讯行情实时快照",
+                kind: "quote",
+                ok: false,
+                detail: String::new(),
+            },
+        ];
+        let summary = source_status_summary(&checks);
+        assert!(summary.contains("2/3 数据源可用"), "{summary}");
+        assert!(summary.contains("K 线源 1/3"), "{summary}");
+        assert!(summary.contains("快照源 1/3"), "{summary}");
+    }
+}
+
 /// 立即体检（手动"重新检测"按钮使用，不做缓存）。
 #[tauri::command]
 pub async fn market_check_sources() -> Vec<SourceCheck> {
@@ -500,7 +1193,14 @@ fn source_status_summary(checks: &[SourceCheck]) -> String {
         .iter()
         .filter(|check| check.kind == "kline" && check.ok)
         .count();
-    format!("{ok}/{} 数据源可用（K 线源 {kline_ok}/3）", checks.len())
+    let quote_ok = checks
+        .iter()
+        .filter(|check| check.kind == "quote" && check.ok)
+        .count();
+    format!(
+        "{ok}/{} 数据源可用（K 线源 {kline_ok}/3，快照源 {quote_ok}/3）",
+        checks.len()
+    )
 }
 
 /// 数据源连通性状态（5 分钟进程内缓存）：供偏好页进入时自动检测，

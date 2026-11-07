@@ -8,8 +8,282 @@ import { createOfflineMarketContextProvider } from "../src/data/market-context";
  * same deterministic fixture data the recorded provider uses; pages that
  * depend on the live source (dashboard, watchlist, backtest) then render
  * their full UI instead of error/empty states.
+ *
+ * v1.2 智能选股夹具（R26-8，通过 `options` 按需开启，默认关闭以免影响
+ * 既有 spec）：
+ * - `market_list_stock_universe`：8 行确定性全市场快照（含 1 只 ST 命名、
+ *   1 只停牌全空行，粗筛会分别按命名/数据完整性排除）；
+ * - 短名单标的的日线（CN:600004 故意无日线 → 失败隔离 skipped 路径）；
+ * - `llm_chat_completion`：两个假模型返回可被 `parseAdviceReply` 解析的
+ *   「信号/置信度」回复；模型 B 对「示例医药」给出相反信号 → 分歧标记。
+ * v1.2 智能选基夹具（R27-5）：`market_list_fund_universe` 场外+ETF 混合池
+ * （1 只货币命名剔除、1 只区间收益全空剔除、CN:018007 无净值序列 →
+ * skipped），短名单标的经 `eastmoney_get_daily_bars`（`CN:{symbol}` 同一
+ * id 口径）供给 130 根确定性净值序列（场外无日内 OHLC，四价合一）。
+ * 密钥一律显式假值（test-key），全程无真实网络。
  */
-export async function installTauriMock(page: Page): Promise<void> {
+export interface TauriMockOptions {
+  /** 预置两个已启用的假模型（显式假密钥 test-key），供智能选股 spec 使用。 */
+  enableMockModels?: boolean;
+  /** 让 `market_list_stock_universe` 抛网络错误（验证缓存回退横幅）。 */
+  failUniverseFetch?: boolean;
+  /** 预置一份滞后的历史 universe 快照（触发缓存回退路径）。 */
+  seedStaleUniverse?: boolean;
+  /**
+   * 预置一个 8 月初的旧筛选会话（验证历史时间维度过滤）。
+   * `true` = 旧版行为（stock 会话）；`"fund"` = kind 为 fund 的旧会话
+   * （智能选基历史维度用）。两者写同一个 storage 键，单测内二选一。
+   */
+  seedOldSelectionSession?: boolean | "fund";
+}
+
+// ---- v1.2 智能选股：确定性夹具（与 src/screen 的字段契约对齐） ----
+
+const UNIVERSE_FIXTURE_FETCHED_AT = "2026-09-18T15:00:00+08:00";
+const UNIVERSE_TRADE_DAY_ANCHOR = "2026-09-18";
+
+interface UniverseFixtureRow {
+  symbol: string;
+  name: string;
+  exchange: string;
+  last: number | null;
+  changePct: number | null;
+  turnover: number | null;
+  turnoverRate: number | null;
+  marketCap: number | null;
+  changePct60d: number | null;
+}
+
+/** 8 行快照：6 行可入粗筛，ST 示例按命名排除，示例停牌按数据完整性排除。 */
+const UNIVERSE_FIXTURE_ROWS: UniverseFixtureRow[] = [
+  { symbol: "600001", name: "示例银行", exchange: "SSE", last: 12.5, changePct: 1.2, turnover: 2.4e8, turnoverRate: 1.8, marketCap: 2.6e10, changePct60d: 8.4 },
+  { symbol: "600002", name: "示例科技", exchange: "SSE", last: 24.8, changePct: 2.6, turnover: 5.1e8, turnoverRate: 3.4, marketCap: 8.6e10, changePct60d: 16.2 },
+  { symbol: "600003", name: "示例医药", exchange: "SSE", last: 18.2, changePct: -0.8, turnover: 3.2e8, turnoverRate: 2.1, marketCap: 5.2e10, changePct60d: 4.6 },
+  { symbol: "600004", name: "示例能源", exchange: "SSE", last: 9.6, changePct: 0.4, turnover: 1.5e8, turnoverRate: 1.2, marketCap: 3.1e10, changePct60d: -2.8 },
+  { symbol: "600005", name: "示例消费", exchange: "SSE", last: 33.4, changePct: 1.1, turnover: 4.2e8, turnoverRate: 2.8, marketCap: 1.2e11, changePct60d: 11.3 },
+  { symbol: "600006", name: "示例装备", exchange: "SSE", last: 15.7, changePct: 3.2, turnover: 6.8e8, turnoverRate: 4.6, marketCap: 9.4e10, changePct60d: 21.5 },
+  { symbol: "600010", name: "ST示例", exchange: "SSE", last: 3.2, changePct: -1.4, turnover: 6.0e7, turnoverRate: 0.9, marketCap: 2.8e9, changePct60d: -12.0 },
+  { symbol: "600011", name: "示例停牌", exchange: "SSE", last: null, changePct: null, turnover: null, turnoverRate: null, marketCap: null, changePct60d: null },
+];
+
+/** 有日线的短名单标的；CN:600004（示例能源）无日线 → runSmartScreen 记入 skipped。 */
+const UNIVERSE_BAR_IDS = [
+  "CN:600001",
+  "CN:600002",
+  "CN:600003",
+  "CN:600005",
+  "CN:600006",
+];
+
+/** 模型 B 对该标的给出与模型 A 相反的信号（分歧标记路径）。 */
+const DISAGREE_INSTRUMENT_NAME = "示例医药";
+
+const MOCK_LLMS = [
+  {
+    id: "mock-model-a",
+    label: "模型 A",
+    baseUrl: "https://mock.local/v1",
+    apiKey: "test-key",
+    model: "mock-a",
+    enabled: true,
+    isDefault: true,
+  },
+  {
+    id: "mock-model-b",
+    label: "模型 B",
+    baseUrl: "https://mock.local/v1",
+    apiKey: "test-key",
+    model: "mock-b",
+    enabled: true,
+    isDefault: false,
+  },
+];
+
+function makeLcg(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function weekdayDatesEndingOn(lastDate: string, count: number): string[] {
+  const dates: string[] = [];
+  const cursor = new Date(`${lastDate}T00:00:00Z`);
+  while (dates.length < count) {
+    const day = cursor.getUTCDay();
+    if (day !== 0 && day !== 6) {
+      dates.unshift(cursor.toISOString().slice(0, 10));
+    }
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return dates;
+}
+
+/** 短名单标的的确定性日线：60 根正向漂移伪随机序列（≥21 根的硬要求）。 */
+function makeUniverseBars(instrumentId: string): unknown[] {
+  let seed = 7;
+  for (const ch of instrumentId) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rand = makeLcg(seed);
+  const dates = weekdayDatesEndingOn(UNIVERSE_TRADE_DAY_ANCHOR, 60);
+  let close = 8 + (seed % 900) / 100;
+  return dates.map((tradeDate) => {
+    const open = Number((close * (1 + (rand() - 0.5) * 0.02)).toFixed(3));
+    const nextClose = Number(
+      Math.max(1, close * (1 + (rand() - 0.47) * 0.05)).toFixed(3),
+    );
+    const high = Number((Math.max(open, nextClose) * 1.008).toFixed(3));
+    const low = Number((Math.min(open, nextClose) * 0.992).toFixed(3));
+    const bar = {
+      instrumentId,
+      tradeDate,
+      open,
+      high,
+      low,
+      close: nextClose,
+      volume: Math.round(12_000_000 + rand() * 6_000_000),
+      adjustment: "forward",
+      provider: "recorded-fixture",
+      fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    };
+    close = nextClose;
+    return bar;
+  });
+}
+
+// ---- v1.2 智能选基：确定性基金夹具（R27-5，字段与 FundUniverseRowPayload 对齐） ----
+
+/**
+ * 基金全市场快照（场外 OTC + 场内 ETF 混合）：
+ * - 8 行可入粗筛（6 场外 + 2 ETF），其中 CN:018007 故意无净值序列 → skipped；
+ * - 「示例货币现金」按命名剔除（money_fund，字段本可打分，证明剔除是命名驱动）；
+ * - 「示例无数据基金」区间收益全空 → 数据完整性剔除（insufficient_data）。
+ */
+const FUND_UNIVERSE_FIXTURE_ROWS: Array<{
+  symbol: string;
+  name: string;
+  exchange: "OTC" | "SSE";
+  unitNav: number | null;
+  return1m: number | null;
+  return3m: number | null;
+  return6m: number | null;
+  last: number | null;
+  changePct: number | null;
+  turnover: number | null;
+}> = [
+  { symbol: "018001", name: "示例成长混合", exchange: "OTC", unitNav: 2.1543, return1m: 5.4, return3m: 12.6, return6m: 24.8, last: null, changePct: null, turnover: null },
+  { symbol: "018002", name: "示例医药健康混合", exchange: "OTC", unitNav: 1.6882, return1m: -1.2, return3m: 3.4, return6m: 8.2, last: null, changePct: null, turnover: null },
+  { symbol: "018003", name: "示例量化对冲混合", exchange: "OTC", unitNav: 1.0231, return1m: 0.8, return3m: 2.1, return6m: 4.4, last: null, changePct: null, turnover: null },
+  { symbol: "018004", name: "示例沪深300指数", exchange: "OTC", unitNav: 1.4507, return1m: 2.9, return3m: 7.7, return6m: 14.1, last: null, changePct: null, turnover: null },
+  { symbol: "018005", name: "示例纯债债券", exchange: "OTC", unitNav: 1.1124, return1m: 0.3, return3m: 1.0, return6m: 2.2, last: null, changePct: null, turnover: null },
+  { symbol: "018006", name: "示例无数据基金", exchange: "OTC", unitNav: 1.2043, return1m: null, return3m: null, return6m: null, last: null, changePct: null, turnover: null },
+  { symbol: "018007", name: "示例净值缺失基金", exchange: "OTC", unitNav: 1.3345, return1m: 1.1, return3m: 2.2, return6m: 3.3, last: null, changePct: null, turnover: null },
+  { symbol: "512100", name: "示例500ETF", exchange: "SSE", unitNav: null, return1m: null, return3m: 9.8, return6m: null, last: 6.42, changePct: 1.1, turnover: 3.3e8 },
+  { symbol: "513050", name: "示例互联ETF", exchange: "SSE", unitNav: null, return1m: null, return3m: 15.2, return6m: null, last: 1.24, changePct: 2.2, turnover: 5.5e8 },
+  { symbol: "000198", name: "示例货币现金", exchange: "OTC", unitNav: 1.0001, return1m: 0.12, return3m: 0.36, return6m: 0.72, last: null, changePct: null, turnover: null },
+];
+
+/** 有净值序列的短名单标的；CN:018007（示例净值缺失基金）无序列 → skipped。 */
+const FUND_BAR_IDS = [
+  "CN:018001",
+  "CN:018002",
+  "CN:018003",
+  "CN:018004",
+  "CN:018005",
+  "CN:512100",
+  "CN:513050",
+];
+
+/** 模型 B 对该基金给出与模型 A 相反的信号（选基分歧标记路径）。 */
+const FUND_DISAGREE_INSTRUMENT_NAME = "示例医药健康混合";
+
+/**
+ * 场外净值口径序列（R27-5）：130 根交易日（覆盖编排层 6 个月因子窗口
+ * 126 + 余量），单日随机波动 + 温和正漂移；场外基金无日内 OHLC，
+ * open/high/low/close 统一为净值，adjustment "none"（与 recorded
+ * provider 的 OTC 约定一致）。确定性：种子由 instrumentId 派生。
+ */
+function makeFundNavBars(instrumentId: string): unknown[] {
+  let seed = 11;
+  for (const ch of instrumentId) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0;
+  const rand = makeLcg(seed);
+  const dates = weekdayDatesEndingOn(UNIVERSE_TRADE_DAY_ANCHOR, 130);
+  let nav = 1 + (seed % 150) / 100;
+  return dates.map((tradeDate) => {
+    nav = Number(
+      Math.max(0.3, nav * (1 + (rand() - 0.46) * 0.024)).toFixed(4),
+    );
+    return {
+      instrumentId,
+      tradeDate,
+      open: nav,
+      high: nav,
+      low: nav,
+      close: nav,
+      volume: 1_200_000 + Math.round(rand() * 800_000),
+      adjustment: "none",
+      provider: "recorded-fixture",
+      fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    };
+  });
+}
+
+/** 滞后快照（tradingDay 停在 8 月）→ computeCacheFreshness 判 stale。 */
+function staleUniverseSnapshotDoc() {
+  return {
+    version: 1,
+    snapshots: {
+      stock: {
+        kind: "stock",
+        tradingDay: "2026-08-10",
+        fetchedAt: "2026-08-10T15:00:00+08:00",
+        providerId: "eastmoney",
+        rows: UNIVERSE_FIXTURE_ROWS.map((row) => ({
+          id: `CN:${row.symbol}`,
+          name: row.name,
+          kind: "stock",
+          fields: {
+            last: row.last,
+            changePct: row.changePct,
+            turnover: row.turnover,
+            turnoverRate: row.turnoverRate,
+            marketCap: row.marketCap,
+            changePct60d: row.changePct60d,
+          },
+        })),
+      },
+    },
+  };
+}
+
+/** 8 月初的旧筛选会话（通过 isSelectionSession 校验的最小合法形状）。 */
+function oldSelectionSessionDoc(kind: "stock" | "fund") {
+  return {
+    version: 1,
+    sessions: [
+      {
+        id: "e2e-old-selection-session",
+        kind,
+        startedAt: "2026-08-01T10:00:00.000Z",
+        tradingDay: "2026-07-31",
+        universeFreshness: {
+          status: "fresh",
+          daysOld: 0,
+          lastTradeDate: "2026-07-31",
+          expectedTradeDate: "2026-07-31",
+        },
+        shortlistIds: [],
+        verdicts: [],
+        skipped: [],
+      },
+    ],
+  };
+}
+
+export async function installTauriMock(
+  page: Page,
+  options: TauriMockOptions = {},
+): Promise<void> {
   const instruments = await recordedMarketDataProvider.listInstruments();
   const barsByInstrument: Record<string, unknown[]> = {};
   for (const instrument of instruments) {
@@ -18,11 +292,39 @@ export async function installTauriMock(page: Page): Promise<void> {
       60,
     );
   }
+  for (const instrumentId of UNIVERSE_BAR_IDS) {
+    barsByInstrument[instrumentId] = makeUniverseBars(instrumentId);
+  }
+  for (const instrumentId of FUND_BAR_IDS) {
+    barsByInstrument[instrumentId] = makeFundNavBars(instrumentId);
+  }
   const contextProvider = createOfflineMarketContextProvider();
 
   // 应用本身自选从空开始（无内置种子）；e2e 需要确定性数据，
   // 这里预置与旧版一致的 4 个自选（不含 000001，spec 会搜索添加它）
   // 与空持仓（不带"示例"标记，避免被清理迁移移除）。
+  //
+  // 偏好文档同样预置：R23 的首次引导守卫会在 `onboarding.completedAt === null`
+  // 时把页面重定向到 `/welcome`，而既有 spec 全部直接打开业务页面。
+  // 这里把向导标记为已完成（等价于"老用户"），`e2e/onboarding.spec.ts`
+  // 只需清掉这个键即可验证新装路径。
+  const APP_STATE_KEY = "quantsift.app-state.v1";
+  const appStateSeed: {
+    state: Record<string, unknown>;
+    version: number;
+  } = {
+    state: {
+      onboarding: {
+        completedAt: "2026-08-01T00:00:00.000Z",
+        skipped: false,
+        version: 1,
+      },
+    },
+    version: 15,
+  };
+  if (options.enableMockModels) {
+    appStateSeed.state.aiProviders = MOCK_LLMS;
+  }
   const seedIds = ["CN:510300", "CN:600519", "CN:159915", "CN:012734"];
   const watchlistSeed = {
     version: 3,
@@ -41,13 +343,91 @@ export async function installTauriMock(page: Page): Promise<void> {
     }).map(({ instrument, ...entry }) => entry),
   };
 
+  const universePayload = {
+    total: UNIVERSE_FIXTURE_ROWS.length,
+    fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    rows: UNIVERSE_FIXTURE_ROWS,
+  };
+  const fundUniversePayload = {
+    total: FUND_UNIVERSE_FIXTURE_ROWS.length,
+    fetchedAt: UNIVERSE_FIXTURE_FETCHED_AT,
+    rows: FUND_UNIVERSE_FIXTURE_ROWS,
+  };
+  const mockLlmFixture = {
+    disagreeName: DISAGREE_INSTRUMENT_NAME,
+    fundDisagreeName: FUND_DISAGREE_INSTRUMENT_NAME,
+    failUniverseFetch: options.failUniverseFetch === true,
+    staleUniverseDoc: options.seedStaleUniverse ? staleUniverseSnapshotDoc() : null,
+    oldSelectionDoc: options.seedOldSelectionSession
+      ? oldSelectionSessionDoc(options.seedOldSelectionSession === "fund" ? "fund" : "stock")
+      : null,
+  };
+
   await page.addInitScript(
-    ({ instruments, bars, contextProvider, watchlistSeed }) => {
+    ({
+      instruments, bars, contextProvider, watchlistSeed, appStateKey, appState,
+      universe, fundUniverse, mockLlm,
+    }) => {
       localStorage.setItem("quantsift.watchlist.v1", JSON.stringify(watchlistSeed));
       localStorage.setItem(
         "quantsift.portfolio.v1",
         JSON.stringify({ version: 1, positions: [] }),
       );
+      localStorage.setItem(appStateKey, JSON.stringify(appState));
+      if (mockLlm.staleUniverseDoc) {
+        localStorage.setItem(
+          "quantsift.universe-snapshot.v1",
+          JSON.stringify(mockLlm.staleUniverseDoc),
+        );
+      }
+      if (mockLlm.oldSelectionDoc) {
+        localStorage.setItem(
+          "quantsift.selection-sessions.v1",
+          JSON.stringify(mockLlm.oldSelectionDoc),
+        );
+      }
+
+      /** 假模型回复：信号/置信度行可被 parseAdviceReply 解析；模型 B 对
+       *  「示例医药」（选股）与「示例医药健康混合」（选基）给出相反信号，
+       *  制造无多数派的分歧标记。 */
+      const mockAdviceReply = (
+        providerId: string,
+        messages: Array<{ role: string; content: string }>,
+      ): string => {
+        const user = [...messages].reverse().find((m) => m.role === "user");
+        const content = user?.content ?? "";
+        const isModelB = providerId.endsWith("-b");
+        if (
+          isModelB &&
+          (content.includes(mockLlm.disagreeName) ||
+            content.includes(mockLlm.fundDisagreeName))
+        ) {
+          return [
+            "信号：HOLD",
+            "置信度：75",
+            "- 趋势信号相互矛盾，方向尚未形成",
+            "风险提示：",
+            "- 模型间分歧明显，等待更明确的信号确认",
+          ].join("\n");
+        }
+        if (isModelB) {
+          return [
+            "信号：BUY",
+            "置信度：65",
+            "- 中期趋势向好，量能温和放大",
+            "风险提示：",
+            "- 短期涨幅已有累积，注意回撤节奏",
+          ].join("\n");
+        }
+        return [
+          "信号：BUY",
+          "置信度：70",
+          "- 均线多头排列，动能延续（研究观察）",
+          "风险提示：",
+          "- 市场波动可能放大，注意仓位纪律",
+        ].join("\n");
+      };
+
       (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
         invoke: async (cmd: string, args?: Record<string, unknown>) => {
           if (cmd === "eastmoney_list_instruments") return instruments;
@@ -72,6 +452,106 @@ export async function installTauriMock(page: Page): Promise<void> {
           if (cmd === "market_get_context") {
             return contextProvider.getMarketContext();
           }
+          if (cmd === "market_list_stock_universe") {
+            if (mockLlm.failUniverseFetch) {
+              throw new Error("网络异常（mock 注入的全市场快照失败）");
+            }
+            return universe;
+          }
+          if (cmd === "market_list_fund_universe") {
+            if (mockLlm.failUniverseFetch) {
+              throw new Error("网络异常（mock 注入的基金快照失败）");
+            }
+            return fundUniverse;
+          }
+          if (cmd === "llm_chat_completion") {
+            const provider = (args?.provider ?? {}) as { id?: string };
+            const messages = (args?.messages ?? []) as Array<{
+              role: string;
+              content: string;
+            }>;
+            return {
+              content: mockAdviceReply(String(provider.id ?? ""), messages),
+            };
+          }
+          if (cmd === "market_get_quotes") {
+            const requested = (args?.instruments ?? []) as Array<{
+              instrumentId?: string;
+            }>;
+            const catalog = instruments as Array<{
+              id: string;
+              symbol: string;
+              name: string;
+              kind: string;
+              exchange: string;
+            }>;
+            const barStore = bars as Record<
+              string,
+              Array<{
+                tradeDate: string;
+                open: number;
+                high: number;
+                low: number;
+                close: number;
+                volume: number;
+              }>
+            >;
+            const fetchedAt = "2026-09-18T15:00:00+08:00";
+            return requested.map((item) => {
+              const instrumentId = String(item.instrumentId ?? "");
+              const instrument = catalog.find((entry) => entry.id === instrumentId);
+              const empty = {
+                instrumentId,
+                symbol: instrument?.symbol ?? instrumentId,
+                name: instrument?.name ?? null,
+                last: null,
+                changePct: null,
+                changeAmount: null,
+                open: null,
+                high: null,
+                low: null,
+                prevClose: null,
+                volume: null,
+                turnover: null,
+                provider: "recorded",
+                basis: "intraday",
+                fetchedAt,
+                error: null as string | null,
+              };
+              if (!instrument) {
+                return { ...empty, error: "未找到标的" };
+              }
+              // 场外基金没有日内快照：与 Rust 命令一致，只标注净值口径。
+              if (instrument.kind === "fund" && instrument.exchange === "OTC") {
+                return {
+                  ...empty,
+                  basis: "nav",
+                  error: "场外基金无日内快照",
+                };
+              }
+              const list = barStore[instrumentId] ?? [];
+              const latest = list.at(-1);
+              const previous = list.at(-2);
+              if (!latest) return { ...empty, error: "无行情" };
+              const baseline = previous?.close ?? latest.open;
+              const changeAmount = latest.close - baseline;
+              return {
+                ...empty,
+                last: latest.close,
+                changePct:
+                  baseline === 0
+                    ? 0
+                    : Number(((changeAmount / baseline) * 100).toFixed(2)),
+                changeAmount: Number(changeAmount.toFixed(3)),
+                open: latest.open,
+                high: latest.high,
+                low: latest.low,
+                prevClose: baseline,
+                volume: latest.volume,
+                turnover: null,
+              };
+            });
+          }
           if (cmd === "market_check_sources" || cmd === "market_source_status") {
             const checks = [
               { id: "eastmoney", label: "东方财富 K 线", kind: "kline", ok: true, detail: "OK（mock）" },
@@ -80,9 +560,10 @@ export async function installTauriMock(page: Page): Promise<void> {
               { id: "nav", label: "东财基金净值（网页版）", kind: "nav", ok: true, detail: "OK（mock）" },
               { id: "nav_mob", label: "东财基金净值（移动版）", kind: "nav", ok: true, detail: "OK（mock）" },
               { id: "search", label: "标的搜索", kind: "search", ok: true, detail: "OK（mock）" },
+              { id: "quote", label: "实时快照行情", kind: "quote", ok: true, detail: "OK（mock）" },
             ];
             if (cmd === "market_source_status") {
-              return { cachedAt: "2026-08-22T10:00:00+08:00", summary: "6/6 数据源可用（K 线源 3/3）", checks };
+              return { cachedAt: "2026-08-22T10:00:00+08:00", summary: "7/7 数据源可用（K 线源 3/3）", checks };
             }
             return checks;
           }
@@ -90,6 +571,16 @@ export async function installTauriMock(page: Page): Promise<void> {
         },
       };
     },
-    { instruments, bars: barsByInstrument, contextProvider, watchlistSeed },
+    {
+      instruments,
+      bars: barsByInstrument,
+      contextProvider,
+      watchlistSeed,
+      appStateKey: APP_STATE_KEY,
+      appState: appStateSeed,
+      universe: universePayload,
+      fundUniverse: fundUniversePayload,
+      mockLlm: mockLlmFixture,
+    },
   );
 }

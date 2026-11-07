@@ -1,57 +1,37 @@
+import { Fragment } from "react";
 import { NavLink } from "react-router-dom";
 import { motion } from "framer-motion";
-import {
-  BellSimpleRinging,
-  BookOpenText,
-  Brain,
-  ClockCounterClockwise,
-  Flask,
-  Funnel,
-  Sparkle,
-  PresentationChart,
-  Briefcase,
-  CalendarDots,
-  ChartLine,
-  ChartLineUp,
-  GearSix,
-  ListChecks,
-  Pulse,
-  type Icon,
-} from "@phosphor-icons/react";
+import { Pulse } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import {
+  NAV_GROUP_LABELS,
+  NAV_GROUP_ORDER,
+  NAV_ROUTES,
+  type NavGroup,
+  type NavRoute,
+} from "@/nav/nav-registry";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-interface NavItem {
-  to: string;
-  label: string;
-  shortLabel: string;
-  icon: Icon;
-}
+const RAIL_ROUTES = NAV_ROUTES.filter((route) => route.primary);
+const FOOTER_ROUTE = NAV_ROUTES.find((route) =>
+  route.path.startsWith("/modules/"),
+);
 
-const WORKSPACE_NAV: NavItem[] = [
-  { to: "/", label: "研究工作台", shortLabel: "研究", icon: ChartLineUp },
-  { to: "/watchlist", label: "我的观察列表", shortLabel: "自选", icon: ListChecks },
-  { to: "/portfolio", label: "持仓研究", shortLabel: "持仓", icon: Briefcase },
-  { to: "/backtest", label: "回测研究", shortLabel: "回测", icon: ChartLine },
-  { to: "/intelligence", label: "智能分析", shortLabel: "智能", icon: Brain },
-  { to: "/replay", label: "研究回放", shortLabel: "回放", icon: ClockCounterClockwise },
-  { to: "/experiments", label: "因子实验室", shortLabel: "实验", icon: Flask },
-  { to: "/mission", label: "研究任务包", shortLabel: "任务", icon: Sparkle },
-  { to: "/scenario", label: "情景剧场", shortLabel: "剧场", icon: PresentationChart },
-  { to: "/glossary", label: "术语手册", shortLabel: "手册", icon: BookOpenText },
-  { to: "/scans", label: "自动扫描", shortLabel: "扫描", icon: CalendarDots },
-  { to: "/screener", label: "选股筛选", shortLabel: "筛选", icon: Funnel },
-  { to: "/alerts", label: "提醒中心", shortLabel: "提醒", icon: BellSimpleRinging },
-];
+const GROUPED: { group: NavGroup; routes: NavRoute[] }[] = NAV_GROUP_ORDER.map(
+  (group) => ({
+    group,
+    routes: RAIL_ROUTES.filter((route) => route.group === group),
+  }),
+).filter((entry) => entry.routes.length > 0);
 
 export function NavRail() {
   return (
     <aside className="relative flex h-full w-[72px] shrink-0 flex-col border-r border-border/70 bg-background/72 shadow-[1px_0_0_rgba(255,255,255,0.35)] backdrop-blur-2xl sm:w-[88px]">
-      <div className="grid h-[68px] place-items-center border-b border-border/70">
+      <div className="grid h-[68px] shrink-0 place-items-center border-b border-border/70">
         <Tooltip>
           <TooltipTrigger asChild>
             <NavLink
@@ -71,34 +51,55 @@ export function NavRail() {
         </Tooltip>
       </div>
 
-      <nav className="flex flex-1 flex-col items-center gap-1.5 px-2.5 py-4">
-        {WORKSPACE_NAV.map((item) => (
-          <RailLink key={item.to} item={item} />
+      <nav
+        aria-label="主导航"
+        className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden px-2.5 py-4"
+      >
+        {GROUPED.map(({ group, routes }, groupIndex) => (
+          <Fragment key={group}>
+            {groupIndex > 0 && <GroupDivider label={NAV_GROUP_LABELS[group]} />}
+            {routes.map((route) => (
+              <RailLink key={route.path} item={route} />
+            ))}
+          </Fragment>
         ))}
       </nav>
 
-      <div className="border-t border-border/70 px-2.5 py-3">
-        <RailLink
-          item={{
-            to: "/modules/preferences",
-            label: "偏好设置",
-            shortLabel: "设置",
-            icon: GearSix,
-          }}
-        />
-      </div>
+      {FOOTER_ROUTE && (
+        <div className="shrink-0 border-t border-border/70 px-2.5 py-3">
+          <RailLink item={FOOTER_ROUTE} />
+        </div>
+      )}
     </aside>
   );
 }
 
-function RailLink({ item }: { item: NavItem }) {
+/** 组间细分隔线；悬停显示分组名（不增加点击层级）。 */
+function GroupDivider({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div
+          role="separator"
+          aria-label={label}
+          className="group flex h-2.5 w-full shrink-0 cursor-default items-center"
+        >
+          <span className="h-px w-full bg-border/70 transition-colors group-hover:bg-border-strong" />
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function RailLink({ item }: { item: NavRoute }) {
   const IconComponent = item.icon;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <NavLink
-          to={item.to}
-          end={item.to === "/"}
+          to={item.path}
+          end={item.path === "/"}
           aria-label={item.label}
           className={({ isActive }) =>
             cn(

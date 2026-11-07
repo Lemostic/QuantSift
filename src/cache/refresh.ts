@@ -1,4 +1,5 @@
 import type { MarketDataProvider } from "@/data/market-data-provider";
+import { marketPhaseAt } from "@/market-session/phase";
 import type { DailyBar } from "@/quant/types";
 import { computeCacheFreshness } from "./freshness";
 import { mergeDailyBars } from "./merge";
@@ -19,6 +20,24 @@ export interface RefreshInstrumentRequest {
 }
 
 /**
+ * Drops a fetched bar dated the exchange-local *today* while a continuous
+ * session is open (R19, design §2.4): the cache is the store of **closed bars
+ * only**, so a provider that returns today's unfinished bar must not freeze it
+ * into the history for the rest of the day. The filter runs before
+ * `mergeDailyBars`, so the cached copy of a previous trading day is kept and the
+ * unfinished bar is discarded. Today's numbers reach the caller through the
+ * in-memory `composeSessionBars` snapshot path instead.
+ *
+ * The final bar is naturally persisted by the first refresh after the close, and
+ * outside an open session nothing changes (the v1.0 behaviour is intact).
+ */
+function dropUnclosedBars(fetched: DailyBar[], now: Date): DailyBar[] {
+  const phase = marketPhaseAt(now);
+  if (!phase.sessionOpen) return fetched;
+  return fetched.filter((bar) => bar.tradeDate !== phase.date);
+}
+
+/**
  * Refreshes one instrument's cached history:
  *
  * 1. Reads the cached history (may be empty on first run).
@@ -34,6 +53,7 @@ export async function refreshInstrumentCache(
 ): Promise<InstrumentRefreshResult> {
   const config: CacheConfig = { ...DEFAULT_CACHE_CONFIG, ...request.config };
   const now = request.now ?? (() => new Date());
+  const current = now();
   const cached = await request.cache.getBars(request.instrumentId);
 
   let fetched: DailyBar[] = [];
@@ -55,12 +75,16 @@ export async function refreshInstrumentCache(
   const merged =
     outcome === "failed"
       ? cached
-      : mergeDailyBars(cached, fetched, config.maxBarsPerInstrument);
+      : mergeDailyBars(
+          cached,
+          dropUnclosedBars(fetched, current),
+          config.maxBarsPerInstrument,
+        );
   if (merged.length > 0) {
     await request.cache.putBars(request.instrumentId, merged);
   }
   const state = await request.cache.getState(request.instrumentId);
-  const freshness = computeCacheFreshness(state, now(), config.maxStaleDays);
+  const freshness = computeCacheFreshness(state, current, config.maxStaleDays);
 
   return {
     instrumentId: request.instrumentId,
