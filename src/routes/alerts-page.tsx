@@ -22,6 +22,8 @@ import {
   normalizePhoneNumber,
 } from "@/alerts/alert-builder";
 import type { AlertJob, AlertSettings } from "@/alerts/types";
+import { usePushJobs } from "@/push/use-push-jobs";
+import type { PushJob } from "@/push/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
@@ -457,8 +459,119 @@ export function AlertsPage() {
           )}
         </div>
       </section>
+
+      <PushLogSection />
     </div>
   );
+}
+
+/** 每日推送（Bark）记录：时间、窗口、标的数、状态与重试。 */
+function PushLogSection() {
+  const pushes = usePushJobs();
+  const sent = pushes.jobs.filter((job) => job.status === "sent").length;
+  const failed = pushes.jobs.filter((job) => job.status === "failed").length;
+
+  return (
+    <section className="overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+      <SectionHeader
+        title="每日推送记录"
+        detail={`Bark 推送 · ${sent} 已发送 / ${failed} 失败 · 最近 ${pushes.jobs.length} 条`}
+      />
+      {!pushes.ready ? (
+        <div className="h-40 shimmer" aria-label="正在加载推送记录" />
+      ) : pushes.jobs.length === 0 ? (
+        <div className="grid min-h-40 place-items-center p-6 text-center">
+          <div>
+            <PaperPlaneTilt className="mx-auto h-7 w-7 text-foreground-subtle" />
+            <h3 className="mt-3 text-sm font-semibold">还没有推送记录</h3>
+            <p className="mt-1.5 text-xs text-foreground-muted">
+              在偏好设置里配置 Bark 设备密钥与推送时间后，到点自动推送。
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="divide-y divide-border/70">
+          {pushes.jobs.map((job) => {
+            const status = pushJobStatus(job);
+            return (
+              <div
+                key={job.id}
+                className="flex flex-wrap items-center gap-3 px-4 py-3"
+              >
+                <span
+                  className={cn(
+                    "grid h-7 w-7 shrink-0 place-items-center rounded-md border",
+                    status.iconClass,
+                  )}
+                >
+                  <status.icon className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium">
+                      {job.windowLabel}
+                    </span>
+                    <span className="font-mono text-[10px] text-foreground-subtle">
+                      {job.windowId}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-foreground-muted">
+                    {job.status === "sent"
+                      ? `已推送到手机 · ${job.instrumentCount} 只标的`
+                      : job.status === "failed"
+                        ? `失败：${job.error ?? "未知错误"}`
+                        : job.status === "skipped"
+                          ? `已跳过：${job.skippedReason ?? "无原因"}`
+                          : job.status === "sending"
+                            ? "发送中…"
+                            : "排队中…"}
+                  </div>
+                </div>
+                {job.status === "failed" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => void pushes.retry(job.id)}
+                    className="h-8 gap-1.5 text-xs"
+                  >
+                    <Repeat className="h-3.5 w-3.5" />
+                    重试
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function pushJobStatus(job: PushJob): {
+  icon: typeof CheckCircle;
+  iconClass: string;
+} {
+  if (job.status === "sent") {
+    return {
+      icon: CheckCircle,
+      iconClass: "border-accent-emerald/40 text-accent-emerald",
+    };
+  }
+  if (job.status === "failed") {
+    return {
+      icon: XCircle,
+      iconClass: "border-accent-rose/40 text-accent-rose",
+    };
+  }
+  if (job.status === "skipped") {
+    return {
+      icon: Clock,
+      iconClass: "border-accent-amber/40 text-accent-amber",
+    };
+  }
+  return {
+    icon: Clock,
+    iconClass: "border-border/60 text-foreground-subtle",
+  };
 }
 
 function SectionHeader({ title, detail }: { title: string; detail: string }) {

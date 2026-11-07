@@ -34,6 +34,7 @@ import {
   type InboxRiskLevel,
   type InboxSeverity,
 } from "@/dashboard/today-inbox";
+import { usePushJobs } from "@/push/use-push-jobs";
 import { buildPositionSnapshot } from "@/portfolio/risk";
 import { usePortfolio } from "@/portfolio/use-portfolio";
 import type { PositionRiskSignal } from "@/portfolio/types";
@@ -662,6 +663,8 @@ export function HomePage() {
         onOpen={openInboxItem}
       />
 
+      <DailyBriefingPanel />
+
       <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
         <ShieldWarning size={15} className="mt-0.5 shrink-0" />
         <span>个人研究工具 · 数据可能延迟或失真 · 投资决策需自行核验并承担风险</span>
@@ -860,6 +863,58 @@ function TodayInboxPanel({
             </div>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 今日简报：展示最近一次成功推送到手机的每日简报内容，
+ * 让「推送了什么」在研究台上一眼可见。
+ */
+function DailyBriefingPanel() {
+  const pushes = usePushJobs();
+  const latest = pushes.jobs.find(
+    (job) => job.status === "sent" && job.body.length > 0,
+  );
+
+  return (
+    <section
+      id="daily-briefing"
+      aria-label="今日简报"
+      className="border border-border bg-background-elevated/35 scroll-mt-32"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[8px] font-semibold text-primary">
+            DAILY BRIEFING
+          </span>
+          <span className="text-xs font-medium">今日简报</span>
+        </div>
+        <span className="text-[10px] text-foreground-subtle">
+          {latest
+            ? `${latest.windowLabel} · ${latest.instrumentCount} 只标的 · 已推送到手机`
+            : "按设定时间自动生成并推送到手机"}
+        </span>
+      </div>
+      {!pushes.ready ? (
+        <div aria-label="正在加载今日简报" className="px-3 py-3 sm:px-4">
+          <div className="h-9 rounded bg-muted/60 shimmer" />
+        </div>
+      ) : !latest ? (
+        <div className="px-3 py-3 sm:px-4">
+          <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+            还没有推送记录。在偏好设置里配置 Bark 设备密钥与推送时间后，
+            每天会在设定时间收到一条多模型共识简报。
+          </p>
+        </div>
+      ) : (
+        <div className="px-3 py-3 sm:px-4">
+          <div className="text-xs font-medium">{latest.title}</div>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-[11px] leading-5 text-foreground-muted">
+            {latest.body}
+          </pre>
+        </div>
       )}
     </section>
   );

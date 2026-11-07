@@ -14,6 +14,7 @@ import {
   Key,
   MagnifyingGlass,
   Palette,
+  PaperPlaneTilt,
   Plus,
   Robot,
   Shuffle,
@@ -77,6 +78,7 @@ import {
   type SettingsEntry,
   type SettingsSection,
 } from "@/preferences/settings-index";
+import { PushSettingsPanel } from "@/push/push-settings";
 
 /** 分区筛选值：除五个分区外，允许「全部」（= 不带 `?section=` 的单页总览）。 */
 type SettingsSectionFilter = SettingsSection | "all";
@@ -378,6 +380,20 @@ export function PreferencesPage() {
         highlightAnchorId={highlightAnchorId}
       >
         <TemplateSettings />
+      </SettingsAnchor>
+
+      <SettingsAnchor
+        entryId="daily-push"
+        visible={isVisible("daily-push")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <SettingsGroup
+          title="每日推送（Bark）"
+          description="在设定的时间自动生成多模型共识简报，一条汇总推送到手机，直接给出今天该买还是该卖。监控标的来自观察列表中开启「参与定时分析」的基金。"
+          icon={<PaperPlaneTilt className="h-4 w-4" />}
+        >
+          <PushSettingsPanel />
+        </SettingsGroup>
       </SettingsAnchor>
 
       <SettingsAnchor
