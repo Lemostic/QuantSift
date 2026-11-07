@@ -15,6 +15,12 @@ dist-ssr
 .agents/
 .claude/
 .codex/
+# 本机构建产物与工具缓存，不入仓库
+.claude-flow/
+prepared-media/
+sidecar/
+videos/
+src-tauri/binaries/
 *.suo
 *.ntvs*
 *.njsproj
