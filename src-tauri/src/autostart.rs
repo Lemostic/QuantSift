@@ -4,7 +4,7 @@
 use tauri::AppHandle;
 use tauri_plugin_autostart::ManagerExt;
 
-fn manager(app: &AppHandle) -> tauri_plugin_autostart::AutoLaunchManager {
+fn manager<'a>(app: &'a AppHandle) -> tauri::State<'a, tauri_plugin_autostart::AutoLaunchManager> {
     app.autolaunch()
 }
 
