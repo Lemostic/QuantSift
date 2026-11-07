@@ -4,6 +4,7 @@ dist
 dist-ssr
 *.local
 .vite-preview*.log
+debug.log
 .vscode/*
 .idea
 .DS_Store

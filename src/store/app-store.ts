@@ -12,6 +12,7 @@ import {
   type LlmProviderConfig,
 } from "@/ai/types";
 import { defaultFactorConfig, ensureFactorTagSettings } from "@/ai/factors";
+import { DEFAULT_PUSH_SETTINGS, type PushSettings } from "@/push/types";
 import {
   DEFAULT_PADDING,
   clampAxis,
@@ -61,6 +62,12 @@ interface AppState {
     aiDeep: boolean;
   };
 
+  /**
+   * 每日 Bark 推送配置（persist v16）。设备密钥只保存在本机
+   * localStorage，绝不进仓库、绝不交给 Rust 落盘。
+   */
+  pushSettings: PushSettings;
+
   // Actions
   toggleSidebar: () => void;
   setActiveCategory: (cat: ModuleCategory | "all") => void;
@@ -82,6 +89,7 @@ interface AppState {
     enabled: boolean;
     aiDeep: boolean;
   }) => void;
+  setPushSettings: (next: PushSettings) => void;
 }
 
 export const DEFAULT_CHART_KEY_POINT_ANALYSIS = {
@@ -320,6 +328,23 @@ export function migrateAppState(
     p.liveQuotesEnabled = true;
   }
 
+  // ---- v16 ----
+  // 每日 Bark 推送配置。老用户默认关闭推送（不改变既有行为），
+  // 只补齐缺失字段，避免旧文档形状导致 UI 崩溃。
+  if (fromVersion < 16) {
+    const legacy = p.pushSettings as Partial<PushSettings> | undefined;
+    p.pushSettings = {
+      ...DEFAULT_PUSH_SETTINGS,
+      ...(legacy && typeof legacy === "object" ? legacy : {}),
+      windows: Array.isArray(legacy?.windows)
+        ? legacy.windows.filter(
+            (window): window is PushSettings["windows"][number] =>
+              Boolean(window) && typeof window.time === "string",
+          )
+        : [],
+    };
+  }
+
 return p;
 }
 
@@ -344,6 +369,7 @@ export const useAppStore = create<AppState>()(
       aiFactorCatalog: [],
       aiIntradaySchedule: { ...DEFAULT_INTRADAY_SCHEDULE },
       chartKeyPointAnalysis: { ...DEFAULT_CHART_KEY_POINT_ANALYSIS },
+      pushSettings: { ...DEFAULT_PUSH_SETTINGS },
 
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -391,11 +417,12 @@ export const useAppStore = create<AppState>()(
         set({ aiIntradaySchedule }),
       setChartKeyPointAnalysis: (chartKeyPointAnalysis) =>
         set({ chartKeyPointAnalysis }),
+      setPushSettings: (pushSettings) => set({ pushSettings }),
     }),
     {
       name: "quantsift.app-state.v1",
       storage: createJSONStorage(() => localStorage),
-      version: 15,
+      version: 16,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,
@@ -412,6 +439,7 @@ export const useAppStore = create<AppState>()(
         aiFactorCatalog: s.aiFactorCatalog,
         aiIntradaySchedule: s.aiIntradaySchedule,
         chartKeyPointAnalysis: s.chartKeyPointAnalysis,
+        pushSettings: s.pushSettings,
       }),
       migrate: migrateAppState,
     },

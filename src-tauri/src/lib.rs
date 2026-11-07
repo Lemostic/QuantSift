@@ -1,7 +1,10 @@
 // QuantSift - local quantitative research assistant.
 
 mod ai;
+mod autostart;
 mod market;
+mod push;
+mod tray;
 
 use serde::Serialize;
 use tracing_subscriber::EnvFilter;
@@ -84,6 +87,10 @@ pub fn run() {
     tracing::info!("starting QuantSift v{}", env!("CARGO_PKG_VERSION"));
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .invoke_handler(tauri::generate_handler![
             app_info,
             market::eastmoney_list_instruments,
@@ -96,8 +103,24 @@ pub fn run() {
             market::market_check_sources,
             market::market_source_status,
             market::context::market_get_context,
-            ai::llm_chat_completion
+            ai::llm_chat_completion,
+            push::bark_push,
+            push::push_schedule_tick,
+            autostart::autostart_enable,
+            autostart::autostart_disable,
+            autostart::autostart_status
         ])
+        .setup(|app| {
+            tray::build_tray(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // 有托盘时「关闭」只隐藏窗口，应用继续在后台跑定时推送。
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running QuantSift");
 }

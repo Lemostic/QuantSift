@@ -14,6 +14,7 @@ import { useWatchlist } from "@/watchlist/use-watchlist";
 import { useAutomaticScan } from "@/scans/use-scan-center";
 import { useAutomaticAlertDispatch } from "@/alerts/use-alert-center";
 import { useIntelligentAutoScan } from "@/ai/use-analysis-center";
+import { usePushCenter } from "@/push/use-push-center";
 
 interface BackendAppInfo {
   name: string;
@@ -44,6 +45,7 @@ export function AppShell() {
   useAutomaticScan(activeInstrumentIds);
   useAutomaticAlertDispatch();
   useIntelligentAutoScan(autoAnalyzeIds);
+  usePushCenter(autoAnalyzeIds);
 
   useEffect(() => {
     invoke<BackendAppInfo>("app_info")
