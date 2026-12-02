@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { createSafeJsonStorage } from "./persist-storage";
 
 /**
  * plugin-store: 用户启/停插件的真值源（前端侧）。
@@ -57,7 +58,7 @@ export const usePluginStore = create<PluginState>()(
     }),
     {
       name: "velora.plugin-state.v1",
-      storage: createJSONStorage(() => localStorage),
+      storage: createSafeJsonStorage(),
       version: 1,
       partialize: (s) => ({ disabledModules: s.disabledModules }),
     },
