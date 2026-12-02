@@ -1,0 +1,28 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="qs-bg" x1="40" y1="0" x2="984" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0A1631"/>
+      <stop offset="0.55" stop-color="#122A5C"/>
+      <stop offset="1" stop-color="#1B4C9B"/>
+    </linearGradient>
+    <radialGradient id="qs-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(292 214) rotate(58) scale(742)">
+      <stop stop-color="#7CB4FF" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#7CB4FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="qs-funnel" x1="168" y1="240" x2="620" y2="696" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C3DAFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#qs-bg)"/>
+  <rect width="1024" height="1024" rx="228" fill="url(#qs-glow)"/>
+  <!-- 漏斗：把整个市场筛成少数标的 -->
+  <path d="M168 240 H856 L620 518 V696 H512 V518 Z" fill="url(#qs-funnel)"/>
+  <!-- 漏斗里的候选标的：数量递减代表排序与筛选 -->
+  <circle cx="418" cy="364" r="36" fill="#1B4C9B"/>
+  <circle cx="512" cy="364" r="29" fill="#1B4C9B" fill-opacity="0.78"/>
+  <circle cx="600" cy="364" r="22" fill="#1B4C9B" fill-opacity="0.52"/>
+  <!-- 筛出的信号：一条向上的趋势 -->
+  <path d="M596 784 L800 656" stroke="#34D399" stroke-width="62" stroke-linecap="round"/>
+  <path d="M833 634 L785 729 L727 639 Z" fill="#34D399"/>
+</svg>

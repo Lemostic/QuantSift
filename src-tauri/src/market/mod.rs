@@ -29,6 +29,10 @@ use quote::{parse_eastmoney_quotes, parse_sina_quotes, parse_tencent_quotes, Quo
 
 /// Boxed future alias so heterogeneous fetchers share one type in join_all.
 type Fetcher = futures::future::BoxFuture<'static, Result<String, String>>;
+type ContextFetcher = futures::future::BoxFuture<
+    'static,
+    Result<context::MarketContextPayload, String>,
+>;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -800,7 +804,71 @@ async fn check_quote_source(
     }
 }
 
-/// 执行一次完整的数据源体检（K 线四源 + 实时快照三源 + 净值两源 + 搜索）。
+/// 全市场类接口的探针：只请求第一页，验证真实在线数据链路，
+/// 不在体检时拉取全市场数万行。
+async fn check_universe_source(
+    id: &'static str,
+    label: &'static str,
+    fetcher: Fetcher,
+    parser: fn(&str) -> Result<(u64, usize), String>,
+) -> SourceCheck {
+    let outcome = match tokio::time::timeout(std::time::Duration::from_secs(10), fetcher).await {
+        Ok(Ok(body)) => match parser(&body) {
+            Ok((total, rows)) if rows > 0 => Ok(format!("OK，本页 {rows} 行 / 共 {total}")),
+            Ok((total, rows)) => Err(format!("接口已连通，但本页返回 {rows} 行（声明 {total}）")),
+            Err(err) => Err(format!("数据解析失败：{err}")),
+        },
+        Ok(Err(err)) => Err(err),
+        Err(_) => Err("超时（10s）".to_string()),
+    };
+    SourceCheck {
+        id,
+        label,
+        kind: "universe",
+        ok: outcome.is_ok(),
+        detail: outcome.unwrap_or_else(|err| err),
+    }
+}
+
+/// 市场环境由 A 股 + 全球指数合成；这里验证完整链路是否至少产出一批快照。
+async fn check_context_source(fetcher: ContextFetcher) -> SourceCheck {
+    let outcome = match tokio::time::timeout(
+        std::time::Duration::from_secs(20),
+        fetcher,
+    )
+    .await
+    {
+        Ok(Ok(payload)) => {
+            let domestic = payload
+                .indices
+                .iter()
+                .filter(|snapshot| snapshot.region == "domestic")
+                .count();
+            let global = payload
+                .indices
+                .iter()
+                .filter(|snapshot| snapshot.region == "global")
+                .count();
+            Ok(format!(
+                "OK，{} 个指数（A 股 {domestic} / 全球 {global}，最新 {}）",
+                payload.indices.len(),
+                payload.as_of_date
+            ))
+        }
+        Ok(Err(err)) => Err(err),
+        Err(_) => Err("超时（20s）".to_string()),
+    };
+    SourceCheck {
+        id: "market_context",
+        label: "市场环境指数",
+        kind: "context",
+        ok: outcome.is_ok(),
+        detail: outcome.unwrap_or_else(|err| err),
+    }
+}
+
+/// 执行一次完整的数据源体检（K 线四源 + 实时快照三源 + 净值两源 +
+/// 全市场三路 + 市场环境 + 搜索）。
 async fn run_source_checks() -> Vec<SourceCheck> {
     let client = match http_client() {
         Ok(client) => client,
@@ -900,6 +968,48 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     ])
     .await;
 
+    // 全市场在线数据：A 股 clist、场外基金榜单、场内 ETF 列表。
+    // 每路只取第一页，避免体检把数万行全市场数据重新拉一遍。
+    let universe_checks = futures::future::join_all(vec![
+        check_universe_source(
+            "stock_universe",
+            "全市场 A 股快照",
+            async move { client::fetch_eastmoney_universe_body(client, 1, 5).await }.boxed(),
+            |body| {
+                universe::parse_eastmoney_universe_page(body)
+                    .map(|page| (page.total, page.rows.len()))
+            },
+        )
+        .boxed(),
+        check_universe_source(
+            "fund_rank",
+            "场外基金榜单",
+            async move { client::fetch_eastmoney_fund_rank_body(client, 1, 20).await }.boxed(),
+            |body| {
+                fund_universe::parse_eastmoney_fund_rank_page(body)
+                    .map(|page| (page.total, page.rows.len()))
+            },
+        )
+        .boxed(),
+        check_universe_source(
+            "fund_etf",
+            "场内 ETF 快照",
+            async move { client::fetch_eastmoney_fund_etf_body(client, 1, 5).await }.boxed(),
+            |body| {
+                universe::parse_eastmoney_universe_page(body)
+                    .map(|page| (page.total, page.rows.len()))
+            },
+        )
+        .boxed(),
+    ])
+    .await;
+
+    let today_context = today.clone();
+    let context_check = check_context_source(
+        async move { context::fetch_market_context(client, &today_context).await }.boxed(),
+    )
+    .await;
+
     let search_check = match search::search_instruments("茅台".to_string()).await {
         Ok(instruments) => SourceCheck {
             id: "search",
@@ -921,6 +1031,8 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     checks.extend(kline_checks);
     checks.extend(quote_checks);
     checks.extend(nav_checks);
+    checks.extend(universe_checks);
+    checks.push(context_check);
     checks.push(search_check);
     checks
 }
@@ -1134,7 +1246,7 @@ mod quote_tests {
     }
 
     #[test]
-    fn source_status_summary_counts_snapshot_sources() {
+    fn source_status_summary_uses_dynamic_groups() {
         let checks = vec![
             SourceCheck {
                 id: "eastmoney",
@@ -1157,11 +1269,27 @@ mod quote_tests {
                 ok: false,
                 detail: String::new(),
             },
+            SourceCheck {
+                id: "stock_universe",
+                label: "全市场 A 股快照",
+                kind: "universe",
+                ok: true,
+                detail: String::new(),
+            },
+            SourceCheck {
+                id: "market_context",
+                label: "市场环境指数",
+                kind: "context",
+                ok: false,
+                detail: String::new(),
+            },
         ];
         let summary = source_status_summary(&checks);
-        assert!(summary.contains("2/3 数据源可用"), "{summary}");
-        assert!(summary.contains("K 线源 1/3"), "{summary}");
-        assert!(summary.contains("快照源 1/3"), "{summary}");
+        assert!(summary.contains("3/5 在线数据可用"), "{summary}");
+        assert!(summary.contains("K 线源 1/1"), "{summary}");
+        assert!(summary.contains("快照源 1/2"), "{summary}");
+        assert!(summary.contains("全市场 1/1"), "{summary}");
+        assert!(summary.contains("环境 0/1"), "{summary}");
     }
 }
 
@@ -1189,17 +1317,31 @@ fn source_status_cache() -> &'static tokio::sync::Mutex<Option<(std::time::Insta
 
 fn source_status_summary(checks: &[SourceCheck]) -> String {
     let ok = checks.iter().filter(|check| check.ok).count();
-    let kline_ok = checks
-        .iter()
-        .filter(|check| check.kind == "kline" && check.ok)
-        .count();
-    let quote_ok = checks
-        .iter()
-        .filter(|check| check.kind == "quote" && check.ok)
-        .count();
+    let count = |kind: &str| {
+        let group: Vec<&SourceCheck> = checks.iter().filter(|check| check.kind == kind).collect();
+        (
+            group.iter().filter(|check| check.ok).count(),
+            group.len(),
+        )
+    };
+    let (kline_ok, kline_total) = count("kline");
+    let (quote_ok, quote_total) = count("quote");
+    let (universe_ok, universe_total) = count("universe");
+    let (context_ok, context_total) = count("context");
+    let mut groups = vec![
+        format!("K 线源 {kline_ok}/{kline_total}"),
+        format!("快照源 {quote_ok}/{quote_total}"),
+    ];
+    if universe_total > 0 {
+        groups.push(format!("全市场 {universe_ok}/{universe_total}"));
+    }
+    if context_total > 0 {
+        groups.push(format!("环境 {context_ok}/{context_total}"));
+    }
     format!(
-        "{ok}/{} 数据源可用（K 线源 {kline_ok}/3，快照源 {quote_ok}/3）",
-        checks.len()
+        "{ok}/{} 在线数据可用（{}）",
+        checks.len(),
+        groups.join("，")
     )
 }
 
