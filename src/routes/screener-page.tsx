@@ -100,10 +100,10 @@ export function ScreenerPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             AUTOMATION / STOCK SCREENER
@@ -138,13 +138,13 @@ export function ScreenerPage() {
       </header>
 
       {screener.error && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {screener.error}
         </div>
       )}
 
-      <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
         <Metric
           label="扫描状态"
           value={screener.running ? "运行中" : latest?.status === "failed" ? "失败" : "就绪"}
@@ -179,8 +179,8 @@ export function ScreenerPage() {
         />
       </section>
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
-        <div className="self-start overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
+        <div className="max-h-full self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
           <button
             type="button"
             className="flex w-full items-center justify-between border-b border-border px-4 py-3 text-left"
@@ -242,8 +242,8 @@ export function ScreenerPage() {
           </div>
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50">
-          <div className="flex items-end justify-between gap-4 border-b border-border px-4 py-3">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">命中明细</h2>
               <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -254,44 +254,48 @@ export function ScreenerPage() {
               {matches.length} HITS
             </Badge>
           </div>
-          {!screener.ready ? (
-            <div className="h-64 bg-muted/50 shimmer" aria-label="正在加载扫描历史" />
-          ) : matches.length === 0 ? (
-            <EmptyState hasHistory={screener.runs.length > 0} />
-          ) : (
-            <ResultsTable
-              matches={matches}
-              expandedId={expandedId}
-              onToggle={(id) => setExpandedId((value) => (value === id ? null : id))}
-            />
-          )}
+          <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="table">
+            {!screener.ready ? (
+              <div className="h-64 bg-muted/50 shimmer" aria-label="正在加载扫描历史" />
+            ) : matches.length === 0 ? (
+              <EmptyState hasHistory={screener.runs.length > 0} />
+            ) : (
+              <ResultsTable
+                matches={matches}
+                expandedId={expandedId}
+                onToggle={(id) => setExpandedId((value) => (value === id ? null : id))}
+              />
+            )}
+          </div>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-lg border border-border bg-background-elevated/50">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <section className="flex h-[156px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">扫描历史</h2>
             <p className="mt-0.5 text-[10px] text-foreground-muted">最近 20 次运行</p>
           </div>
           <ListBullets size={16} weight="duotone" className="text-primary" />
         </div>
-        {screener.runs.length === 0 ? (
-          <div className="grid min-h-40 place-items-center p-6 text-center text-xs text-foreground-muted">
-            还没有扫描记录；点击「立即运行」开始。
-          </div>
-        ) : (
-          <motion.ul
-            initial="hidden"
-            animate="visible"
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.04 } } }}
-            className="divide-y divide-border/70"
-          >
-            {screener.runs.map((run, index) => (
-              <ScreenerRunRow key={run.id} run={run} latest={index === 0} />
-            ))}
-          </motion.ul>
-        )}
+        <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
+          {screener.runs.length === 0 ? (
+            <div className="grid h-full min-h-40 place-items-center p-6 text-center text-xs text-foreground-muted">
+              还没有扫描记录；点击「立即运行」开始。
+            </div>
+          ) : (
+            <motion.ul
+              initial="hidden"
+              animate="visible"
+              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.04 } } }}
+              className="divide-y divide-border/70"
+            >
+              {screener.runs.map((run, index) => (
+                <ScreenerRunRow key={run.id} run={run} latest={index === 0} />
+              ))}
+            </motion.ul>
+          )}
+        </div>
       </section>
     </div>
   );

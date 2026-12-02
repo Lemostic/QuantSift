@@ -3,9 +3,14 @@ import type { AnalysisSession } from "@/ai/types";
 import type { Instrument, Recommendation } from "@/quant/types";
 import {
   buildDailyBriefing,
+  cleanBriefingText,
   verdictFromRecommendation,
   verdictFromSession,
 } from "./briefing";
+import {
+  DETAILED_PUSH_TEMPLATE,
+  templateForPreset,
+} from "./types";
 
 const fund: Instrument = {
   id: "CN:012734",
@@ -66,7 +71,7 @@ describe("daily briefing", () => {
     expect(briefing.items[0].action).toBe("申购");
     expect(briefing.body).toContain("申购");
     expect(briefing.body).toContain("场外基金按净值口径 T+1 披露");
-    expect(briefing.title).toContain("QuantSift 基金简报");
+    expect(briefing.title).toContain("QuantSift 研究简报");
   });
 
   it("uses 买入/卖出 wording for exchange traded products", () => {
@@ -183,13 +188,89 @@ describe("daily briefing", () => {
     });
     const briefing = buildDailyBriefing({ verdicts: [verdict] });
     expect(briefing.items[0].change).toBe("较上次卖出 → 买入");
-    expect(briefing.body).toContain("变化：较上次卖出 → 买入");
+    expect(briefing.body).toContain("较上次卖出 → 买入");
   });
 
   it("guides the user when nothing is monitored", () => {
     const briefing = buildDailyBriefing({ verdicts: [] });
     expect(briefing.body).toContain("没有可用的监控标的");
     expect(briefing.body).toContain("参与定时分析");
+  });
+
+  it("cleans empty section headers and repeated prefixes from model text", () => {
+    expect(cleanBriefingText("MiniMax 国内站：核心依据:")).toBe("");
+    expect(cleanBriefingText("依据：趋势向上")).toBe("趋势向上");
+    expect(
+      cleanBriefingText("MiniMax 国内站：核心依据：等待放量突破"),
+    ).toBe("MiniMax 国内站：等待放量突破");
+
+    const verdict = verdictFromSession(
+      session({
+        report: {
+          signal: "buy",
+          confidence: 72,
+          verdict: "",
+          rationale: [
+            "多数模型（2 个有效结论）给出「买入」信号。",
+            "MiniMax 国内站：核心依据:",
+            "趋势向上，量能确认",
+          ],
+          signalDistribution: { buy: 2, sell: 0, hold: 0, watch: 0 },
+          disagreement: "",
+          risks: ["风险提示：短线波动加大"],
+          action: "",
+        },
+      }),
+      fund,
+      undefined,
+      undefined,
+    );
+    expect(verdict.reasons).toEqual([
+      "多数模型（2 个有效结论）给出「买入」信号。",
+      "趋势向上，量能确认",
+    ]);
+    expect(verdict.risks).toEqual(["短线波动加大"]);
+  });
+
+  it("honours compact template switches", () => {
+    const verdict = verdictFromSession(session(), fund, undefined, undefined);
+    const briefing = buildDailyBriefing({
+      verdicts: [verdict],
+      template: templateForPreset("compact"),
+    });
+    expect(briefing.body).toContain("量化 68 分");
+    expect(briefing.body).not.toContain("核心依据");
+    expect(briefing.body).not.toContain("近 20 日回撤 6.2%");
+    expect(briefing.body).not.toContain("数据日期");
+  });
+
+  it("shows model votes, verdict and action advice in the detailed template", () => {
+    const verdict = verdictFromSession(
+      session({
+        report: {
+          signal: "buy",
+          confidence: 72,
+          verdict: "共识支持分批关注，不追高。",
+          rationale: ["依据一", "依据二", "依据三", "依据四"],
+          signalDistribution: { buy: 2, sell: 0, hold: 1, watch: 0 },
+          disagreement: "",
+          risks: ["风险一", "风险二", "风险三"],
+          action: "回踩支撑位后再分批建仓。",
+        },
+      }),
+      fund,
+      undefined,
+      undefined,
+    );
+    const briefing = buildDailyBriefing({
+      verdicts: [verdict],
+      template: { ...DETAILED_PUSH_TEMPLATE },
+    });
+    expect(briefing.body).toContain("模型票型 买入 2 / 卖出 0 / 持有 1 / 观望 0");
+    expect(briefing.body).toContain("判断：共识支持分批关注，不追高。");
+    expect(briefing.body).toContain("操作：回踩支撑位后再分批建仓。");
+    expect(briefing.body).toContain("依据四");
+    expect(briefing.body).toContain("风险三");
   });
 });
 

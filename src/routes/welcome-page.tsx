@@ -159,7 +159,7 @@ export function WelcomePage() {
   const stepIndex = onboardingStepIndex(step);
 
   return (
-    <div className={cn(PAGE_CONTAINER_CLASS, "overflow-auto")}>
+    <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "overflow-y-auto")}>
       <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:py-12">
         <header className="border-b border-border/70 pb-4">
           <div className="font-mono text-[9px] font-semibold text-primary">

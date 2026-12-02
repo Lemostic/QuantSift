@@ -15,6 +15,7 @@ import { useAutomaticScan } from "@/scans/use-scan-center";
 import { useAutomaticAlertDispatch } from "@/alerts/use-alert-center";
 import { useIntelligentAutoScan } from "@/ai/use-analysis-center";
 import { usePushCenter } from "@/push/use-push-center";
+import { useFontScale } from "@/hooks/use-font-scale";
 
 interface BackendAppInfo {
   name: string;
@@ -28,6 +29,8 @@ export const WELCOME_ROUTE = "/welcome";
 
 export function AppShell() {
   const watchlist = useWatchlist();
+  // 字号缩放只写 CSS 变量，组件树保持不变。
+  useFontScale();
   const [appInfo, setAppInfo] = useState<BackendAppInfo | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
   const trackRecent = useAppStore((s) => s.trackRecent);
@@ -97,7 +100,9 @@ export function AppShell() {
         <div className="flex flex-1 flex-col overflow-hidden">
           <TopBar appInfo={appInfo} error={backendError} />
           <main
-            className="relative flex-1 overflow-auto"
+            // 全局滚动规范（R29）：窗口框架不滚动。页面自己声明滚动区，
+            // 表格 / 列表在面板内滚，长文档在正文区滚。
+            className="relative min-h-0 flex-1 overflow-hidden"
             style={{ overscrollBehavior: "contain" }}
           >
             <Suspense fallback={<RouteLoadingState />}>

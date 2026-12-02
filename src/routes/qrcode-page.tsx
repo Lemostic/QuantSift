@@ -70,12 +70,13 @@ export function QRCodePage() {
 
   return (
     <div
-      className={cn(PAGE_CONTAINER_CLASS, "gap-8")}
+      data-scroll-region="page"
+      className={cn(PAGE_CONTAINER_CLASS, "gap-8 overflow-y-auto")}
       style={paddingToStyle(contentPadding)}
     >
       <ModuleHeader moduleId="qrcode" />
 
-      <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-2 xl:gap-6">
+      <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-2 xl:gap-6">
         {/* ── Left: input card ─────────────────────────────────────── */}
         <Card>
           <CardHeader>

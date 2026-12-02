@@ -1,5 +1,5 @@
 import type { AlertCandidate, AlertJob } from "./types";
-import type { SmsGateway } from "./gateways";
+import type { AlertGateway } from "./gateways";
 import type { AlertOutboxStore } from "./repository";
 
 /**
@@ -22,7 +22,7 @@ export function alertDedupeKey(candidate: AlertCandidate): string {
 export class AlertDispatcher {
   constructor(
     private readonly store: AlertOutboxStore,
-    private readonly gateway: SmsGateway,
+    private readonly gateway: AlertGateway,
     private readonly now: () => Date = () => new Date(),
     private readonly createId: () => string = () => crypto.randomUUID(),
   ) {}
@@ -73,7 +73,6 @@ export class AlertDispatcher {
       await this.store.saveJob(sending);
       try {
         const result = await this.gateway.send({
-          recipient: job.recipient,
           message: job.message,
           idempotencyKey: job.dedupeKey,
         });

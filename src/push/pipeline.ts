@@ -10,6 +10,7 @@ import {
   type BriefingVerdict,
   type DailyBriefing,
 } from "./briefing";
+import type { PushTemplateSettings } from "./types";
 
 export interface WindowBriefingInput {
   instrumentIds: string[];
@@ -25,6 +26,7 @@ export interface WindowBriefingInput {
   factorOnly: boolean;
   windowLabel?: string;
   dateLabel?: string;
+  template?: PushTemplateSettings;
 }
 
 /** 台账信号 → 简报信号。 */
@@ -84,5 +86,6 @@ export function buildWindowBriefing(
     factorOnly: input.factorOnly,
     windowLabel: input.windowLabel,
     dateLabel: input.dateLabel,
+    template: input.template,
   });
 }

@@ -48,9 +48,10 @@ export function GlossaryPage() {
 
   return (
     <div
+      data-scroll-region="page"
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 overflow-y-auto px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
       <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
@@ -101,7 +102,7 @@ export function GlossaryPage() {
       {!glossary.ready ? (
         <div aria-label="正在加载术语手册" className="h-72 bg-muted/50 shimmer" />
       ) : (
-        <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(280px,0.62fr)_minmax(0,2fr)]">
+        <section className="grid shrink-0 gap-4 xl:grid-cols-[minmax(280px,0.62fr)_minmax(0,2fr)]">
           <aside className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55">
             <div className="border-b border-border p-3 sm:px-4">
               <div className="relative">

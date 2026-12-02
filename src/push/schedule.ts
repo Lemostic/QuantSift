@@ -1,157 +1,140 @@
-import type { PushSettings, PushWindow } from "./types";
-import { isValidPushWindowTime } from "./types";
+import {
+  nextCronOccurrence,
+  previousCronOccurrence,
+  validateCronExpression,
+} from "./cron";
+import type { PushSchedule, PushSettings } from "./types";
 
-export interface DuePushWindow {
-  /** `YYYY-MM-DD@HH:MM`，同一窗口当天只触发一次。 */
-  windowId: string;
-  window: PushWindow;
-  /** 窗口计划触发时刻（ISO）。 */
+export interface DuePushSchedule {
+  /** 一次独立触发：`scheduleId@epochMs`。 */
+  occurrenceId: string;
+  schedule: PushSchedule;
+  /** 计划触发时刻（ISO）。 */
   scheduledFor: string;
   scheduledAtMs: number;
 }
 
 /**
- * 迟到宽限期：调度抖动（几十秒到一两分钟）仍应推送，
-  超过这个窗口就认为「错过了」，按用户选择不补发。
+ * 迟到宽限期：调度抖动（几十秒到一两分钟）仍应推送。
+ * 超过这个时间且应用在触发时并不存活，则按「错过不补发」处理。
  */
 export const PUSH_CATCHUP_GRACE_MS = 2 * 60 * 1000;
 
-const SHANGHAI_OFFSET = "+08:00";
-const MS_PER_DAY = 86_400_000;
+/**
+ * 单次补发的最大迟到时间。即使应用一直在运行，也不能把隔天或数小时前
+ * 的 Cron 触发补出来；这里只容忍事件循环短暂停顿。
+ */
+export const PUSH_MAX_CATCHUP_MS = 6 * 60 * 60 * 1000;
 
-interface ZonedParts {
-  date: string;
-  weekday: string;
-  hour: number;
-  minute: number;
+export function pushOccurrenceId(scheduleId: string, epochMs: number): string {
+  return `${scheduleId}@${epochMs}`;
 }
 
-function zonedParts(now: Date): ZonedParts {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  const parts = Object.fromEntries(
-    formatter.formatToParts(now).map((part) => [part.type, part.value]),
+export function parsePushOccurrenceId(
+  occurrenceId: string,
+): { scheduleId: string; scheduledAtMs: number } | null {
+  const separator = occurrenceId.lastIndexOf("@");
+  if (separator <= 0) return null;
+  const scheduleId = occurrenceId.slice(0, separator);
+  const scheduledAtMs = Number(occurrenceId.slice(separator + 1));
+  if (!Number.isFinite(scheduledAtMs) || scheduledAtMs <= 0) return null;
+  return { scheduleId, scheduledAtMs };
+}
+
+function enabledSchedules(settings: PushSettings): PushSchedule[] {
+  return settings.schedules.filter(
+    (schedule) =>
+      schedule.enabled &&
+      schedule.cron.trim().length > 0 &&
+      validateCronExpression(schedule.cron) === null,
   );
+}
+
+function dueForSchedule(
+  schedule: PushSchedule,
+  nowMs: number,
+  lastAliveAt: number | null,
+): DuePushSchedule | null {
+  let previous: Date | null;
+  try {
+    previous = previousCronOccurrence(schedule.cron, nowMs);
+  } catch {
+    return null;
+  }
+  if (!previous) return null;
+
+  const scheduledAtMs = previous.getTime();
+  if (nowMs - scheduledAtMs > PUSH_MAX_CATCHUP_MS) return null;
+  const aliveAtOccurrence =
+    lastAliveAt !== null && scheduledAtMs <= lastAliveAt;
+  const withinGrace = nowMs - scheduledAtMs <= PUSH_CATCHUP_GRACE_MS;
+  if (!aliveAtOccurrence && !withinGrace) return null;
+
   return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: parts.weekday,
-    hour: Number(parts.hour),
-    minute: Number(parts.minute),
+    occurrenceId: pushOccurrenceId(schedule.id, scheduledAtMs),
+    schedule,
+    scheduledFor: previous.toISOString(),
+    scheduledAtMs,
   };
 }
 
-/** 把 `YYYY-MM-DD` 按 UTC 日历推进若干天（只用于日历日，不涉及时区）。 */
-function shiftDate(date: string, days: number): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, month - 1, day) + days * MS_PER_DAY);
-  return shifted.toISOString().slice(0, 10);
-}
-
-function weekdayOf(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const index = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index];
-}
-
-function isWeekend(weekday: string): boolean {
-  return weekday === "Sat" || weekday === "Sun";
-}
-
-function scheduledAtMs(date: string, time: string): number {
-  return Date.parse(`${date}T${time}:00${SHANGHAI_OFFSET}`);
-}
-
-function validWindows(settings: PushSettings): PushWindow[] {
-  return settings.windows
-    .filter((window) => isValidPushWindowTime(window.time))
-    .slice()
-    .sort((a, b) => a.time.localeCompare(b.time));
-}
-
-export function pushWindowId(date: string, window: PushWindow): string {
-  return `${date}@${window.time}`;
-}
-
 /**
- * 找出当前应当触发的推送窗口。
+ * 找出当前应当触发的全部调度。
  *
- * 语义与既有 `getDueScan` 对齐：到点后当天任意时刻都可以触发一次，
- * 靠 `windowId` 去重。但用户明确「错过不补发」，因此只有两种情况
- * 允许触发：
- * - 触发时刻确实落在应用存活期间（`scheduledAtMs <= lastAliveAt`）；
- * - 距计划时刻不超过 `PUSH_CATCHUP_GRACE_MS`（调度抖动）。
+ * 返回值按计划时刻升序排列，但每一条调度都有独立的 occurrence id，
+ * 因此同一时刻到期的多条调度不会被合并或互相覆盖。
  */
-export function getDuePushWindow(
+export function getDuePushSchedules(
   settings: PushSettings,
   now: Date,
-  firedWindowIds: ReadonlySet<string> | string[],
+  firedOccurrenceIds: ReadonlySet<string> | string[],
   lastAliveAt: number | null = null,
-): DuePushWindow | null {
-  if (!settings.enabled) return null;
+): DuePushSchedule[] {
+  if (!settings.enabled) return [];
   const fired =
-    firedWindowIds instanceof Set ? firedWindowIds : new Set(firedWindowIds);
-  const parts = zonedParts(now);
+    firedOccurrenceIds instanceof Set
+      ? firedOccurrenceIds
+      : new Set(firedOccurrenceIds);
   const nowMs = now.getTime();
+  const due: DuePushSchedule[] = [];
 
-  for (const window of validWindows(settings)) {
-    if (window.weekdaysOnly && isWeekend(parts.weekday)) continue;
-    const at = scheduledAtMs(parts.date, window.time);
-    if (!Number.isFinite(at) || at > nowMs) continue;
-
-    const windowId = pushWindowId(parts.date, window);
-    if (fired.has(windowId)) continue;
-
-    const aliveAtWindow = lastAliveAt !== null && at <= lastAliveAt;
-    const withinGrace = nowMs - at <= PUSH_CATCHUP_GRACE_MS;
-    if (!aliveAtWindow && !withinGrace) continue;
-
-    return {
-      windowId,
-      window,
-      scheduledFor: new Date(at).toISOString(),
-      scheduledAtMs: at,
-    };
+  for (const schedule of enabledSchedules(settings)) {
+    const occurrence = dueForSchedule(schedule, nowMs, lastAliveAt);
+    if (!occurrence) continue;
+    if (fired.has(occurrence.occurrenceId)) continue;
+    due.push(occurrence);
   }
-  return null;
+
+  return due.sort((a, b) => a.scheduledAtMs - b.scheduledAtMs);
 }
 
 /**
- * 下一个将要到来的窗口（用于提前登记 Rust 侧到点事件）。
- * 今天剩下的窗口优先；今天没有则顺延到下一个符合条件的日子。
+ * 下一个将要到来的触发（用于提前登记 Rust 侧到点事件）。
  */
-export function getNextPushWindow(
+export function getNextPushSchedule(
   settings: PushSettings,
   now: Date,
-): DuePushWindow | null {
+): DuePushSchedule | null {
   if (!settings.enabled) return null;
-  const windows = validWindows(settings);
-  if (windows.length === 0) return null;
+  let next: DuePushSchedule | null = null;
 
-  const parts = zonedParts(now);
-  const nowMs = now.getTime();
-
-  for (let offset = 0; offset <= 7; offset += 1) {
-    const date = shiftDate(parts.date, offset);
-    const weekday = weekdayOf(date);
-    for (const window of windows) {
-      if (window.weekdaysOnly && isWeekend(weekday)) continue;
-      const at = scheduledAtMs(date, window.time);
-      if (!Number.isFinite(at) || at <= nowMs) continue;
-      return {
-        windowId: pushWindowId(date, window),
-        window,
-        scheduledFor: new Date(at).toISOString(),
-        scheduledAtMs: at,
+  for (const schedule of enabledSchedules(settings)) {
+    let occurrence: Date | null;
+    try {
+      occurrence = nextCronOccurrence(schedule.cron, now.getTime());
+    } catch {
+      continue;
+    }
+    if (!occurrence) continue;
+    if (next === null || occurrence.getTime() < next.scheduledAtMs) {
+      next = {
+        occurrenceId: pushOccurrenceId(schedule.id, occurrence.getTime()),
+        schedule,
+        scheduledFor: occurrence.toISOString(),
+        scheduledAtMs: occurrence.getTime(),
       };
     }
   }
-  return null;
+
+  return next;
 }

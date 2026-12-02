@@ -22,14 +22,20 @@ export interface PagePadding {
   horizontal: number;
 }
 
-/**
- * Recommended default — `5rem` (80px) on both axes. Generous enough to
- * give the hero / module-header real breathing room against the top bar,
- * nav rail, and bottom edge, without crowding small windows.
- */
-export const DEFAULT_PADDING: PagePadding = {
+/** 旧版默认值，仅用于把未改过边距的持久化文档平滑迁到新工作台间距。 */
+const LEGACY_DEFAULT_PADDING: PagePadding = {
   vertical: 80,
   horizontal: 80,
+};
+
+/**
+ * Recommended default — 20px vertical / 28px horizontal. This matches the
+ * workspace pages so long-form pages do not jump inward by 50–60px when the
+ * user moves from the dashboard to preferences or reference content.
+ */
+export const DEFAULT_PADDING: PagePadding = {
+  vertical: 20,
+  horizontal: 28,
 };
 
 /** Min/max range for each axis, in pixels. */
@@ -48,13 +54,26 @@ export interface PaddingPreset {
 }
 
 export const PADDING_PRESETS: readonly PaddingPreset[] = [
+  { label: "默认", description: "20 / 28px · 默认", padding: { ...DEFAULT_PADDING } },
   { label: "无",   description: "0px",  padding: { vertical: 0,  horizontal: 0  } },
   { label: "紧凑", description: "16px", padding: { vertical: 16, horizontal: 16 } },
   { label: "略紧", description: "24px", padding: { vertical: 24, horizontal: 24 } },
   { label: "标准", description: "40px", padding: { vertical: 40, horizontal: 40 } },
   { label: "宽松", description: "64px", padding: { vertical: 64, horizontal: 64 } },
-  { label: "5rem", description: "80px · 默认", padding: { vertical: 80, horizontal: 80 } },
 ] as const;
+
+/** v18：只有 untouched 的旧默认值才迁移，用户自定义值原样保留。 */
+export function migrateLegacyDefaultPadding(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  const padding = value as Record<string, unknown>;
+  if (
+    padding.vertical === LEGACY_DEFAULT_PADDING.vertical &&
+    padding.horizontal === LEGACY_DEFAULT_PADDING.horizontal
+  ) {
+    return { ...DEFAULT_PADDING };
+  }
+  return value;
+}
 
 /**
  * Convert a {@link PagePadding} to an inline-style object. This is the
@@ -138,6 +157,33 @@ export function coercePagePadding(input: unknown): PagePadding {
  * Page-level content (hero cards, bento grids, etc.) is responsible for
  * imposing its own `max-w` and `mx-auto` so long-form text doesn't run the
  * full window width.
+ *
+ * 全局滚动规范（R29）：
+ * - 页面根容器铺满视口（`h-full min-h-0`），**永远不产生窗口级纵向滚动条**；
+ * - 溢出内容只能出现在页面内部显式声明的滚动区里；
+ * - 面板型页面：表头固定，表格 / 列表区自己滚动（`PANEL_SCROLL_CLASS`）；
+ * - 长文档页面：正文区自己滚动（`PAGE_SCROLL_CLASS`）。
+ *
+ * 注意：长文档页面的根容器是 `flex flex-col` + `overflow-y-auto`，
+ * flex 子元素默认会被压缩到贴合容器高度，导致正文根本溢出不了、容器
+ * 也不滚动（面板会塌成 0 高）。`src/index.css` 里的
+ * `[data-scroll-region="page"] > * { flex-shrink: 0 }` 就是这条约束的
+ * 全局兜底，直接子元素仍建议显式写 `shrink-0`。
  */
-export const PAGE_CONTAINER_CLASS =
-  `flex h-full w-full flex-col`;
+export const PAGE_CONTAINER_CLASS = `flex h-full min-h-0 w-full flex-col`;
+
+/**
+ * 长文档页面的正文滚动区（偏好设置、术语表、剧本等）。
+ *
+ * 用在页面根容器里，让整页内容在视口内滚动，而页面框架（顶栏 / 导航）
+ * 始终不动。
+ */
+export const PAGE_SCROLL_CLASS = `min-h-0 flex-1 overflow-y-auto`;
+
+/**
+ * 面板型页面的数据滚动区（命中明细、监控队列、发件箱等）。
+ *
+ * 面板本身用 `flex min-h-0 flex-col`，表头 `shrink-0`，数据区用本类，
+ * 于是表格自己滚、面板外框不滚。
+ */
+export const PANEL_SCROLL_CLASS = `min-h-0 flex-1 overflow-auto`;

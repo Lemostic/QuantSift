@@ -25,7 +25,10 @@ export function TopBar({ appInfo, error }: TopBarProps) {
   const online = !error && appInfo != null;
 
   return (
-    <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-border/70 bg-background/72 px-4 backdrop-blur-2xl sm:px-7">
+    <header
+      data-fs-area="topbar"
+      className="flex h-[60px] shrink-0 items-center justify-between border-b border-border/70 bg-background/72 px-4 backdrop-blur-2xl sm:px-7"
+    >
       <motion.div
         key={location.pathname}
         initial={{ opacity: 0, x: -8 }}
@@ -35,9 +38,13 @@ export function TopBar({ appInfo, error }: TopBarProps) {
       >
         <div className="flex items-center gap-2 font-mono text-[9px] font-semibold text-primary">
           <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_0_3px_var(--primary-glow)]" />
-          {current.section} / 01
+          <span>{current.section}</span>
+          <span className="text-border-strong">·</span>
+          <span className="font-medium text-foreground-subtle">
+            LOCAL RESEARCH
+          </span>
         </div>
-        <div className="mt-1 truncate text-sm font-semibold text-foreground">
+        <div className="mt-1 truncate text-[14px] font-semibold tracking-[-0.015em] text-foreground">
           {current.title}
         </div>
       </motion.div>
@@ -51,7 +58,7 @@ export function TopBar({ appInfo, error }: TopBarProps) {
           className="hidden h-9 items-center gap-2 rounded-md border border-border bg-background-elevated/60 px-3 text-xs text-foreground-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.98] sm:flex"
         >
           <MagnifyingGlass size={15} />
-          <span>搜索功能</span>
+          <span>搜索或跳转</span>
           <kbd className="ml-3 flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
             <Command size={10} /> K
           </kbd>

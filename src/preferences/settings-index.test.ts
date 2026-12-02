@@ -8,10 +8,11 @@ import {
   type SettingsSection,
 } from "./settings-index";
 
-/** 偏好页当前 12 个设置组标题（与页面上 `<h2>` 文案逐字一致）。 */
+/** 偏好页当前 13 个设置组标题（与页面上 `<h2>` 文案逐字一致）。 */
 const KNOWN_GROUP_LABELS = [
   "市场数据",
   "内容边距",
+  "字体大小",
   "主题",
   "最近使用",
   "AI 分析模型",
@@ -28,6 +29,7 @@ const KNOWN_GROUP_LABELS = [
 const ALIAS_KEYWORDS: Array<[string, string]> = [
   ["市场数据", "market"],
   ["内容边距", "padding"],
+  ["字体大小", "font"],
   ["主题", "theme"],
   ["最近使用", "recent"],
   ["AI 分析模型", "llm"],
@@ -47,11 +49,11 @@ const byLabel = (label: string): SettingsEntry => {
 };
 
 describe("SETTINGS_INDEX", () => {
-  it("covers all 12 preference groups exactly once", () => {
+  it("covers all 13 preference groups exactly once", () => {
     expect(SETTINGS_INDEX.map((entry) => entry.label).sort()).toEqual(
       [...KNOWN_GROUP_LABELS].sort(),
     );
-    expect(SETTINGS_INDEX).toHaveLength(12);
+    expect(SETTINGS_INDEX).toHaveLength(13);
   });
 
   it("keeps every anchorId and id unique", () => {
@@ -94,6 +96,7 @@ describe("SETTINGS_INDEX", () => {
     expect(sectionOf("随机因子")).toBe("ai");
     expect(sectionOf("AI 提示词模板（自迭代）")).toBe("ai");
     expect(sectionOf("内容边距")).toBe("display");
+    expect(sectionOf("字体大小")).toBe("display");
     expect(sectionOf("主题")).toBe("display");
     expect(sectionOf("K 线关键点分析")).toBe("display");
     expect(sectionOf("最近使用")).toBe("ui");
@@ -142,8 +145,8 @@ describe("searchSettings", () => {
 
   it("returns an empty list when nothing matches, and the full index for blank queries", () => {
     expect(searchSettings("zzz-不存在的设置")).toEqual([]);
-    expect(searchSettings("   ")).toHaveLength(12);
-    expect(searchSettings("")).toHaveLength(12);
+    expect(searchSettings("   ")).toHaveLength(13);
+    expect(searchSettings("")).toHaveLength(13);
   });
 
   it("ranks deterministically for the same input", () => {

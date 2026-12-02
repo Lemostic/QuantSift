@@ -314,13 +314,14 @@ export async function installTauriMock(
     version: number;
   } = {
     state: {
+      sidebarCollapsed: true,
       onboarding: {
         completedAt: "2026-08-01T00:00:00.000Z",
         skipped: false,
         version: 1,
       },
     },
-    version: 15,
+    version: 18,
   };
   if (options.enableMockModels) {
     appStateSeed.state.aiProviders = MOCK_LLMS;
@@ -374,17 +375,30 @@ export async function installTauriMock(
         JSON.stringify({ version: 1, positions: [] }),
       );
       // 偏好文档每次加载都会被重新预置（保证 spec 从同一起点开始），
-      // 但「每日推送」配置需要能跨刷新保留，否则无法验证它的持久化。
-      // 这里只把已存在的 pushSettings 带回来，其余字段仍用预置值。
+      // 但「每日推送」配置和「分区域字号」需要能跨刷新保留，否则无法验证
+      // 它们的持久化。这里只把已存在的 pushSettings / fontScale 带回来，
+      // 其余字段仍用预置值。
       const existingAppState = localStorage.getItem(appStateKey);
       if (existingAppState) {
         try {
           const parsed = JSON.parse(existingAppState) as {
-            state?: { pushSettings?: unknown };
+            state?: {
+              pushSettings?: unknown;
+              fontScale?: unknown;
+              sidebarCollapsed?: unknown;
+            };
           };
           if (parsed?.state?.pushSettings) {
             (appState.state as Record<string, unknown>).pushSettings =
               parsed.state.pushSettings;
+          }
+          if (parsed?.state?.fontScale) {
+            (appState.state as Record<string, unknown>).fontScale =
+              parsed.state.fontScale;
+          }
+          if (typeof parsed?.state?.sidebarCollapsed === "boolean") {
+            (appState.state as Record<string, unknown>).sidebarCollapsed =
+              parsed.state.sidebarCollapsed;
           }
         } catch {
           // 损坏文档按未预置处理。
@@ -587,13 +601,25 @@ export async function installTauriMock(
               { id: "eastmoney", label: "东方财富 K 线", kind: "kline", ok: true, detail: "OK（mock）" },
               { id: "sina", label: "新浪财经 K 线", kind: "kline", ok: true, detail: "OK（mock）" },
               { id: "tencent", label: "腾讯行情 K 线", kind: "kline", ok: true, detail: "OK（mock）" },
+              { id: "netease", label: "网易财经 K 线", kind: "kline", ok: true, detail: "OK（mock）" },
+              { id: "quote_eastmoney", label: "东方财富实时快照", kind: "quote", ok: true, detail: "OK（mock）" },
+              { id: "quote_tencent", label: "腾讯行情实时快照", kind: "quote", ok: true, detail: "OK（mock）" },
+              { id: "quote_sina", label: "新浪财经实时快照", kind: "quote", ok: true, detail: "OK（mock）" },
               { id: "nav", label: "东财基金净值（网页版）", kind: "nav", ok: true, detail: "OK（mock）" },
               { id: "nav_mob", label: "东财基金净值（移动版）", kind: "nav", ok: true, detail: "OK（mock）" },
+              { id: "stock_universe", label: "全市场 A 股快照", kind: "universe", ok: true, detail: "OK（mock）" },
+              { id: "fund_rank", label: "场外基金榜单", kind: "universe", ok: true, detail: "OK（mock）" },
+              { id: "fund_etf", label: "场内 ETF 快照", kind: "universe", ok: true, detail: "OK（mock）" },
+              { id: "market_context", label: "市场环境指数", kind: "context", ok: true, detail: "OK（mock）" },
               { id: "search", label: "标的搜索", kind: "search", ok: true, detail: "OK（mock）" },
-              { id: "quote", label: "实时快照行情", kind: "quote", ok: true, detail: "OK（mock）" },
             ];
             if (cmd === "market_source_status") {
-              return { cachedAt: "2026-08-22T10:00:00+08:00", summary: "7/7 数据源可用（K 线源 3/3）", checks };
+              return {
+                cachedAt: "2026-08-22T10:00:00+08:00",
+                summary:
+                  "14/14 在线数据可用（K 线源 4/4，快照源 3/3，全市场 3/3，环境 1/1）",
+                checks,
+              };
             }
             return checks;
           }

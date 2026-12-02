@@ -1,6 +1,7 @@
 import type { AdviceSignal, AnalysisSession } from "@/ai/types";
 import type { Quote } from "@/data/quotes";
 import type { Instrument, InstrumentKind, Recommendation } from "@/quant/types";
+import { DEFAULT_PUSH_TEMPLATE, type PushTemplateSettings } from "./types";
 
 export type BriefingPriceBasis = "close" | "intraday" | "nav";
 
@@ -20,6 +21,12 @@ export interface BriefingVerdict {
   asOfDate: string;
   reasons: string[];
   risks: string[];
+  /** 多模型票型；纯因子回退结论没有这个字段。 */
+  modelVotes?: Record<AdviceSignal, number>;
+  /** 组合分析的一句话判断。 */
+  verdict?: string | null;
+  /** 结合支撑/压力位的操作建议。 */
+  actionAdvice?: string | null;
   /** 上一次的信号（用于提示「较上次变化」）。 */
   previousSignal: AdviceSignal | null;
 }
@@ -67,6 +74,9 @@ const BASIS_LABEL: Record<BriefingPriceBasis, string> = {
   nav: "净值",
 };
 
+const HEADER_NAMES = "核心依据|风险提示|操作建议|结论|理由|依据|风险";
+const HEADER_ONLY_PATTERN = new RegExp(`^(?:${HEADER_NAMES})\\s*[:：]?$`, "i");
+
 /** 共识置信度低于此值视为模型分歧，摘要顶部显式提示。 */
 export const DISAGREEMENT_THRESHOLD = 60;
 
@@ -107,6 +117,61 @@ function previousSignalOf(
   return null;
 }
 
+/**
+ * 模型输出里常把“核心依据：”当成单独一行，或拼成
+ * “MiniMax 国内站：核心依据:”。这里统一清掉空章节标题，避免推送里
+ * 出现重复的“依据：”前缀和只有标题没有内容的条目。
+ */
+export function cleanBriefingText(value: string | null | undefined): string {
+  let text = (value ?? "")
+    .replace(/\r/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[-•·*]\s*/, "")
+    .trim();
+
+  const prefixedHeader = text.match(
+    new RegExp(`^(.+?)[：:]\\s*(?:${HEADER_NAMES})\\s*[:：]\\s*(.*)$`, "i"),
+  );
+  if (prefixedHeader) {
+    const label = prefixedHeader[1].trim();
+    const content = prefixedHeader[2].trim();
+    if (!content) return "";
+    text = `${label}：${content}`;
+  }
+
+  text = text
+    .replace(new RegExp(`^(?:${HEADER_NAMES})\\s*[:：]\\s*`, "i"), "")
+    .replace(/^[-•·*]\s*/, "")
+    .trim();
+  if (!text || HEADER_ONLY_PATTERN.test(text)) return "";
+  return text;
+}
+
+function uniqueTexts(
+  values: readonly string[] | undefined,
+  limit: number,
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values ?? []) {
+    const cleaned = cleanBriefingText(value);
+    const key = cleaned.toLocaleLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+function copyVotes(
+  votes: Record<AdviceSignal, number> | undefined,
+): Record<AdviceSignal, number> | undefined {
+  if (!votes) return undefined;
+  return { ...votes };
+}
+
 /** 把多模型共识会话转成简报结论。 */
 export function verdictFromSession(
   session: AnalysisSession,
@@ -140,8 +205,11 @@ export function verdictFromSession(
     price,
     priceBasis: basis,
     asOfDate: session.asOfDate,
-    reasons: (report?.rationale ?? []).slice(0, 2),
-    risks: (report?.risks ?? []).slice(0, 1),
+    reasons: uniqueTexts(report?.rationale, 4),
+    risks: uniqueTexts(report?.risks, 3),
+    modelVotes: copyVotes(report?.signalDistribution),
+    verdict: cleanBriefingText(report?.verdict),
+    actionAdvice: cleanBriefingText(report?.action),
     previousSignal: previousSignalOf(previousSignals, session.instrumentId),
   };
 }
@@ -175,8 +243,10 @@ export function verdictFromRecommendation(
       quote,
     ),
     asOfDate: recommendation.asOfDate,
-    reasons: recommendation.reasons.slice(0, 2),
-    risks: recommendation.risks.slice(0, 1),
+    reasons: uniqueTexts(recommendation.reasons, 4),
+    risks: uniqueTexts(recommendation.risks, 3),
+    verdict: null,
+    actionAdvice: null,
     previousSignal: previousSignalOf(
       previousSignals,
       recommendation.instrument.id,
@@ -191,12 +261,26 @@ function changeText(verdict: BriefingVerdict): string | null {
   return `较上次${SIGNAL_LABEL[previous]} → ${SIGNAL_LABEL[verdict.signal]}`;
 }
 
-function formatPrice(verdict: BriefingVerdict): string {
+function formatPrice(
+  verdict: BriefingVerdict,
+  showPriceBasis: boolean,
+): string {
   if (verdict.price === null || !Number.isFinite(verdict.price)) {
     return "价格不可用";
   }
   const digits = verdict.price >= 100 ? 2 : 3;
-  return `${verdict.price.toFixed(digits)}（${BASIS_LABEL[verdict.priceBasis]}）`;
+  const value = verdict.price.toFixed(digits);
+  return showPriceBasis
+    ? `${value}（${BASIS_LABEL[verdict.priceBasis]}）`
+    : value;
+}
+
+function totalVotes(votes: Record<AdviceSignal, number>): number {
+  return votes.buy + votes.sell + votes.hold + votes.watch;
+}
+
+function voteText(votes: Record<AdviceSignal, number>): string {
+  return `买入 ${votes.buy} / 卖出 ${votes.sell} / 持有 ${votes.hold} / 观望 ${votes.watch}`;
 }
 
 function buildItem(verdict: BriefingVerdict): BriefingItem {
@@ -215,17 +299,19 @@ export interface BuildDailyBriefingInput {
   dateLabel?: string;
   /** 没有可用模型时为 true，正文会注明结论只来自量化因子。 */
   factorOnly?: boolean;
+  /** 字段级模板；不传时使用推荐的「研究」模板。 */
+  template?: PushTemplateSettings;
 }
 
 /**
  * 组合一条每日简报（一条消息包含全部监控标的）。
  *
- * 顶部给总览（买/卖/持/观望分布 + 模型分歧提示），下面每只标的一行
- * 结论、依据、风险与较上次的变化。
+ * 顶部给总览，下面每只标的按模板显示指标、依据、风险与变化。
  */
 export function buildDailyBriefing(
   input: BuildDailyBriefingInput,
 ): DailyBriefing {
+  const template = input.template ?? DEFAULT_PUSH_TEMPLATE;
   const items = input.verdicts.map(buildItem);
   const distribution: Record<AdviceSignal, number> = {
     buy: 0,
@@ -240,7 +326,7 @@ export function buildDailyBriefing(
     (item) => item.confidence < DISAGREEMENT_THRESHOLD,
   );
 
-  const title = `QuantSift 基金简报${input.windowLabel ? ` · ${input.windowLabel}` : ""}${
+  const title = `QuantSift 研究简报${input.windowLabel ? ` · ${input.windowLabel}` : ""}${
     input.dateLabel ? ` · ${input.dateLabel}` : ""
   }`;
 
@@ -250,34 +336,92 @@ export function buildDailyBriefing(
   }
   if (items.length === 0) {
     lines.push("今日没有可用的监控标的结论。");
-    lines.push("请在「我的观察列表」里为基金勾选「参与定时分析」。");
+    lines.push("请在「我的观察列表」里为参与分析的标的勾选「参与定时分析」。");
   } else {
-    lines.push(
-      `今日 ${items.length} 只监控标的：买入 ${distribution.buy} / 卖出 ${distribution.sell} / 持有 ${distribution.hold} / 观望 ${distribution.watch}`,
-    );
-    if (hasDisagreement) {
+    if (template.showDistribution) {
+      lines.push(
+        `今日 ${items.length} 只监控标的：买入 ${distribution.buy} / 卖出 ${distribution.sell} / 持有 ${distribution.hold} / 观望 ${distribution.watch}`,
+      );
+    }
+    if (template.showDisagreement && hasDisagreement) {
       lines.push("⚠️ 模型共识置信度偏低（存在分歧），建议降低仓位或等待信号一致。");
     }
     items.forEach((item, index) => {
-      lines.push("");
+      if (lines.length > 0) lines.push("");
       lines.push(
-        `${index + 1}. ${item.name}（${item.symbol}）· ${item.action}` +
-          (item.confidence > 0 ? ` · 共识置信度 ${item.confidence}%` : "") +
-          ` · 量化 ${item.score} 分`,
+        `${index + 1}. ${item.name}（${item.symbol}）· ${item.action}`,
       );
-      lines.push(
-      `   ${formatPrice(item)} · 数据日期 ${item.asOfDate}` +
-        (item.kind === "fund" && item.exchange === "OTC"
-          ? " · 场外基金按净值口径 T+1 披露"
-          : ""),
-      );
-      for (const reason of item.reasons) lines.push(`   依据：${reason}`);
-      for (const risk of item.risks) lines.push(`   风险：${risk}`);
-      if (item.change) lines.push(`   变化：${item.change}`);
+
+      const metrics: string[] = [];
+      if (template.showScore) metrics.push(`量化 ${item.score} 分`);
+      if (template.showConfidence && item.confidence > 0) {
+        metrics.push(`共识置信度 ${item.confidence}%`);
+      }
+      if (
+        template.showModelVotes &&
+        item.modelVotes &&
+        totalVotes(item.modelVotes) > 0
+      ) {
+        metrics.push(`模型票型 ${voteText(item.modelVotes)}`);
+      }
+      if (metrics.length > 0) lines.push(`   ${metrics.join(" · ")}`);
+
+      const priceParts: string[] = [];
+      if (template.showPrice) {
+        priceParts.push(formatPrice(item, template.showPriceBasis));
+      }
+      if (template.showAsOfDate && item.asOfDate) {
+        priceParts.push(`数据日期 ${item.asOfDate}`);
+      }
+      if (
+        template.showPriceBasis &&
+        item.kind === "fund" &&
+        item.exchange === "OTC"
+      ) {
+        priceParts.push("场外基金按净值口径 T+1 披露");
+      }
+      if (priceParts.length > 0) {
+        lines.push(`   ${priceParts.join(" · ")}`);
+      }
+
+      if (template.showVerdict && item.verdict) {
+        lines.push(`   判断：${item.verdict}`);
+      }
+      if (template.showActionAdvice && item.actionAdvice) {
+        lines.push(`   操作：${item.actionAdvice}`);
+      }
+
+      const maxReasons = Math.max(0, Math.min(4, template.maxReasons));
+      const reasons = template.showReasons
+        ? item.reasons.slice(0, maxReasons)
+        : [];
+      if (reasons.length > 0) {
+        lines.push("   依据");
+        for (const reason of reasons) lines.push(`   • ${reason}`);
+      }
+
+      const maxRisks = Math.max(0, Math.min(3, template.maxRisks));
+      const risks = template.showRisks ? item.risks.slice(0, maxRisks) : [];
+      if (risks.length > 0) {
+        lines.push("   风险");
+        for (const risk of risks) lines.push(`   • ${risk}`);
+      }
+
+      if (template.showChange && item.change) {
+        lines.push(`   ${item.change}`);
+      }
     });
   }
-  lines.push("");
-  lines.push("仅供个人研究，不构成投资建议。");
+  if (template.showDisclaimer) {
+    if (lines.length > 0) lines.push("");
+    lines.push("仅供个人研究，不构成投资建议。");
+  }
 
-  return { title, body: lines.join("\n"), items, distribution, hasDisagreement };
+  return {
+    title,
+    body: lines.join("\n").trim(),
+    items,
+    distribution,
+    hasDisagreement,
+  };
 }

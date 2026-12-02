@@ -178,6 +178,36 @@ function actionFor(signal: AdviceSignal, intelligence: SignalIntelligence): stri
   }
 }
 
+const SUMMARY_HEADER_PATTERN =
+  /^(核心依据|风险提示|操作建议|结论|理由|依据|风险)\s*[:：]?\s*$/;
+const SUMMARY_PREFIX_PATTERN =
+  /^(核心依据|风险提示|操作建议|结论|理由|依据|风险)\s*[:：]\s*/;
+
+/**
+ * 摘要首行可能是“核心依据：”这类章节标题。跳过空标题，取第一条有内容的
+ * 行，避免推送里出现“模型名：核心依据:”这种半截句子。
+ */
+function firstSummaryContent(summary: string | undefined): string {
+  for (const rawLine of (summary ?? "").split("\n")) {
+    let line = rawLine
+      .trim()
+      .replace(/^[-•·*]\s*/, "")
+      .trim();
+    if (!line || SUMMARY_HEADER_PATTERN.test(line)) continue;
+    const prefixed = line.match(
+      /^(.+?)[：:]\s*(核心依据|风险提示|操作建议|结论|理由|依据|风险)\s*[:：]\s*(.*)$/,
+    );
+    if (prefixed) {
+      const content = prefixed[3].trim();
+      if (!content) continue;
+      line = `${prefixed[1].trim()}：${content}`;
+    }
+    line = line.replace(SUMMARY_PREFIX_PATTERN, "").trim();
+    if (line && !SUMMARY_HEADER_PATTERN.test(line)) return line;
+  }
+  return "";
+}
+
 /**
  * 组合分析报告：把多个模型的输出合并成一份明确结论（是否买入/卖出）、
  * 依据、分歧、风险与操作建议的结构化报告。
@@ -202,7 +232,7 @@ export function buildCompositeReport(
   // 核心依据：各模型摘要首句 + 共识票数说明。
   const rationale: string[] = [`多数模型（${ok.length} 个有效结论）给出「${SIGNAL_LABEL[consensus.signal]}」信号。`];
   for (const outcome of ok.slice(0, 4)) {
-    const firstLine = outcome.summary?.split("\n").find((line) => line.trim().length > 0);
+    const firstLine = firstSummaryContent(outcome.summary);
     if (firstLine) {
       rationale.push(`${outcome.label}：${firstLine.slice(0, 80)}`);
     }

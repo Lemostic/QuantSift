@@ -13,7 +13,7 @@ export interface AlertOutboxStore {
 }
 
 interface AlertDocument {
-  version: 1;
+  version: 2;
   settings: AlertSettings;
   jobs: AlertJob[];
 }
@@ -24,32 +24,28 @@ function cloneDefaultSettings(): AlertSettings {
   return structuredClone(DEFAULT_ALERT_SETTINGS);
 }
 
-function normalizeSettings(value: AlertSettings): AlertSettings {
+function normalizeSettings(value: Partial<AlertSettings> | undefined): AlertSettings {
   return {
-    phoneNumber: String(value.phoneNumber ?? "").trim(),
     policy: {
-      enabled: Boolean(value.policy?.enabled),
-      minimumScore: Math.max(0, Math.min(100, Number(value.policy?.minimumScore) || 0)),
-      signals: Array.isArray(value.policy?.signals)
+      enabled: Boolean(value?.policy?.enabled),
+      minimumScore: Math.max(
+        0,
+        Math.min(100, Number(value?.policy?.minimumScore) || 0),
+      ),
+      signals: Array.isArray(value?.policy?.signals)
         ? value.policy.signals.filter((signal) =>
             ["buy_watch", "hold", "avoid"].includes(signal),
           )
         : ["buy_watch"],
       quietHours: {
-        enabled: Boolean(value.policy?.quietHours?.enabled),
-        start: value.policy?.quietHours?.start || "22:00",
-        end: value.policy?.quietHours?.end || "08:00",
+        enabled: Boolean(value?.policy?.quietHours?.enabled),
+        start: value?.policy?.quietHours?.start || "22:00",
+        end: value?.policy?.quietHours?.end || "08:00",
       },
       maxMessagesPerScan: Math.max(
         1,
-        Math.min(10, Number(value.policy?.maxMessagesPerScan) || 1),
+        Math.min(10, Number(value?.policy?.maxMessagesPerScan) || 1),
       ),
-    },
-    gateway: {
-      mode: value.gateway?.mode === "webhook" ? "webhook" : "simulation",
-      webhookEnabled: Boolean(value.gateway?.webhookEnabled),
-      endpoint: String(value.gateway?.endpoint ?? "").trim(),
-      secret: String(value.gateway?.secret ?? ""),
     },
   };
 }
@@ -93,19 +89,29 @@ export class LocalAlertRepository implements AlertOutboxStore {
     const raw = this.storage.getItem(this.key);
     if (raw !== null) {
       try {
-        const parsed = JSON.parse(raw) as Partial<AlertDocument>;
-        if (parsed.version === 1 && parsed.settings && Array.isArray(parsed.jobs)) {
+        const parsed = JSON.parse(raw) as {
+          version?: unknown;
+          settings?: unknown;
+          jobs?: unknown;
+        };
+        if (
+          (parsed.version === 1 || parsed.version === 2) &&
+          parsed.settings &&
+          Array.isArray(parsed.jobs)
+        ) {
           return {
-            version: 1,
-            settings: normalizeSettings(parsed.settings),
-            jobs: parsed.jobs,
+            version: 2,
+            settings: normalizeSettings(
+              parsed.settings as Partial<AlertSettings>,
+            ),
+            jobs: parsed.jobs as AlertJob[],
           };
         }
       } catch {
         // The next successful write repairs invalid local data.
       }
     }
-    return { version: 1, settings: cloneDefaultSettings(), jobs: [] };
+    return { version: 2, settings: cloneDefaultSettings(), jobs: [] };
   }
 
   private write(document: AlertDocument) {

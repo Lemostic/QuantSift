@@ -174,6 +174,25 @@ describe("buildCompositeReport", () => {
     expect(report.risks.length).toBeGreaterThan(0);
   });
 
+  it("skips empty section headers when summarising provider replies", () => {
+    const report = buildCompositeReport({
+      outcomes: [
+        ok("MiniMax 国内站", "watch", 77, "核心依据：\n- 等待放量突破"),
+      ],
+      recommendation,
+      intelligence,
+    });
+    expect(report.rationale.some((line) => line.endsWith("核心依据："))).toBe(
+      false,
+    );
+    expect(
+      report.rationale.some(
+        (line) =>
+          line.includes("MiniMax 国内站") && line.includes("等待放量突破"),
+      ),
+    ).toBe(true);
+  });
+
   it("gives a sell verdict with a take-profit action on consensus sell", () => {
     const report = buildCompositeReport({
       outcomes: [

@@ -9,21 +9,6 @@ const SIGNAL_LABEL: Record<RecommendationSignal, string> = {
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function normalizePhoneNumber(value: string): string {
-  const digits = value.replace(/\D/g, "");
-  return digits.startsWith("86") && digits.length === 13 ? digits.slice(2) : digits;
-}
-
-export function isValidMainlandMobile(value: string): boolean {
-  return /^1[3-9]\d{9}$/.test(normalizePhoneNumber(value));
-}
-
-export function maskPhoneNumber(value: string): string {
-  const normalized = normalizePhoneNumber(value);
-  if (normalized.length < 7) return normalized ? "••••" : "未设置";
-  return `${normalized.slice(0, 3)} **** ${normalized.slice(-4)}`;
-}
-
 function shanghaiParts(now: Date): { date: string; time: string } {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai",

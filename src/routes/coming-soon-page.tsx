@@ -13,7 +13,7 @@ interface ComingSoonPageProps {
 export function ComingSoonPage({ moduleId }: ComingSoonPageProps) {
   const contentPadding = useAppStore((s) => s.contentPadding);
   return (
-    <div className={cn(PAGE_CONTAINER_CLASS, "gap-6")} style={paddingToStyle(contentPadding)}>
+    <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "gap-6 overflow-y-auto")} style={paddingToStyle(contentPadding)}>
       <ModuleHeader moduleId={moduleId} />
 
       {/* Not-yet-implemented notice */}

@@ -257,10 +257,10 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             {profile.eyebrow}
@@ -301,7 +301,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       </header>
 
       {/* ---- 快照新鲜度头 ---- */}
-      <section aria-label="全市场快照新鲜度">
+      <section aria-label="全市场快照新鲜度" className="shrink-0">
         {universeLoading ? (
           <div aria-label="正在加载全市场快照" className="h-14 bg-muted/50 shimmer" />
         ) : universeError ? (
@@ -361,7 +361,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       {/* ---- 筛选控制 + 空态引导 ---- */}
       <section
         aria-label="筛选控制"
-        className="flex flex-col gap-3 border border-border/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+        className="flex shrink-0 flex-col gap-3 border border-border/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <label className="flex items-center gap-2 text-[11px] text-foreground-muted">
@@ -406,14 +406,14 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       </section>
 
       {state.phase === "failed" && state.error && (
-        <div className="flex items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5">
+        <div className="flex shrink-0 items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-rose" />
           <p className="text-[11px] leading-4 text-foreground-muted">{state.error}</p>
         </div>
       )}
 
       {enabledCount === 0 && (
-        <div className="grid place-items-center border border-border p-6 text-center">
+        <div className="grid min-h-0 shrink place-items-center overflow-auto border border-border p-6 text-center">
           <div className="max-w-md">
             <Binoculars size={30} weight="duotone" className="mx-auto text-foreground-subtle" />
             <h2 className="mt-3 text-base font-semibold">尚未启用任何 AI 模型</h2>
@@ -431,11 +431,11 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       )}
 
       {/* ---- 共识结果 ---- */}
-      {!historyReady ? (
+      {enabledCount === 0 ? null : !historyReady ? (
         <div aria-label="正在加载筛选会话" className="h-40 bg-muted/50 shimmer" />
       ) : !activeSession ? (
         universeError ? null : (
-          <div className="grid min-h-40 place-items-center border border-border p-6 text-center">
+          <div className="grid min-h-40 shrink place-items-center overflow-auto border border-border p-6 text-center">
             <div className="max-w-md">
               <Binoculars size={26} weight="duotone" className="mx-auto text-foreground-subtle" />
               <h2 className="mt-3 text-sm font-semibold">还没有筛选会话</h2>
@@ -448,8 +448,8 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           </div>
         )
       ) : (
-        <section aria-label="共识结果" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section aria-label="共识结果" className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-foreground-subtle">
               <span>
                 会话 {formatDateTime(activeSession.startedAt)}
@@ -469,10 +469,10 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               该会话没有共识结论。
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border" data-scroll-region="table">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
+                  <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
                     <th scope="col" className="px-3 py-2 font-medium">标的</th>
                     <th scope="col" className="px-3 py-2 font-medium">共识信号</th>
                     <th scope="col" className="px-3 py-2 font-medium">置信度</th>
@@ -499,7 +499,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           )}
 
           {activeSession.skipped.length > 0 && (
-            <div className="border-l-2 border-accent-amber bg-accent-amber/[0.04] px-3 py-2.5 sm:px-4">
+            <div className="shrink-0 border-l-2 border-accent-amber bg-accent-amber/[0.04] px-3 py-2.5 sm:px-4">
               <div className="flex items-center gap-2 text-[10px] font-semibold">
                 <Warning size={13} className="text-accent-amber" />
                 跳过 {activeSession.skipped.length} 只（失败隔离，已披露原因）
@@ -520,8 +520,8 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       )}
 
       {/* ---- 历史会话 ---- */}
-      <section aria-label="筛选历史会话" className="border-t border-border/70 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section aria-label="筛选历史会话" className="flex shrink-0 flex-col border-t border-border/70 pt-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Clock size={13} className="text-primary" />
             <h2 className="text-sm font-semibold">历史会话</h2>
@@ -553,7 +553,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
             该时间维度暂无筛选会话。
           </p>
         ) : (
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid max-h-[132px] gap-2 overflow-auto sm:grid-cols-2 xl:grid-cols-3">
             {visibleHistory.map((session) => (
               <button
                 key={session.id}

@@ -62,6 +62,16 @@ test("smart stocks runs a screen and shows consensus table with per-model drawer
   await expect(agreeRow.getByText("买入", { exact: true })).toBeVisible();
   await expect(agreeRow.getByText("分歧")).toHaveCount(0);
 
+  // 全局滚动规范（R29）：共识表在面板内部滚动，页面不滚动。
+  const tableRegion = page.locator('[data-scroll-region="table"]');
+  await expect(tableRegion).toHaveCount(1);
+  expect(await tableRegion.evaluate((el) => el.tagName)).not.toBe("MAIN");
+  const frame = await page.evaluate(() => {
+    const main = document.querySelector("main") as HTMLElement;
+    return { scroll: main.scrollHeight, client: main.clientHeight };
+  });
+  expect(frame.scroll).toBeLessThanOrEqual(frame.client + 2);
+
   // 分歧标记：模型 A 买入 / 模型 B 持有 → 无多数派
   const disagreeRow = page.getByRole("row", { name: /示例医药/ });
   await expect(disagreeRow.getByText("分歧")).toBeVisible();

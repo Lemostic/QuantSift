@@ -32,10 +32,10 @@ export function ScansPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             AUTOMATION / SCAN ENGINE
@@ -58,13 +58,13 @@ export function ScansPage() {
       </header>
 
       {scans.error && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {scans.error}
         </div>
       )}
 
-      <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
         <ScanMetric
           label="引擎状态"
           value={scans.running ? "运行中" : "就绪"}
@@ -93,8 +93,8 @@ export function ScansPage() {
         />
       </section>
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
-        <div className="self-start overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
+        <div className="max-h-full self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">执行计划</h2>
@@ -139,8 +139,8 @@ export function ScansPage() {
           </div>
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50">
-          <div className="flex items-end justify-between gap-4 border-b border-border px-4 py-3">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">运行时间线</h2>
               <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -151,30 +151,32 @@ export function ScansPage() {
               {scans.runs.length} RUNS
             </Badge>
           </div>
-          {!scans.ready ? (
-            <div className="h-64 bg-muted/50 shimmer" aria-label="正在加载扫描历史" />
-          ) : scans.runs.length === 0 ? (
-            <div className="grid min-h-72 place-items-center p-6 text-center">
-              <div>
-                <CalendarBlank size={26} className="mx-auto text-foreground-subtle" />
-                <h3 className="mt-3 text-sm font-semibold">尚无扫描记录</h3>
-                <p className="mt-1.5 text-xs text-foreground-muted">
-                  点击立即运行，验证当前观察列表的完整扫描流程。
-                </p>
+          <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
+            {!scans.ready ? (
+              <div className="h-64 bg-muted/50 shimmer" aria-label="正在加载扫描历史" />
+            ) : scans.runs.length === 0 ? (
+              <div className="grid min-h-72 place-items-center p-6 text-center">
+                <div>
+                  <CalendarBlank size={26} className="mx-auto text-foreground-subtle" />
+                  <h3 className="mt-3 text-sm font-semibold">尚无扫描记录</h3>
+                  <p className="mt-1.5 text-xs text-foreground-muted">
+                    点击立即运行，验证当前观察列表的完整扫描流程。
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }}
-              className="divide-y divide-border/70"
-            >
-              {scans.runs.map((run, index) => (
-                <ScanHistoryRow key={run.id} run={run} latest={index === 0} />
-              ))}
-            </motion.div>
-          )}
+            ) : (
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }}
+                className="divide-y divide-border/70"
+              >
+                {scans.runs.map((run, index) => (
+                  <ScanHistoryRow key={run.id} run={run} latest={index === 0} />
+                ))}
+              </motion.div>
+            )}
+          </div>
         </div>
       </section>
     </div>

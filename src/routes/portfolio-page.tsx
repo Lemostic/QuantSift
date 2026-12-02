@@ -245,10 +245,10 @@ export function PortfolioPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             PORTFOLIO / RISK REVIEW
@@ -267,13 +267,13 @@ export function PortfolioPage() {
       </header>
 
       {(portfolio.error || actionError) && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {portfolio.error ?? actionError}
         </div>
       )}
 
-      <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[1.1fr_1fr_1fr_0.85fr]">
+      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[1.1fr_1fr_1fr_0.85fr]">
         <PortfolioMetric
           icon={Wallet}
           label="持仓市值"
@@ -349,9 +349,9 @@ export function PortfolioPage() {
         }}
       />
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.6fr)]">
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
-          <div className="flex items-end justify-between gap-4 border-b border-border px-4 py-3">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.6fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+          <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">持仓清单</h2>
               <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -363,7 +363,7 @@ export function PortfolioPage() {
             </span>
           </div>
 
-          <div className="hidden grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
+          <div className="hidden shrink-0 grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
             <span>ASSET</span>
             <span className="text-right">POSITION</span>
             <span className="text-right">MARKET VALUE</span>
@@ -372,61 +372,63 @@ export function PortfolioPage() {
             <span className="text-right">ACTIONS</span>
           </div>
 
-          {!portfolio.ready || marketLoading ? (
-            <div className="space-y-px bg-border" aria-label="正在加载持仓">
-              {Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="h-20 bg-muted/60 shimmer" />
-              ))}
-            </div>
-          ) : portfolio.positions.length === 0 ? (
-            <div className="grid min-h-72 place-items-center p-6 text-center">
-              <div className="max-w-sm">
-                <Briefcase size={28} weight="duotone" className="mx-auto text-foreground-subtle" />
-                <h3 className="mt-3 text-sm font-semibold">尚未记录持仓</h3>
-                <p className="mt-1.5 text-xs leading-5 text-foreground-muted">
-                  添加真实成本和数量后，系统会根据最新研究信号计算盈亏与风险复核项。
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={beginCreate}
-                  className="mt-4 gap-2"
-                >
-                  <Plus size={14} />
-                  添加第一笔持仓
-                </Button>
+          <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
+            {!portfolio.ready || marketLoading ? (
+              <div className="space-y-px bg-border" aria-label="正在加载持仓">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="h-20 bg-muted/60 shimmer" />
+                ))}
               </div>
-            </div>
-          ) : (
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }}
-              className="divide-y divide-border/70"
-            >
-              {portfolio.positions.map((position) => {
-                const instrument = instrumentsById.get(position.instrumentId);
-                const snapshot = snapshotById.get(position.instrumentId);
-                if (!instrument || !snapshot) return null;
-                return (
-                  <PositionRow
-                    key={position.instrumentId}
-                    instrument={instrument}
-                    snapshot={snapshot}
-                    selected={!creating && selectedId === position.instrumentId}
-                    onSelect={() => {
-                      setCreating(false);
-                      setSelectedId(position.instrumentId);
-                    }}
-                    onChart={() => setChartInstrument(instrument)}
-                    onRemove={() => void removePosition(position.instrumentId)}
-                  />
-                );
-              })}
-            </motion.div>
-          )}
+            ) : portfolio.positions.length === 0 ? (
+              <div className="grid min-h-72 place-items-center p-6 text-center">
+                <div className="max-w-sm">
+                  <Briefcase size={28} weight="duotone" className="mx-auto text-foreground-subtle" />
+                  <h3 className="mt-3 text-sm font-semibold">尚未记录持仓</h3>
+                  <p className="mt-1.5 text-xs leading-5 text-foreground-muted">
+                    添加真实成本和数量后，系统会根据最新研究信号计算盈亏与风险复核项。
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={beginCreate}
+                    className="mt-4 gap-2"
+                  >
+                    <Plus size={14} />
+                    添加第一笔持仓
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }}
+                className="divide-y divide-border/70"
+              >
+                {portfolio.positions.map((position) => {
+                  const instrument = instrumentsById.get(position.instrumentId);
+                  const snapshot = snapshotById.get(position.instrumentId);
+                  if (!instrument || !snapshot) return null;
+                  return (
+                    <PositionRow
+                      key={position.instrumentId}
+                      instrument={instrument}
+                      snapshot={snapshot}
+                      selected={!creating && selectedId === position.instrumentId}
+                      onSelect={() => {
+                        setCreating(false);
+                        setSelectedId(position.instrumentId);
+                      }}
+                      onChart={() => setChartInstrument(instrument)}
+                      onRemove={() => void removePosition(position.instrumentId)}
+                    />
+                  );
+                })}
+              </motion.div>
+            )}
+          </div>
         </div>
 
-        <aside className="min-w-0 self-start">
+        <aside className="max-h-full min-h-0 min-w-0 self-start overflow-auto">
           {creating ? (
             <PositionEditor
               key="create"
@@ -466,7 +468,7 @@ export function PortfolioPage() {
         </aside>
       </section>
 
-      <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
+      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
         <ShieldWarning size={15} className="mt-0.5 shrink-0" />
         <span>退出风险仅根据本地成本、预设阈值与研究信号生成，不会自动卖出或连接券商。</span>
       </footer>
@@ -513,7 +515,7 @@ function PortfolioDecisionCenter({
     await navigator.clipboard?.writeText(snapshotToMarkdown(selectedSnapshot));
   };
   return (
-    <section className="grid gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
+    <section className="grid shrink-0 gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
       <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
         <div className="flex items-center justify-between">
           <div><div className="font-mono text-[8px] font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>

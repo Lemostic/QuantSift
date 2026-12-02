@@ -3,7 +3,14 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 export interface SourceCheck {
   id: string;
   label: string;
-  kind: "kline" | "quote" | "nav" | "search" | "client";
+  kind:
+    | "kline"
+    | "quote"
+    | "nav"
+    | "universe"
+    | "context"
+    | "search"
+    | "client";
   ok: boolean;
   detail: string;
 }
@@ -21,6 +28,43 @@ export type InvokeFn = (
 
 export const defaultInvoke: InvokeFn = (cmd, args) =>
   tauriInvoke(cmd, args as never);
+
+export const SOURCE_KIND_LABELS: Record<SourceCheck["kind"], string> = {
+  kline: "K 线",
+  quote: "实时快照",
+  nav: "基金净值",
+  universe: "全市场",
+  context: "市场环境",
+  search: "标的搜索",
+  client: "网络客户端",
+};
+
+/**
+ * 统一在线数据体检摘要。分类总数从本次结果推导，避免新增源后
+ * 仍然显示旧的硬编码分母。
+ */
+export function summarizeSourceChecks(checks: SourceCheck[]): string {
+  if (checks.length === 0) return "尚未检测在线数据";
+  const available = checks.filter((check) => check.ok).length;
+  const count = (kind: SourceCheck["kind"]) => {
+    const group = checks.filter((check) => check.kind === kind);
+    return {
+      ok: group.filter((check) => check.ok).length,
+      total: group.length,
+    };
+  };
+  const kline = count("kline");
+  const quote = count("quote");
+  const universe = count("universe");
+  const context = count("context");
+  const parts = [
+    `K 线源 ${kline.ok}/${kline.total}`,
+    `快照源 ${quote.ok}/${quote.total}`,
+  ];
+  if (universe.total > 0) parts.push(`全市场 ${universe.ok}/${universe.total}`);
+  if (context.total > 0) parts.push(`环境 ${context.ok}/${context.total}`);
+  return `${available}/${checks.length} 在线数据可用（${parts.join("，")}）`;
+}
 
 /**
  * 数据源连通性状态（Rust 侧 5 分钟进程内缓存）：进入偏好页自动检测，

@@ -192,10 +192,10 @@ export function WatchlistPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             WATCHLIST / SIGNAL MONITOR
@@ -214,22 +214,22 @@ export function WatchlistPage() {
       </header>
 
       {(watchlist.error || actionError) && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {watchlist.error ?? actionError}
         </div>
       )}
 
-      <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
+      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
         <Metric label="已启用" value={String(activeCount)} detail="参与每日扫描" />
         <Metric label="买入观察" value={String(buyWatchCount)} detail="等待人工复核" bordered />
         <Metric label="基金占比" value={`${fundCount}/${watchlist.entries.length}`} detail="股票与公募基金" bordered topOnMobile />
         <Metric label="数据模式" value="本地优先" detail="备注、标签与策略均保存在当前设备" bordered topOnMobile />
       </section>
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.55fr)]">
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
-          <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.55fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+          <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
             <div>
               <h2 className="text-sm font-semibold">监控队列</h2>
               <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -250,7 +250,7 @@ export function WatchlistPage() {
             </div>
           </div>
 
-          <div className="hidden grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
+          <div className="hidden shrink-0 grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
             <span>ASSET</span>
             <span className="text-right">PRICE</span>
             <span>SIGNAL</span>
@@ -259,59 +259,61 @@ export function WatchlistPage() {
             <span className="text-right">ACTIONS</span>
           </div>
 
-          {!watchlist.ready ? (
-            <div className="space-y-px bg-border" aria-label="正在加载观察列表">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <div key={index} className="h-20 bg-muted/60 shimmer" />
-              ))}
-            </div>
-          ) : visibleEntries.length === 0 ? (
-            <div className="grid min-h-64 place-items-center p-6 text-center">
-              <div>
-                <MagnifyingGlass size={24} className="mx-auto text-foreground-subtle" />
-                <h3 className="mt-3 text-sm font-semibold">
-                  {watchlist.entries.length === 0 ? "还没有监控标的" : "没有匹配结果"}
-                </h3>
-                <p className="mt-1.5 text-xs text-foreground-muted">
-                  {watchlist.entries.length === 0
-                    ? "从右侧资产目录添加股票或基金。"
-                    : "换一个名称、代码或标签继续筛选。"}
-                </p>
+          <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
+            {!watchlist.ready ? (
+              <div className="space-y-px bg-border" aria-label="正在加载观察列表">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-20 bg-muted/60 shimmer" />
+                ))}
               </div>
-            </div>
-          ) : (
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.045 } } }}
-              className="divide-y divide-border/70"
-            >
-              {visibleEntries.map((entry) => {
-                const instrument = instrumentsById.get(entry.instrumentId);
-                if (!instrument) return null;
-                return (
-                  <WatchlistRow
-                    key={entry.instrumentId}
-                    entry={entry}
-                    instrument={instrument}
-                    recommendation={recommendationsById.get(entry.instrumentId)}
-                    selected={entry.instrumentId === selectedId}
-                    onSelect={() => setSelectedId(entry.instrumentId)}
-                    onUpdate={(value) =>
-                      runAction(() => watchlist.update(entry.instrumentId, value))
-                    }
-                    onRemove={() =>
-                      runAction(() => watchlist.remove(entry.instrumentId))
-                    }
-                    onShowChart={() => setChartInstrument(instrument)}
-                  />
-                );
-              })}
-            </motion.div>
-          )}
+            ) : visibleEntries.length === 0 ? (
+              <div className="grid min-h-64 place-items-center p-6 text-center">
+                <div>
+                  <MagnifyingGlass size={24} className="mx-auto text-foreground-subtle" />
+                  <h3 className="mt-3 text-sm font-semibold">
+                    {watchlist.entries.length === 0 ? "还没有监控标的" : "没有匹配结果"}
+                  </h3>
+                  <p className="mt-1.5 text-xs text-foreground-muted">
+                    {watchlist.entries.length === 0
+                      ? "从右侧资产目录添加股票或基金。"
+                      : "换一个名称、代码或标签继续筛选。"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.045 } } }}
+                className="divide-y divide-border/70"
+              >
+                {visibleEntries.map((entry) => {
+                  const instrument = instrumentsById.get(entry.instrumentId);
+                  if (!instrument) return null;
+                  return (
+                    <WatchlistRow
+                      key={entry.instrumentId}
+                      entry={entry}
+                      instrument={instrument}
+                      recommendation={recommendationsById.get(entry.instrumentId)}
+                      selected={entry.instrumentId === selectedId}
+                      onSelect={() => setSelectedId(entry.instrumentId)}
+                      onUpdate={(value) =>
+                        runAction(() => watchlist.update(entry.instrumentId, value))
+                      }
+                      onRemove={() =>
+                        runAction(() => watchlist.remove(entry.instrumentId))
+                      }
+                      onShowChart={() => setChartInstrument(instrument)}
+                    />
+                  );
+                })}
+              </motion.div>
+            )}
+          </div>
         </div>
 
-        <aside className="min-w-0 space-y-4 self-start">
+        <aside className="max-h-full min-h-0 min-w-0 space-y-4 self-start overflow-auto">
           {selectedEntry && selectedInstrument ? (
             <MonitorInspector
               entry={selectedEntry}

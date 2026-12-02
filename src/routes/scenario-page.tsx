@@ -47,9 +47,10 @@ export function ScenarioPage() {
 
   return (
     <div
+      data-scroll-region="page"
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 overflow-y-auto px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
       <header className="border-b border-border/70 pb-4">

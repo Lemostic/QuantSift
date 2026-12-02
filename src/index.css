@@ -31,10 +31,10 @@
 
   --foreground:          oklch(0.18  0.015 250);
   --foreground-muted:    oklch(0.42  0.012 250);
-  --foreground-subtle:   oklch(0.58  0.01  250);
+  --foreground-subtle:   oklch(0.52  0.012 250);
 
-  --border:        oklch(0.91 0.01 250);
-  --border-strong: oklch(0.82 0.014 250);
+  --border:        oklch(0.895 0.01 250);
+  --border-strong: oklch(0.79 0.014 250);
 
   /* Single primary — electric blue, slightly deeper so it has body
      on white. Saturation < 80% per the skill's colour rule. */
@@ -219,12 +219,30 @@
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
+    border: 1px solid var(--input);
     border-radius: var(--radius-md);
     background-color: var(--background-elevated);
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: color-mix(in oklab, var(--primary) 58%, var(--border));
+    outline: none;
+    box-shadow: 0 0 0 3px var(--primary-glow);
   }
   input[type="checkbox"],
   input[type="radio"] {
     border-radius: 0.25rem;
+    accent-color: var(--primary);
   }
   button {
     border-radius: var(--radius-md);
@@ -254,20 +272,129 @@
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--border);
+    background: color-mix(in oklab, var(--border-strong) 72%, transparent);
     border-radius: 999px;
-    border: 2px solid var(--background);
+    border: 2px solid transparent;
+    background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: var(--border-strong);
+    background-clip: padding-box;
   }
+}
+
+/* ============================================================
+   Global scroll contract (R29)
+   ------------------------------------------------------------
+   - The window frame never scrolls: <main> is overflow-hidden.
+   - Long-document pages scroll their body inside the page root.
+   - Panel pages scroll only their table / list region.
+
+   A flex column scroll container shrinks its children to fit
+   (flex-shrink defaults to 1), so the content never overflows and
+   the container never actually scrolls — panels collapse toward
+   zero height instead of spilling. Long-document pages therefore
+   pin their direct children to their natural height, and the page
+   body becomes the scroll region.
+   ============================================================ */
+[data-scroll-region="page"] > * {
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Nav rail metrics (R30)
+   ------------------------------------------------------------
+   紧凑轨只放图标，条目高度按窗口高度自适应：1280x800 用 36px，
+   更矮的窗口降到 32px，让 15 个入口尽量一屏排完；仍放不下时滚动，
+   但滚动条隐藏，避免细窄轨道里出现一条粗滚动条。
+   ============================================================ */
+[data-nav-rail="compact"] {
+  --rail-item: 36px;
+}
+
+[data-nav-rail="expanded"] {
+  --rail-item-expanded: 32px;
+}
+
+@media (max-height: 780px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 32px;
+  }
+}
+
+/* 小窗口（≤740px 高，含 960x600 最小窗口）下把两条导航形态都压到一屏：
+   图标轨 30px、分组留白改为更细的分隔线；展开态保留菜单文字，
+   仅收起分组标题，避免底部工具入口被推出可视区。 */
+@media (max-height: 740px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 30px;
+  }
+
+  [data-nav-rail="expanded"] {
+    --rail-item-expanded: 28px;
+  }
+
+  [data-nav-rail] [data-nav-scroll] {
+    gap: 0;
+    padding-block: 4px;
+  }
+
+  [data-nav-rail] [data-nav-group] {
+    gap: 0;
+  }
+
+  [data-nav-rail] [data-nav-footer] {
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-group-gap] {
+    height: 2px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-divider] {
+    height: 4px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-divider] > span {
+    width: 12px;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] {
+    height: 4px;
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] > span:first-child {
+    display: none;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] > span:last-child {
+    width: 100%;
+  }
+}
+
+[data-nav-scroll] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+[data-nav-scroll]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 指标、价格、代码统一等宽数字，滚动时列宽不跳动。 */
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Smooth theme transition for backgrounds and borders */
@@ -437,4 +564,128 @@
   opacity: 0.035;
   background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   mix-blend-mode: overlay;
+}
+
+/* ============================================================
+   Font scale (R28) — per-area, user-adjustable type size.
+
+   How it works:
+   - `--fs-scale-*` hold the four area multipliers (body / nav /
+     data / title) and are written by `applyFontScale()`.
+   - `--fs-multiplier` is the *effective* multiplier. It inherits,
+     so a region only has to redeclare it to switch scale.
+   - The rules below re-map Tailwind's font-size utilities to
+     `calc(base × multiplier)`. Components keep using plain
+     `text-[10px]` / `text-xs` and stay unaware of the feature.
+
+   Everything is gated behind `[data-fs-scope]`: without the marker
+   the app renders exactly as before (multiplier 1).
+   ============================================================ */
+
+:root {
+  --fs-scale-body: 1;
+  --fs-scale-nav: 1;
+  --fs-scale-data: 1;
+  --fs-scale-title: 1;
+  --fs-multiplier: var(--fs-scale-body);
+}
+
+[data-fs-scope] {
+  --fs-multiplier: var(--fs-scale-body);
+}
+
+/* 左侧导航与顶部栏 */
+[data-fs-area="nav"],
+[data-fs-area="topbar"] {
+  --fs-multiplier: var(--fs-scale-nav);
+}
+
+/* 页面标题、看板数值 */
+h1,
+h2,
+h3,
+h4,
+.font-mono.text-lg,
+.font-mono.text-xl,
+.font-mono.text-2xl {
+  --fs-multiplier: var(--fs-scale-title);
+}
+
+/* 表格与数据密度高的区域 */
+[data-fs-area="data"],
+table {
+  --fs-multiplier: var(--fs-scale-data);
+}
+
+[data-fs-scope] .text-\[8px\] {
+  font-size: calc(8px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[9px\] {
+  font-size: calc(9px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[10px\] {
+  font-size: calc(10px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[11px\] {
+  font-size: calc(11px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[12px\] {
+  font-size: calc(12px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[13px\] {
+  font-size: calc(13px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[14px\] {
+  font-size: calc(14px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-\[15px\] {
+  font-size: calc(15px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-xs {
+  font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-sm {
+  font-size: calc(var(--text-sm, 0.875rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-base {
+  font-size: calc(var(--text-base, 1rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-lg {
+  font-size: calc(var(--text-lg, 1.125rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-xl {
+  font-size: calc(var(--text-xl, 1.25rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-2xl {
+  font-size: calc(var(--text-2xl, 1.5rem) * var(--fs-multiplier));
+}
+
+@media (min-width: 40rem) {
+  [data-fs-scope] .sm\:text-\[9px\] {
+    font-size: calc(9px * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-\[10px\] {
+    font-size: calc(10px * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-\[11px\] {
+    font-size: calc(11px * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-xs {
+    font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-sm {
+    font-size: calc(var(--text-sm, 0.875rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-base {
+    font-size: calc(var(--text-base, 1rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-lg {
+    font-size: calc(var(--text-lg, 1.125rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-xl {
+    font-size: calc(var(--text-xl, 1.25rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-2xl {
+    font-size: calc(var(--text-2xl, 1.5rem) * var(--fs-multiplier));
+  }
 }

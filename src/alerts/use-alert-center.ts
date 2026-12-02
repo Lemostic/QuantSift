@@ -5,7 +5,6 @@ import {
   dispatchQueuedAlerts,
   getAlertRepository,
   retryAlert,
-  sendTestAlert,
 } from "./browser-alerts";
 import { DEFAULT_ALERT_SETTINGS, type AlertJob, type AlertSettings } from "./types";
 
@@ -50,19 +49,6 @@ export function useAlertCenter() {
     }
   }, []);
 
-  const sendTest = useCallback(async (value: AlertSettings) => {
-    setBusy(true);
-    try {
-      await sendTestAlert(value);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      throw cause;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
   const retry = useCallback(async (jobId: string) => {
     setBusy(true);
     try {
@@ -82,7 +68,6 @@ export function useAlertCenter() {
     busy,
     error,
     saveSettings,
-    sendTest,
     retry,
     reload,
   };

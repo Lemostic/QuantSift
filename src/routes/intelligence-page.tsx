@@ -122,10 +122,10 @@ export function IntelligencePage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             AI / ANALYSIS WORKBENCH
@@ -372,8 +372,8 @@ function SessionDetail({
 
       {/* 左侧内容决定面板高度；右侧会话内容绝对定位并撑满剩余高度，
           消息超出时才出现滚动条，避免把整个面板撑高。 */}
-      <div className="relative flex flex-col gap-4 p-4 lg:flex-row">
-        <div className="min-w-0 space-y-4 lg:min-w-0 lg:flex-1 lg:pr-[332px]">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:overflow-hidden">
+        <div className="min-w-0 space-y-4 lg:min-w-0 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-[332px]">
           {session.report ? (
             <CompositeReportView session={session} />
           ) : (

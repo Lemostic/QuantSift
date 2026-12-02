@@ -136,10 +136,10 @@ export function BacktestPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="font-mono text-[9px] font-semibold text-primary">
             RESEARCH / BACKTEST ENGINE
@@ -162,14 +162,14 @@ export function BacktestPage() {
       </header>
 
       {error && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {error}
         </div>
       )}
 
       {metrics ? (
-        <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.9fr_0.9fr_0.9fr_0.8fr_0.8fr_0.8fr]">
+        <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.9fr_0.9fr_0.9fr_0.8fr_0.8fr_0.8fr]">
           <BacktestMetric
             icon={ArrowUpRight}
             label="累计收益"
@@ -222,7 +222,7 @@ export function BacktestPage() {
           />
         </section>
       ) : (
-        <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-6">
+        <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
@@ -235,8 +235,8 @@ export function BacktestPage() {
         </section>
       )}
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(320px,0.62fr)_minmax(0,1.38fr)]">
-        <div className="self-start overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+      <section className="grid min-h-0 flex-1 gap-4 overflow-y-auto xl:grid-cols-[minmax(320px,0.62fr)_minmax(0,1.38fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-visible">
+        <div className="max-h-full min-h-0 self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">回测参数</h2>
@@ -346,9 +346,9 @@ export function BacktestPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-4">
-          <div className="overflow-hidden rounded-lg border border-border bg-background-elevated/50">
-            <div className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <div className="flex min-h-[130px] shrink-0 basis-[38%] flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold">权益曲线</h2>
                 <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -363,28 +363,30 @@ export function BacktestPage() {
                 </Badge>
               )}
             </div>
-            {result && result.points.length >= 2 ? (
-              <EquityChart points={result.points} />
-            ) : (
-              <div className="grid min-h-64 place-items-center p-6 text-center">
-                <div>
-                  <ChartLine
-                    size={26}
-                    weight="duotone"
-                    className="mx-auto text-foreground-subtle"
-                  />
-                  <p className="mt-3 text-xs text-foreground-muted">
-                    {loading
-                      ? "正在加载历史日线"
-                      : "运行回测后展示每日权益与回撤"}
-                  </p>
+            <div className="flex min-h-0 flex-1 flex-col">
+              {result && result.points.length >= 2 ? (
+                <EquityChart points={result.points} />
+              ) : (
+                <div className="grid min-h-0 flex-1 place-items-center p-6 text-center">
+                  <div>
+                    <ChartLine
+                      size={26}
+                      weight="duotone"
+                      className="mx-auto text-foreground-subtle"
+                    />
+                    <p className="mt-3 text-xs text-foreground-muted">
+                      {loading
+                        ? "正在加载历史日线"
+                        : "运行回测后展示每日权益与回撤"}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-border bg-background-elevated/50">
-            <div className="flex items-end justify-between gap-4 border-b border-border px-4 py-3">
+          <div className="flex min-h-[150px] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+            <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold">交易明细</h2>
                 <p className="mt-0.5 text-[10px] text-foreground-muted">
@@ -395,11 +397,12 @@ export function BacktestPage() {
                 {result?.trades.length ?? 0} TRADES
               </span>
             </div>
-            {result && result.trades.length > 0 ? (
-              <div className="overflow-x-auto">
+            <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="table">
+              {result && result.trades.length > 0 ? (
+                <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left">
                   <thead>
-                    <tr className="border-b border-border bg-muted/35 font-mono text-[8px] text-foreground-subtle">
+                    <tr className="sticky top-0 z-10 border-b border-border bg-muted/35 font-mono text-[8px] text-foreground-subtle">
                       <th className="px-4 py-2">#</th>
                       <th className="px-2 py-2">买入日期</th>
                       <th className="px-2 py-2 text-right">买入价</th>
@@ -459,26 +462,27 @@ export function BacktestPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
-            ) : (
-              <div className="grid min-h-44 place-items-center p-6 text-center">
-                <div className="flex items-center gap-2 text-xs text-foreground-muted">
-                  {result ? (
-                    <>
-                      <Warning size={15} className="text-accent-amber" />
-                      当前参数下没有产生完整交易
-                    </>
-                  ) : (
-                    "暂无交易记录"
-                  )}
                 </div>
-              </div>
-            )}
+              ) : (
+                <div className="grid min-h-44 place-items-center p-6 text-center">
+                  <div className="flex items-center gap-2 text-xs text-foreground-muted">
+                    {result ? (
+                      <>
+                        <Warning size={15} className="text-accent-amber" />
+                        当前参数下没有产生完整交易
+                      </>
+                    ) : (
+                      "暂无交易记录"
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
+      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
         <Wallet size={15} className="mt-0.5 shrink-0" />
         <span>回测仅用于研究信号的一致性验证，包含估算成本，不代表未来收益或交易建议。</span>
       </footer>
@@ -600,12 +604,13 @@ function EquityChart({ points }: { points: BacktestPoint[] }) {
   const initialEquity = points[0].equity;
 
   return (
-    <div className="px-3 pb-3 pt-4 sm:px-4">
+    <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-4 sm:px-4">
       <svg
         viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
         role="img"
         aria-label="回测每日权益曲线"
-        className="h-auto w-full"
+        className="min-h-0 w-full flex-1"
       >
         {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
           <line
@@ -616,6 +621,7 @@ function EquityChart({ points }: { points: BacktestPoint[] }) {
             y2={yAt(min + range * ratio)}
             strokeWidth="1"
             strokeDasharray="3 5"
+            vectorEffect="non-scaling-stroke"
             className="stroke-border"
           />
         ))}
@@ -629,28 +635,16 @@ function EquityChart({ points }: { points: BacktestPoint[] }) {
           strokeWidth="2"
           strokeLinejoin="round"
           strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
           className="stroke-primary"
         />
-        <text
-          x={padX}
-          y={yAt(min + range) - 6}
-          className="fill-foreground-subtle font-mono"
-          fontSize="10"
-        >
-          {max.toFixed(0)}
-        </text>
-        <text
-          x={padX}
-          y={yAt(min) + 14}
-          className="fill-foreground-subtle font-mono"
-          fontSize="10"
-        >
-          {min.toFixed(0)}
-        </text>
       </svg>
-      <div className="flex items-center justify-between font-mono text-[9px] text-foreground-subtle">
+      <div className="flex shrink-0 items-center justify-between gap-2 font-mono text-[9px] text-foreground-subtle">
         <span>{firstDate}</span>
         <span>初始 {formatMoney(initialEquity)}</span>
+        <span>
+          最高 {max.toFixed(0)} · 最低 {min.toFixed(0)}
+        </span>
         <span>{lastDate}</span>
       </div>
     </div>

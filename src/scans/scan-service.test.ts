@@ -47,7 +47,7 @@ describe("runWatchlistScan", () => {
       store,
       createId: () => "scan-alert-failure",
       onCompleted: async () => {
-        throw new Error("短信网关不可用");
+        throw new Error("Bark 网关不可用");
       },
     });
 

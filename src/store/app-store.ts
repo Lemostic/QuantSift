@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { createSafeJsonStorage } from "./persist-storage";
 import type { ModuleCategory } from "@/lib/registry";
 import type { DataSourceId } from "@/data/provider-registry";
 import type { OnboardingPersistedState } from "@/onboarding/state";
@@ -12,12 +13,28 @@ import {
   type LlmProviderConfig,
 } from "@/ai/types";
 import { defaultFactorConfig, ensureFactorTagSettings } from "@/ai/factors";
-import { DEFAULT_PUSH_SETTINGS, type PushSettings } from "@/push/types";
+import {
+  DEFAULT_PUSH_SCHEDULE_CRON,
+  DEFAULT_PUSH_SETTINGS,
+  DEFAULT_PUSH_TEMPLATE,
+  templateForPreset,
+  type PushModelRefresh,
+  type PushSchedule,
+  type PushSettings,
+  type PushTemplatePreset,
+  type PushTemplateSettings,
+} from "@/push/types";
 import {
   DEFAULT_PADDING,
   clampAxis,
+  migrateLegacyDefaultPadding,
   type PagePadding,
 } from "@/lib/spacing";
+import {
+  DEFAULT_FONT_SCALE,
+  normalizeFontScale,
+  type FontScaleSettings,
+} from "@/lib/font-scale";
 
 interface AppState {
   // UI state
@@ -63,10 +80,16 @@ interface AppState {
   };
 
   /**
-   * 每日 Bark 推送配置（persist v16）。设备密钥只保存在本机
+   * 每日 Bark 推送配置（persist v19）。设备密钥只保存在本机
    * localStorage，绝不进仓库、绝不交给 Rust 落盘。
    */
   pushSettings: PushSettings;
+
+  /**
+   * 分区域字号缩放（persist v17）：正文 / 导航 / 表格数据 / 标题指标
+   * 四个区域各自一个倍率，写进 CSS 变量后由全局 remap 规则生效。
+   */
+  fontScale: FontScaleSettings;
 
   // Actions
   toggleSidebar: () => void;
@@ -90,6 +113,7 @@ interface AppState {
     aiDeep: boolean;
   }) => void;
   setPushSettings: (next: PushSettings) => void;
+  setFontScale: (next: FontScaleSettings) => void;
 }
 
 export const DEFAULT_CHART_KEY_POINT_ANALYSIS = {
@@ -142,6 +166,191 @@ function defaultAiProviders(): LlmProviderConfig[] {
       isDefault: true,
     },
   ];
+}
+
+const PUSH_TEMPLATE_BOOLEAN_KEYS = [
+  "showDistribution",
+  "showDisagreement",
+  "showConfidence",
+  "showScore",
+  "showPrice",
+  "showPriceBasis",
+  "showAsOfDate",
+  "showModelVotes",
+  "showVerdict",
+  "showActionAdvice",
+  "showReasons",
+  "showRisks",
+  "showChange",
+  "showDisclaimer",
+] as const;
+
+function isPushModelRefresh(value: unknown): value is PushModelRefresh {
+  return value === "per-day" || value === "per-window";
+}
+
+function normalizePushTemplate(value: unknown): PushTemplateSettings {
+  const candidate =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : null;
+  const preset: PushTemplatePreset =
+    candidate?.preset === "compact" ||
+    candidate?.preset === "research" ||
+    candidate?.preset === "detailed" ||
+    candidate?.preset === "custom"
+      ? candidate.preset
+      : "research";
+  const base =
+    preset === "custom"
+      ? { ...DEFAULT_PUSH_TEMPLATE }
+      : templateForPreset(preset);
+
+  if (!candidate) return base;
+  for (const key of PUSH_TEMPLATE_BOOLEAN_KEYS) {
+    if (typeof candidate[key] === "boolean") {
+      base[key] = candidate[key];
+    }
+  }
+  if (typeof candidate.maxReasons === "number") {
+    base.maxReasons = Math.max(0, Math.min(4, Math.round(candidate.maxReasons)));
+  }
+  if (typeof candidate.maxRisks === "number") {
+    base.maxRisks = Math.max(0, Math.min(3, Math.round(candidate.maxRisks)));
+  }
+  return base;
+}
+
+function defaultScheduleAt(
+  index: number,
+  modelRefresh: PushModelRefresh,
+  useLiveQuotes: boolean,
+): PushSchedule {
+  return {
+    id: `schedule-${index + 1}`,
+    label: index === 0 ? "工作日早盘" : `调度 ${index + 1}`,
+    enabled: true,
+    cron: DEFAULT_PUSH_SCHEDULE_CRON,
+    modelRefresh,
+    useLiveQuotes,
+  };
+}
+
+function legacyWindowToSchedule(
+  value: unknown,
+  index: number,
+  modelRefresh: PushModelRefresh,
+  useLiveQuotes: boolean,
+): PushSchedule | null {
+  if (!value || typeof value !== "object") return null;
+  const window = value as Record<string, unknown>;
+  const time = typeof window.time === "string" ? window.time.trim() : "";
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) return null;
+  const cron = `${Number(match[2])} ${Number(match[1])} * * ${
+    window.weekdaysOnly === false ? "*" : "1-5"
+  }`;
+  return {
+    id:
+      typeof window.id === "string" && window.id.trim().length > 0
+        ? window.id
+        : `legacy-window-${index + 1}-${time.replace(":", "")}`,
+    label:
+      typeof window.label === "string" && window.label.trim().length > 0
+        ? window.label
+        : time,
+    enabled: true,
+    cron,
+    modelRefresh,
+    useLiveQuotes,
+  };
+}
+
+function normalizePushSchedule(
+  value: unknown,
+  index: number,
+  fallbackModelRefresh: PushModelRefresh,
+  fallbackUseLiveQuotes: boolean,
+): PushSchedule | null {
+  if (!value || typeof value !== "object") {
+    return defaultScheduleAt(index, fallbackModelRefresh, fallbackUseLiveQuotes);
+  }
+  const schedule = value as Record<string, unknown>;
+  const cron = typeof schedule.cron === "string" ? schedule.cron.trim() : "";
+  if (!cron) return null;
+  return {
+    id:
+      typeof schedule.id === "string" && schedule.id.trim().length > 0
+        ? schedule.id
+        : `schedule-${index + 1}`,
+    label:
+      typeof schedule.label === "string" && schedule.label.trim().length > 0
+        ? schedule.label
+        : `调度 ${index + 1}`,
+    enabled: schedule.enabled !== false,
+    cron,
+    modelRefresh: isPushModelRefresh(schedule.modelRefresh)
+      ? schedule.modelRefresh
+      : fallbackModelRefresh,
+    useLiveQuotes:
+      typeof schedule.useLiveQuotes === "boolean"
+        ? schedule.useLiveQuotes
+        : fallbackUseLiveQuotes,
+  };
+}
+
+/** 把 v16-v18 的 windows 或损坏字段统一成 v19 的独立调度形状。 */
+export function normalizePushSettings(value: unknown): PushSettings {
+  const candidate =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : null;
+  const modelRefresh = isPushModelRefresh(candidate?.modelRefresh)
+    ? candidate.modelRefresh
+    : "per-day";
+  const useLiveQuotes =
+    typeof candidate?.useLiveQuotes === "boolean"
+      ? candidate.useLiveQuotes
+      : true;
+
+  let schedules: PushSchedule[] = [];
+  if (Array.isArray(candidate?.schedules)) {
+    schedules = candidate.schedules
+      .map((schedule, index) =>
+        normalizePushSchedule(
+          schedule,
+          index,
+          modelRefresh,
+          useLiveQuotes,
+        ),
+      )
+      .filter((schedule): schedule is PushSchedule => schedule !== null);
+  } else if (Array.isArray(candidate?.windows)) {
+    schedules = candidate.windows
+      .map((window, index) =>
+        legacyWindowToSchedule(
+          window,
+          index,
+          modelRefresh,
+          useLiveQuotes,
+        ),
+      )
+      .filter((schedule): schedule is PushSchedule => schedule !== null);
+  }
+
+  return {
+    enabled: candidate?.enabled === true,
+    server:
+      typeof candidate?.server === "string"
+        ? candidate.server
+        : DEFAULT_PUSH_SETTINGS.server,
+    deviceKey:
+      typeof candidate?.deviceKey === "string" ? candidate.deviceKey : "",
+    schedules,
+    modelRefresh,
+    useLiveQuotes,
+    template: normalizePushTemplate(candidate?.template),
+  };
 }
 
 export function migrateAppState(
@@ -332,26 +541,33 @@ export function migrateAppState(
   // 每日 Bark 推送配置。老用户默认关闭推送（不改变既有行为），
   // 只补齐缺失字段，避免旧文档形状导致 UI 崩溃。
   if (fromVersion < 16) {
-    const legacy = p.pushSettings as Partial<PushSettings> | undefined;
-    p.pushSettings = {
-      ...DEFAULT_PUSH_SETTINGS,
-      ...(legacy && typeof legacy === "object" ? legacy : {}),
-      windows: Array.isArray(legacy?.windows)
-        ? legacy.windows.filter(
-            (window): window is PushSettings["windows"][number] =>
-              Boolean(window) && typeof window.time === "string",
-          )
-        : [],
-    };
+    p.pushSettings = normalizePushSettings(p.pushSettings);
   }
 
-return p;
+  // ---- v17 ----
+  // 分区域字号缩放。老用户默认全部标准（1 倍），与升级前的视觉一致。
+  p.fontScale = normalizeFontScale(p.fontScale);
+
+  // ---- v18 ----
+  // 导航轨改为「紧凑优先」。该字段此前从未被 UI 消费，所有旧文档里
+  // 的值都不可信，因此升级时统一落到纯图标轨；用户仍可随时展开。
+  if (fromVersion < 18) {
+    p.sidebarCollapsed = true;
+    p.contentPadding = migrateLegacyDefaultPadding(p.contentPadding);
+  }
+
+  // ---- v19 ----
+  // 推送从「HH:MM 时间窗口」升级为多条独立 Cron。旧的 windows 会逐条
+  // 转为 Cron，标签、工作日语义以及原有模型刷新策略保持不变。
+  p.pushSettings = normalizePushSettings(p.pushSettings);
+
+  return p;
 }
 
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      sidebarCollapsed: false,
+      sidebarCollapsed: true,
       activeCategory: "all",
       // Light-first default: an airy research canvas for new users. Existing
       // persisted preferences continue to win through Zustand hydration.
@@ -369,7 +585,8 @@ export const useAppStore = create<AppState>()(
       aiFactorCatalog: [],
       aiIntradaySchedule: { ...DEFAULT_INTRADAY_SCHEDULE },
       chartKeyPointAnalysis: { ...DEFAULT_CHART_KEY_POINT_ANALYSIS },
-      pushSettings: { ...DEFAULT_PUSH_SETTINGS },
+      pushSettings: normalizePushSettings(undefined),
+      fontScale: { ...DEFAULT_FONT_SCALE },
 
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -418,11 +635,12 @@ export const useAppStore = create<AppState>()(
       setChartKeyPointAnalysis: (chartKeyPointAnalysis) =>
         set({ chartKeyPointAnalysis }),
       setPushSettings: (pushSettings) => set({ pushSettings }),
+      setFontScale: (fontScale) => set({ fontScale }),
     }),
     {
       name: "quantsift.app-state.v1",
-      storage: createJSONStorage(() => localStorage),
-      version: 16,
+      storage: createSafeJsonStorage(),
+      version: 19,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,
@@ -440,6 +658,7 @@ export const useAppStore = create<AppState>()(
         aiIntradaySchedule: s.aiIntradaySchedule,
         chartKeyPointAnalysis: s.chartKeyPointAnalysis,
         pushSettings: s.pushSettings,
+        fontScale: s.fontScale,
       }),
       migrate: migrateAppState,
     },

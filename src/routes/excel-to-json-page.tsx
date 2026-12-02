@@ -84,7 +84,7 @@ export function ExcelToJsonPage() {
   }
 
   return (
-    <div className={cn(PAGE_CONTAINER_CLASS, "gap-8")} style={paddingToStyle(contentPadding)}>
+    <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "gap-8 overflow-y-auto")} style={paddingToStyle(contentPadding)}>
       <ModuleHeader moduleId="excel-to-json" />
 
       <Card>

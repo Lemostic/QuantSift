@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildScanAlerts, maskPhoneNumber } from "./alert-builder";
+import { buildScanAlerts } from "./alert-builder";
 import { AlertDispatcher } from "./dispatcher";
-import type { SmsGateway, SmsSendRequest } from "./gateways";
+import {
+  BarkAlertGateway,
+  type AlertGateway,
+  type AlertSendRequest,
+} from "./gateways";
 import type { AlertOutboxStore } from "./repository";
 import { DEFAULT_ALERT_SETTINGS, type AlertJob } from "./types";
 import type { Recommendation, RecommendationSignal } from "@/quant/types";
+import type { BarkSendPayload } from "@/push/bark-client";
 
 function recommendation(
   symbol: string,
@@ -52,11 +57,11 @@ class MemoryOutbox implements AlertOutboxStore {
   }
 }
 
-class RecordingGateway implements SmsGateway {
+class RecordingGateway implements AlertGateway {
   readonly id = "recording";
-  requests: SmsSendRequest[] = [];
+  requests: AlertSendRequest[] = [];
 
-  async send(request: SmsSendRequest) {
+  async send(request: AlertSendRequest) {
     this.requests.push(request);
     return { messageId: `message-${this.requests.length}` };
   }
@@ -89,7 +94,6 @@ describe("buildScanAlerts", () => {
     ]);
     expect(alerts[0].scheduledFor).toBe("2026-08-12T00:00:00.000Z");
     expect(alerts[0].message).toContain("仅供个人研究");
-    expect(maskPhoneNumber("+86 13812345678")).toBe("138 **** 5678");
   });
 });
 
@@ -109,8 +113,8 @@ describe("AlertDispatcher", () => {
       now: now(),
     });
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", candidates);
-    await dispatcher.enqueueForScan("scan-1", "13812345678", candidates);
+    await dispatcher.enqueueForScan("scan-1", "Bark", candidates);
+    await dispatcher.enqueueForScan("scan-1", "Bark", candidates);
     const result = await dispatcher.dispatchDue();
 
     expect(outbox.jobs).toHaveLength(1);
@@ -160,8 +164,8 @@ describe("AlertDispatcher transition dedupe", () => {
     const outbox = new MemoryOutbox();
     const dispatcher = dispatcherFor(outbox);
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("buy_watch"));
-    await dispatcher.enqueueForScan("scan-2", "13812345678", alerts("buy_watch"));
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.enqueueForScan("scan-2", "Bark", alerts("buy_watch"));
 
     expect(outbox.jobs).toHaveLength(1);
     expect(outbox.jobs[0].dedupeKey).toBe(
@@ -173,10 +177,10 @@ describe("AlertDispatcher transition dedupe", () => {
     const outbox = new MemoryOutbox();
     const dispatcher = dispatcherFor(outbox);
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("hold"));
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("hold"));
     await dispatcher.enqueueForScan(
       "scan-2",
-      "13812345678",
+      "Bark",
       alerts("hold", "hold"),
     );
 
@@ -188,15 +192,15 @@ describe("AlertDispatcher transition dedupe", () => {
     const outbox = new MemoryOutbox();
     const dispatcher = dispatcherFor(outbox);
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("hold"));
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("hold"));
     await dispatcher.enqueueForScan(
       "scan-2",
-      "13812345678",
+      "Bark",
       alerts("buy_watch", "hold"),
     );
     await dispatcher.enqueueForScan(
       "scan-3",
-      "13812345678",
+      "Bark",
       alerts("buy_watch", "hold"),
     );
 
@@ -211,10 +215,10 @@ describe("AlertDispatcher transition dedupe", () => {
     const outbox = new MemoryOutbox();
     const dispatcher = dispatcherFor(outbox);
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", alerts("buy_watch"));
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
     await dispatcher.enqueueForScan(
       "scan-2",
-      "13812345678",
+      "Bark",
       alerts("buy_watch", "hold"),
     );
 
@@ -234,10 +238,10 @@ describe("AlertDispatcher transition dedupe", () => {
     const dispatcher = dispatcherFor(outbox);
     const candidate = alerts("hold")[0];
 
-    await dispatcher.enqueueForScan("test-1", "13812345678", [
+    await dispatcher.enqueueForScan("test-1", "Bark", [
       { ...candidate, transition: "test:1" },
     ]);
-    await dispatcher.enqueueForScan("test-2", "13812345678", [
+    await dispatcher.enqueueForScan("test-2", "Bark", [
       { ...candidate, transition: "test:2" },
     ]);
 
@@ -245,5 +249,51 @@ describe("AlertDispatcher transition dedupe", () => {
     expect(outbox.jobs[0].dedupeKey).toBe(
       "CN:600001:2026-08-11:hold:test:2",
     );
+  });
+});
+
+describe("BarkAlertGateway", () => {
+  it("sends alert text through the configured Bark server", async () => {
+    const requests: BarkSendPayload[] = [];
+    const gateway = new BarkAlertGateway(
+      {
+        server: "https://bark.example.com",
+        deviceKey: "test-device-key",
+      },
+      async (payload) => {
+        requests.push(payload);
+        return { ok: true, code: 200, message: "success" };
+      },
+    );
+
+    const result = await gateway.send({
+      message: "[QuantSift] 示例科技 买入观察 88分",
+      idempotencyKey: "alert-1",
+    });
+
+    expect(requests).toEqual([
+      expect.objectContaining({
+        server: "https://bark.example.com",
+        deviceKey: "test-device-key",
+        title: "QuantSift 提醒",
+        body: "[QuantSift] 示例科技 买入观察 88分",
+        group: "QuantSift",
+      }),
+    ]);
+    expect(result.messageId).toBe("bark-200");
+  });
+
+  it("surfaces a Bark rejection as a failed alert", async () => {
+    const gateway = new BarkAlertGateway(
+      {
+        server: "https://bark.example.com",
+        deviceKey: "bad-key",
+      },
+      async () => ({ ok: false, code: 400, message: "invalid device key" }),
+    );
+
+    await expect(
+      gateway.send({ message: "提醒", idempotencyKey: "alert-2" }),
+    ).rejects.toThrow("Bark 拒绝了提醒");
   });
 });

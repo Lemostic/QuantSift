@@ -530,9 +530,10 @@ export function HomePage() {
   };
   return (
     <div
+      data-scroll-region="page"
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 overflow-y-auto px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
       <DashboardHeader
@@ -623,7 +624,7 @@ export function HomePage() {
           )}
 
           {selected && (
-            <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(300px,0.72fr)]">
+            <section className="grid shrink-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(300px,0.72fr)]">
               <ChartWorkspace
                 recommendation={selected}
                 bars={visibleBars}
@@ -894,7 +895,7 @@ function DailyBriefingPanel() {
         <span className="text-[10px] text-foreground-subtle">
           {latest
             ? `${latest.windowLabel} · ${latest.instrumentCount} 只标的 · 已推送到手机`
-            : "按设定时间自动生成并推送到手机"}
+            : "按 Cron 调度自动生成并推送到手机"}
         </span>
       </div>
       {!pushes.ready ? (
@@ -904,8 +905,8 @@ function DailyBriefingPanel() {
       ) : !latest ? (
         <div className="px-3 py-3 sm:px-4">
           <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
-            还没有推送记录。在偏好设置里配置 Bark 设备密钥与推送时间后，
-            每天会在设定时间收到一条多模型共识简报。
+            还没有推送记录。在提醒中心配置 Bark 设备密钥与独立 Cron
+            调度后，会按计划收到多模型共识简报。
           </p>
         </div>
       ) : (

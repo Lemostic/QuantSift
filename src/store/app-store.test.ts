@@ -281,13 +281,13 @@ describe("app store onboarding (R23 / persist v15)", () => {
         false,
       );
 
-      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 16。
+      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 19。
       const options = useAppStore.persist.getOptions();
       const partialized = options.partialize?.(
         useAppStore.getState(),
       ) as Record<string, unknown>;
       expect(partialized.onboarding).toEqual(next);
-      expect(options.version).toBe(16);
+      expect(options.version).toBe(19);
     } finally {
       useAppStore.getState().setOnboarding(previous);
     }
@@ -321,11 +321,11 @@ describe("app store onboarding (R23 / persist v15)", () => {
       expect(state.recentRoutes).toEqual(["/scans", "/watchlist"]);
       expect(state.marketDataSource).toBe("recorded");
       expect(state.allowOfflineFallback).toBe(false);
-      // 迁移结果被写回 storage，且版本升到 16。
+      // 迁移结果被写回 storage，且版本升到 19。
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number };
-      expect(written.version).toBe(16);
+      expect(written.version).toBe(19);
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();
@@ -353,21 +353,22 @@ describe("app store onboarding (R23 / persist v15)", () => {
       expect(state.pushSettings.enabled).toBe(false);
       expect(state.pushSettings.server).toBe("https://api.day.app");
       expect(state.pushSettings.deviceKey).toBe("");
-      expect(state.pushSettings.windows).toEqual([]);
+      expect(state.pushSettings.schedules).toEqual([]);
       expect(state.pushSettings.modelRefresh).toBe("per-day");
       expect(state.pushSettings.useLiveQuotes).toBe(true);
+      expect(state.pushSettings.template.preset).toBe("research");
 
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number };
-      expect(written.version).toBe(16);
+      expect(written.version).toBe(19);
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();
     }
   });
 
-  it("keeps an existing push configuration across rehydration", async () => {
+  it("keeps existing push settings and migrates windows to Cron", async () => {
     memoryStorage.setItem(
       APP_STATE_STORAGE_KEY,
       JSON.stringify({
@@ -393,9 +394,114 @@ describe("app store onboarding (R23 / persist v15)", () => {
       const state = useAppStore.getState();
       expect(state.pushSettings.enabled).toBe(true);
       expect(state.pushSettings.server).toBe("https://bark.example.com");
-      expect(state.pushSettings.windows).toHaveLength(1);
-      expect(state.pushSettings.windows[0].time).toBe("09:30");
+      expect(state.pushSettings.schedules).toHaveLength(1);
+      expect(state.pushSettings.schedules[0]).toMatchObject({
+        id: "w1",
+        label: "早盘",
+        cron: "30 9 * * 1-5",
+        enabled: true,
+        modelRefresh: "per-window",
+        useLiveQuotes: false,
+      });
       expect(state.pushSettings.modelRefresh).toBe("per-window");
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
+    }
+  });
+
+  it("applies the v16 → v17 migration and fills the font scale defaults", async () => {
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({ state: { theme: "dark" }, version: 16 }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      const state = useAppStore.getState();
+
+      // 老用户默认全部标准（1 倍），与升级前视觉一致。
+      expect(state.fontScale).toEqual({
+        body: 1,
+        nav: 1,
+        data: 1,
+        title: 1,
+      });
+
+      const written = JSON.parse(
+        memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
+      ) as { version: number; state: { fontScale: unknown } };
+      expect(written.version).toBe(19);
+      expect(written.state.fontScale).toEqual(state.fontScale);
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
+    }
+  });
+
+  it("keeps a chosen font scale across rehydration", async () => {
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          fontScale: { body: 1.15, nav: 1.3, data: 1.45, title: 0.9 },
+        },
+        version: 18,
+      }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      expect(useAppStore.getState().fontScale).toEqual({
+        body: 1.15,
+        nav: 1.3,
+        data: 1.45,
+        title: 0.9,
+      });
+    } finally {
+      memoryStorage.clear();
+      await useAppStore.persist.rehydrate();
+    }
+  });
+
+  it("defaults old persisted documents to the compact navigation rail (v18)", async () => {
+    expect(useAppStore.getInitialState().sidebarCollapsed).toBe(true);
+
+    memoryStorage.setItem(
+      APP_STATE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          theme: "dark",
+          sidebarCollapsed: false,
+          contentPadding: { vertical: 80, horizontal: 80 },
+        },
+        version: 17,
+      }),
+    );
+
+    try {
+      await useAppStore.persist.rehydrate();
+      expect(useAppStore.getState().sidebarCollapsed).toBe(true);
+      expect(useAppStore.getState().contentPadding).toEqual({
+        vertical: 20,
+        horizontal: 28,
+      });
+
+      const written = JSON.parse(
+        memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
+      ) as {
+        version: number;
+        state: {
+          sidebarCollapsed: boolean;
+          contentPadding: { vertical: number; horizontal: number };
+        };
+      };
+      expect(written.version).toBe(19);
+      expect(written.state.sidebarCollapsed).toBe(true);
+      expect(written.state.contentPadding).toEqual({
+        vertical: 20,
+        horizontal: 28,
+      });
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();

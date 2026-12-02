@@ -16,21 +16,23 @@ import {
   PUSH_WINDOW_DUE_EVENT,
 } from "./events";
 import { buildWindowBriefing, mapLedgerSignal } from "./pipeline";
+import { buildManualPushWindow, checkPushPreconditions } from "./manual-push";
 import { getPushRepository } from "./repository";
 import {
-  getDuePushWindow,
-  getNextPushWindow,
-  type DuePushWindow,
+  getDuePushSchedules,
+  getNextPushSchedule,
+  parsePushOccurrenceId,
+  type DuePushSchedule,
 } from "./schedule";
+import { isCronOccurrence } from "./cron";
 import type { PushJob } from "./types";
 
 const TICK_INTERVAL_MS = 30_000;
 
 let sessionRepository: LocalAnalysisSessionRepository | null = null;
 let ledgerRepository: LocalSignalLedgerRepository | null = null;
-/** 已被本次会话认领的窗口（防止 Rust 事件与轮询同时触发同一个窗口）。 */
-const claimedWindowIds = new Set<string>();
-let pushInFlight = false;
+/** 已被本次会话认领的触发（防止 Rust 事件与轮询同时触发同一次调度）。 */
+const claimedOccurrenceIds = new Set<string>();
 
 function getSessionRepository(): LocalAnalysisSessionRepository {
   if (sessionRepository === null) {
@@ -106,6 +108,16 @@ export interface PushWindowResult {
   skipped: boolean;
 }
 
+export interface ExecutePushWindowOptions {
+  /**
+   * 手动触发（用户在界面上点「立即推送」）。
+   *
+   * 手动推送不受「启用每日推送」开关限制 —— 用户显式点了按钮就不该
+   * 被自动推送开关挡住；但设备密钥、标的池等硬性前置条件仍然校验。
+   */
+  manual?: boolean;
+}
+
 /**
  * 执行一次推送窗口：采集结论 → 组合简报 → Bark 推送 → 记录任务。
  *
@@ -113,8 +125,9 @@ export interface PushWindowResult {
  * 失败任务可以在提醒中心手动重试。
  */
 export async function executePushWindow(
-  due: DuePushWindow,
+  due: DuePushSchedule,
   instrumentIds: string[],
+  options: ExecutePushWindowOptions = {},
 ): Promise<PushWindowResult> {
   const repository = getPushRepository();
   const state = useAppStore.getState();
@@ -124,8 +137,9 @@ export async function executePushWindow(
 
   const job: PushJob = {
     id: createId(),
-    windowId: due.windowId,
-    windowLabel: due.window.label.trim() || due.window.time,
+    windowId: due.occurrenceId,
+    scheduleId: due.schedule.id,
+    windowLabel: due.schedule.label.trim() || due.schedule.id,
     scheduledFor: due.scheduledFor,
     createdAt: now.toISOString(),
     finishedAt: null,
@@ -138,7 +152,10 @@ export async function executePushWindow(
     skippedReason: null,
   };
   await repository.saveJob(job);
-  await repository.markWindowFired(due.windowId);
+  // 手动推送不是排定窗口，不登记「已触发」，否则会污染窗口去重表。
+  if (!options.manual) {
+    await repository.markWindowFired(due.occurrenceId);
+  }
 
   const finish = async (
     patch: Partial<PushJob>,
@@ -153,17 +170,13 @@ export async function executePushWindow(
     return { job: finished, skipped: finished.status === "skipped" };
   };
 
-  if (!settings.enabled) {
-    return finish({ status: "skipped", skippedReason: "推送未启用" });
-  }
-  if (settings.deviceKey.trim().length === 0) {
-    return finish({ status: "skipped", skippedReason: "未配置 Bark 设备密钥" });
-  }
-  if (instrumentIds.length === 0) {
-    return finish({
-      status: "skipped",
-      skippedReason: "没有开启「参与定时分析」的监控标的",
-    });
+  const precondition = checkPushPreconditions(
+    settings,
+    instrumentIds,
+    options.manual === true,
+  );
+  if (precondition) {
+    return finish({ status: "skipped", skippedReason: precondition });
   }
 
   try {
@@ -181,7 +194,7 @@ export async function executePushWindow(
 
     let sessions: AnalysisSession[] = [];
     if (!factorOnly) {
-      if (settings.modelRefresh === "per-day") {
+      if (due.schedule.modelRefresh === "per-day") {
         const stored = sessionsCreatedToday(
           await getSessionRepository().list(),
           now,
@@ -213,7 +226,7 @@ export async function executePushWindow(
       recommendations = loaded.recommendations;
     }
 
-    const quotes = settings.useLiveQuotes
+    const quotes = due.schedule.useLiveQuotes
       ? await loadQuotes(instrumentIds)
       : [];
     const previousSignals = await loadPreviousSignals(instrumentIds);
@@ -228,6 +241,7 @@ export async function executePushWindow(
       factorOnly,
       windowLabel: job.windowLabel,
       dateLabel: shanghaiDateLabel(now),
+      template: settings.template,
     });
 
     const result = await sendBarkPush({
@@ -262,6 +276,23 @@ export async function executePushWindow(
   }
 }
 
+/**
+ * 手动推送：立刻生成一份当日简报并推送到手机。
+ *
+ * 与定时窗口的区别只有两点：不受「启用每日推送」开关限制，任务窗口标记
+ * 为「手动推送」。采集口径、正文格式、失败记录完全一致，所以手动推送
+ * 成功后会出现在「每日推送记录」里，也能重试。
+ */
+export async function pushNowBriefing(
+  instrumentIds: string[],
+): Promise<PushWindowResult> {
+  return executePushWindow(
+    buildManualPushWindow(new Date(), useAppStore.getState().pushSettings),
+    instrumentIds,
+    { manual: true },
+  );
+}
+
 /** 手动重试：复用已记录的正文重新发一次 Bark。 */
 export async function retryPushJob(jobId: string): Promise<PushJob> {
   const repository = getPushRepository();
@@ -278,7 +309,7 @@ export async function retryPushJob(jobId: string): Promise<PushJob> {
     const result = await sendBarkPush({
       deviceKey: settings.deviceKey,
       server: settings.server,
-      title: job.title || "QuantSift 基金简报",
+      title: job.title || "QuantSift 研究简报",
       body: job.body,
       group: "QuantSift",
       level: "active",
@@ -341,7 +372,9 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const instrumentIdsKey = instrumentIds.join("|");
-  const scheduledWindowRef = useRef<string | null>(null);
+  const scheduledOccurrenceRef = useRef<string | null>(null);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const queuedCountRef = useRef(0);
 
   const reload = useCallback(async () => {
     try {
@@ -362,19 +395,34 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
   }, [reload]);
 
   const runWindow = useCallback(
-    async (due: DuePushWindow) => {
-      if (pushInFlight || claimedWindowIds.has(due.windowId)) return;
-      claimedWindowIds.add(due.windowId);
-      pushInFlight = true;
-      setRunning(true);
-      try {
-        await executePushWindow(due, instrumentIdsKey ? instrumentIdsKey.split("|") : []);
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause));
-      } finally {
-        pushInFlight = false;
-        setRunning(false);
+    (
+      due: DuePushSchedule,
+      options: ExecutePushWindowOptions = {},
+    ): Promise<void> => {
+      if (claimedOccurrenceIds.has(due.occurrenceId)) {
+        return Promise.resolve();
       }
+      claimedOccurrenceIds.add(due.occurrenceId);
+      queuedCountRef.current += 1;
+      setRunning(true);
+
+      const task = queueRef.current.then(async () => {
+        try {
+          await executePushWindow(
+            due,
+            instrumentIdsKey ? instrumentIdsKey.split("|") : [],
+            options,
+          );
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        } finally {
+          queuedCountRef.current = Math.max(0, queuedCountRef.current - 1);
+          if (queuedCountRef.current === 0) setRunning(false);
+        }
+      });
+      // 某一次任务失败不阻断后续独立调度；失败本身已写入推送记录。
+      queueRef.current = task.catch(() => undefined);
+      return task;
     },
     [instrumentIdsKey],
   );
@@ -392,20 +440,19 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
         repository.listFiredWindowIds(),
         repository.getLastAliveAt(),
       ]);
-      const due = getDuePushWindow(settings, now, fired, lastAlive);
-      if (due) {
-        await runWindow(due);
-      }
+      const due = getDuePushSchedules(settings, now, fired, lastAlive);
+      // 同一 tick 到期的多条调度都进入队列；去重键各自独立。
+      for (const occurrence of due) void runWindow(occurrence);
       await repository.touchAlive(now.getTime());
 
-      // 提前登记下一个窗口的 Rust 到点事件（窗口隐藏时 WebView 定时器会被节流）。
-      const next = getNextPushWindow(settings, new Date());
-      if (next && next.windowId !== scheduledWindowRef.current) {
-        scheduledWindowRef.current = next.windowId;
+      // 提前登记最早的下一次触发（窗口隐藏时 WebView 定时器会被节流）。
+      const next = getNextPushSchedule(settings, new Date());
+      if (next && next.occurrenceId !== scheduledOccurrenceRef.current) {
+        scheduledOccurrenceRef.current = next.occurrenceId;
         try {
           await invoke("push_schedule_tick", {
             dueAtMs: next.scheduledAtMs,
-            windowId: next.windowId,
+            windowId: next.occurrenceId,
           });
         } catch {
           // 非 Tauri 环境（浏览器预览 / e2e）没有该命令，轮询兜底仍然生效。
@@ -431,17 +478,21 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
         const { listen } = await import("@tauri-apps/api/event");
         const stop = await listen(PUSH_WINDOW_DUE_EVENT, (event) => {
           if (disposed) return;
-          const windowId = String(event.payload ?? "");
+          const occurrenceId = String(event.payload ?? "");
+          const parsed = parsePushOccurrenceId(occurrenceId);
+          if (!parsed) return;
           const settings = useAppStore.getState().pushSettings;
-          const matched = settings.windows.find((item) =>
-            windowId.endsWith(`@${item.time}`),
+          const matched = settings.schedules.find(
+            (item) => item.id === parsed.scheduleId && item.enabled,
           );
-          if (!matched) return;
+          if (!matched || !isCronOccurrence(matched.cron, parsed.scheduledAtMs)) {
+            return;
+          }
           void runWindow({
-            windowId,
-            window: matched,
-            scheduledFor: new Date().toISOString(),
-            scheduledAtMs: Date.now(),
+            occurrenceId,
+            schedule: matched,
+            scheduledFor: new Date(parsed.scheduledAtMs).toISOString(),
+            scheduledAtMs: parsed.scheduledAtMs,
           });
         });
         unlisten = stop;
@@ -466,16 +517,11 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
         const { listen } = await import("@tauri-apps/api/event");
         const stop = await listen(PUSH_NOW_EVENT, () => {
           if (disposed) return;
-          void runWindow({
-            windowId: `tray-${Date.now()}`,
-            window: {
-              id: "tray",
-              time: new Date().toTimeString().slice(0, 5),
-              label: "手动推送",
-              weekdaysOnly: false,
-            },
-            scheduledFor: new Date().toISOString(),
-            scheduledAtMs: Date.now(),
+          // 托盘里的「立即推送今日简报」是用户显式动作，同样不受
+          // 「启用每日推送」开关限制。
+          const settings = useAppStore.getState().pushSettings;
+          void runWindow(buildManualPushWindow(new Date(), settings), {
+            manual: true,
           });
         });
         unlisten = stop;
@@ -491,17 +537,9 @@ export function usePushCenter(instrumentIds: string[]): PushCenter {
   }, [runWindow]);
 
   const pushNow = useCallback(async () => {
-    const now = new Date();
-    await runWindow({
-      windowId: `manual-${now.getTime()}`,
-      window: {
-        id: "manual",
-        time: now.toTimeString().slice(0, 5),
-        label: "手动推送",
-        weekdaysOnly: false,
-      },
-      scheduledFor: now.toISOString(),
-      scheduledAtMs: now.getTime(),
+    const settings = useAppStore.getState().pushSettings;
+    await runWindow(buildManualPushWindow(new Date(), settings), {
+      manual: true,
     });
   }, [runWindow]);
 

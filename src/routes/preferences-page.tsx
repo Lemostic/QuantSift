@@ -20,6 +20,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   Sparkle,
+  TextT,
   Trash,
   WifiHigh,
   Warning,
@@ -41,6 +42,8 @@ import {
 import {
   checkAllSources,
   getSourceStatus,
+  SOURCE_KIND_LABELS,
+  summarizeSourceChecks,
   type SourceStatus,
 } from "@/data/source-check";
 import {
@@ -79,6 +82,7 @@ import {
   type SettingsSection,
 } from "@/preferences/settings-index";
 import { PushSettingsPanel } from "@/push/push-settings";
+import { FontScaleSettings } from "@/preferences/font-scale-settings";
 
 /** 分区筛选值：除五个分区外，允许「全部」（= 不带 `?section=` 的单页总览）。 */
 type SettingsSectionFilter = SettingsSection | "all";
@@ -96,6 +100,39 @@ const SETTINGS_SECTION_LABEL = new Map<SettingsSection, string>(
 
 /** 命中高亮的持续时间（毫秒）。 */
 const SETTINGS_HIGHLIGHT_MS = 1200;
+
+const ONLINE_DATA_COVERAGE = [
+  {
+    kind: "kline",
+    title: "K 线历史",
+    detail: "东财 / 新浪 / 腾讯 / 网易",
+  },
+  {
+    kind: "quote",
+    title: "盘中快照",
+    detail: "东财 / 腾讯 / 新浪",
+  },
+  {
+    kind: "nav",
+    title: "基金净值",
+    detail: "网页版 / 移动版双接口",
+  },
+  {
+    kind: "universe",
+    title: "全市场快照",
+    detail: "A 股 / 场外基金 / ETF",
+  },
+  {
+    kind: "context",
+    title: "市场环境",
+    detail: "A 股 + 全球指数",
+  },
+  {
+    kind: "search",
+    title: "标的搜索",
+    detail: "代码 / 名称在线检索",
+  },
+] as const;
 
 function anchorFor(entryId: string): string {
   return SETTINGS_ANCHOR_BY_ID.get(entryId) ?? `settings-${entryId}`;
@@ -199,7 +236,8 @@ export function PreferencesPage() {
 
   return (
     <div
-      className={cn(PAGE_CONTAINER_CLASS, "h-auto min-h-full gap-5 max-sm:!px-4 max-sm:!py-4")}
+      data-scroll-region="page"
+      className={cn(PAGE_CONTAINER_CLASS, "gap-5 overflow-y-auto max-sm:!px-4 max-sm:!py-4")}
       style={paddingToStyle(contentPadding)}
     >
       <header className="border-b border-border/70 pb-4">
@@ -389,7 +427,7 @@ export function PreferencesPage() {
       >
         <SettingsGroup
           title="每日推送（Bark）"
-          description="在设定的时间自动生成多模型共识简报，一条汇总推送到手机，直接给出今天该买还是该卖。监控标的来自观察列表中开启「参与定时分析」的基金。"
+          description="配置 Bark 连接与简报模板，自由勾选推送指标并实时预览手机消息；自动 Cron 调度、开机自启和立即推送统一放在提醒中心。"
           icon={<PaperPlaneTilt className="h-4 w-4" />}
         >
           <PushSettingsPanel />
@@ -423,6 +461,21 @@ export function PreferencesPage() {
         </SettingsGroup>
       </SettingsAnchor>
 
+      {/* Font size */}
+      <SettingsAnchor
+        entryId="font-scale"
+        visible={isVisible("font-scale")}
+        highlightAnchorId={highlightAnchorId}
+      >
+        <SettingsGroup
+          title="字体大小"
+          description="按功能区域分别调整字号：正文与说明、导航与侧栏、表格与数据、标题与指标互不影响。改动立即生效并保存在本机。"
+          icon={<TextT className="h-4 w-4" />}
+        >
+          <FontScaleSettings />
+        </SettingsGroup>
+      </SettingsAnchor>
+
       {/* Theme */}
       <SettingsAnchor
         entryId="theme"
@@ -431,7 +484,7 @@ export function PreferencesPage() {
       >
         <SettingsGroup
           title="主题"
-          description="应用整体配色方案。暗色是 Velora 的默认。"
+          description="应用整体配色方案。默认使用明亮的冷静工作台，也可跟随系统切换。"
           icon={<Palette className="h-4 w-4" />}
         >
           <div className="grid grid-cols-3 gap-2">
@@ -1102,10 +1155,9 @@ function MarketDataSettings({
     try {
       setStatus({ cachedAt: new Date().toISOString(), summary: "重新检测中…", checks: [] });
       const checks = await checkAllSources();
-      const klineOk = checks.filter((check) => check.kind === "kline" && check.ok).length;
       setStatus({
         cachedAt: new Date().toISOString(),
-        summary: `${checks.filter((check) => check.ok).length}/${checks.length} 数据源可用（K 线源 ${klineOk}/4）`,
+        summary: summarizeSourceChecks(checks),
         checks,
       });
     } catch (cause) {
@@ -1117,6 +1169,15 @@ function MarketDataSettings({
 
   const checks = status?.checks ?? null;
   const klineOk = checks?.filter((check) => check.kind === "kline" && check.ok).length ?? 0;
+  const coverageFor = (
+    kind: (typeof ONLINE_DATA_COVERAGE)[number]["kind"],
+  ) => {
+    const group = checks?.filter((check) => check.kind === kind) ?? [];
+    return {
+      ok: group.filter((check) => check.ok).length,
+      total: group.length,
+    };
+  };
   // 选中源是否被体检判定为可用（auto 只要有任一 K 线源可用即可）
   const selectedUnavailable =
     source !== "recorded" &&
@@ -1208,6 +1269,58 @@ function MarketDataSettings({
         />
       </label>
 
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-medium">在线数据覆盖</div>
+            <div className="mt-0.5 text-[10px] text-foreground-subtle">
+              除行情外，还检测全市场筛选、基金净值与市场环境指数。
+            </div>
+          </div>
+          <span className="font-mono text-[9px] text-foreground-subtle">
+            {checks === null ? "待检测" : `${checks.length} 个在线接口`}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {ONLINE_DATA_COVERAGE.map((item) => {
+            const coverage = coverageFor(item.kind);
+            return (
+              <div
+                key={item.kind}
+                className="min-w-0 border border-border/60 bg-background/35 px-3 py-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] font-medium">
+                    {item.title}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-mono text-[10px]",
+                      checks === null
+                        ? "text-foreground-subtle"
+                        : coverage.total > 0 && coverage.ok === coverage.total
+                          ? "text-accent-emerald"
+                          : coverage.ok > 0
+                            ? "text-accent-amber"
+                            : "text-accent-rose",
+                    )}
+                  >
+                    {checks === null
+                      ? "待检测"
+                      : coverage.total === 0
+                        ? "—"
+                        : `${coverage.ok}/${coverage.total}`}
+                  </span>
+                </div>
+                <div className="mt-1 truncate text-[9px] text-foreground-subtle">
+                  {item.detail}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {selectedUnavailable && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
@@ -1259,7 +1372,7 @@ function MarketDataSettings({
                 />
                 <span className="truncate text-[11px] font-medium">{check.label}</span>
                 <span className="shrink-0 font-mono text-[8px] uppercase text-foreground-subtle">
-                  {check.kind}
+                  {SOURCE_KIND_LABELS[check.kind]}
                 </span>
               </div>
               <span
@@ -1842,7 +1955,7 @@ function SettingsAnchor({
       id={anchorId}
       data-settings-group={entryId}
       className={cn(
-        "scroll-mt-24 rounded-lg transition-shadow",
+        "scroll-mt-24 shrink-0 rounded-lg transition-shadow",
         highlightAnchorId === anchorId &&
           "ring-2 ring-primary/70 ring-offset-2 ring-offset-background",
       )}

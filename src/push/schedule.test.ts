@@ -1,124 +1,201 @@
 import { describe, expect, it } from "vitest";
 import {
-  getDuePushWindow,
-  getNextPushWindow,
+  getDuePushSchedules,
+  getNextPushSchedule,
+  parsePushOccurrenceId,
   PUSH_CATCHUP_GRACE_MS,
+  pushOccurrenceId,
 } from "./schedule";
-import type { PushSettings, PushWindow } from "./types";
+import {
+  DEFAULT_PUSH_TEMPLATE,
+  type PushSchedule,
+  type PushSettings,
+} from "./types";
 
-function windowAt(time: string, overrides: Partial<PushWindow> = {}): PushWindow {
+function schedule(
+  id: string,
+  cron: string,
+  overrides: Partial<PushSchedule> = {},
+): PushSchedule {
   return {
-    id: `w-${time}`,
-    time,
-    label: time,
-    weekdaysOnly: true,
+    id,
+    label: id,
+    enabled: true,
+    cron,
+    modelRefresh: "per-day",
+    useLiveQuotes: true,
     ...overrides,
   };
 }
 
-function settings(windows: PushWindow[]): PushSettings {
+function settings(schedules: PushSchedule[]): PushSettings {
   return {
     enabled: true,
     server: "https://api.day.app",
     deviceKey: "test-device-key",
-    windows,
+    schedules,
     modelRefresh: "per-day",
     useLiveQuotes: true,
+    template: { ...DEFAULT_PUSH_TEMPLATE },
   };
 }
 
-describe("push schedule", () => {
-  it("returns the earliest due window and fires it only once per day", () => {
-    const config = settings([windowAt("09:30"), windowAt("14:50")]);
-    const now = new Date("2026-11-09T15:00:00+08:00");
+describe("push schedules", () => {
+  it("returns every due schedule independently at the same minute", () => {
+    const config = settings([
+      schedule("workday", "30 9 * * 1-5"),
+      schedule("daily", "30 9 * * *"),
+    ]);
+    const now = new Date("2026-11-09T09:30:20+08:00");
 
-    const due = getDuePushWindow(config, now, [], now.getTime());
-    expect(due?.window.time).toBe("09:30");
-    expect(due?.windowId).toBe("2026-11-09@09:30");
+    const due = getDuePushSchedules(config, now, [], now.getTime());
+    expect(due).toHaveLength(2);
+    expect(due.map((item) => item.schedule.id)).toEqual(["workday", "daily"]);
+    expect(new Set(due.map((item) => item.occurrenceId)).size).toBe(2);
+  });
 
-    const second = getDuePushWindow(config, now, [due!.windowId], now.getTime());
-    expect(second?.window.time).toBe("14:50");
+  it("de-duplicates each schedule by its own occurrence id", () => {
+    const config = settings([
+      schedule("workday", "30 9 * * 1-5"),
+      schedule("daily", "30 9 * * *"),
+    ]);
+    const now = new Date("2026-11-09T09:30:20+08:00");
+    const due = getDuePushSchedules(config, now, [], now.getTime());
 
-    const none = getDuePushWindow(
+    const second = getDuePushSchedules(
       config,
       now,
-      [due!.windowId, second!.windowId],
+      [due[0].occurrenceId],
       now.getTime(),
     );
-    expect(none).toBeNull();
+    expect(second.map((item) => item.schedule.id)).toEqual(["daily"]);
+
+    const none = getDuePushSchedules(
+      config,
+      now,
+      due.map((item) => item.occurrenceId),
+      now.getTime(),
+    );
+    expect(none).toEqual([]);
   });
 
-  it("does not fire a window that has not arrived yet", () => {
-    const config = settings([windowAt("16:00")]);
-    const now = new Date("2026-11-09T15:00:00+08:00");
-    expect(getDuePushWindow(config, now, [])).toBeNull();
+  it("does not fire before the next Cron occurrence", () => {
+    const config = settings([schedule("daily", "30 9 * * *")]);
+    const now = new Date("2026-11-09T09:00:00+08:00");
+    expect(getDuePushSchedules(config, now, [], now.getTime())).toEqual([]);
   });
 
-  it("skips weekends for weekdays-only windows", () => {
-    const config = settings([windowAt("09:30")]);
-    const saturday = new Date("2026-11-07T10:00:00+08:00");
-    expect(getDuePushWindow(config, saturday, [], saturday.getTime())).toBeNull();
-
-    const everyDay = settings([windowAt("09:30", { weekdaysOnly: false })]);
-    expect(
-      getDuePushWindow(everyDay, saturday, [], saturday.getTime()),
-    ).not.toBeNull();
+  it("uses the latest occurrence for high-frequency schedules", () => {
+    const config = settings([schedule("quarter-hour", "*/15 * * * *")]);
+    const now = new Date("2026-11-09T10:07:00+08:00");
+    const due = getDuePushSchedules(config, now, [], now.getTime());
+    expect(due).toHaveLength(1);
+    expect(due[0].scheduledFor).toBe(
+      new Date("2026-11-09T10:00:00+08:00").toISOString(),
+    );
   });
 
-  it("does not backfill a window the app was not alive for", () => {
-    const config = settings([windowAt("09:30")]);
+  it("keeps workday and every-day schedules isolated on weekends", () => {
+    const config = settings([
+      schedule("workday", "30 9 * * 1-5"),
+      schedule("daily", "30 9 * * *"),
+    ]);
+    const saturday = new Date("2026-11-07T09:30:20+08:00");
+    const due = getDuePushSchedules(
+      config,
+      saturday,
+      [],
+      saturday.getTime(),
+    );
+    expect(due.map((item) => item.schedule.id)).toEqual(["daily"]);
+  });
+
+  it("does not backfill a missed occurrence when the app was not alive", () => {
+    const config = settings([schedule("workday", "30 9 * * 1-5")]);
     const scheduled = Date.parse("2026-11-09T09:30:00+08:00");
-    // 应用在窗口之后很久才启动：按用户选择不补发。
     const now = new Date("2026-11-09T15:00:00+08:00");
-    expect(getDuePushWindow(config, now, [], null)).toBeNull();
-    // 上一次存活时间早于窗口时刻，说明窗口时应用没在运行。
-    expect(
-      getDuePushWindow(config, now, [], scheduled - 1),
-    ).toBeNull();
+    expect(getDuePushSchedules(config, now, [], null)).toEqual([]);
+    expect(getDuePushSchedules(config, now, [], scheduled - 1)).toEqual([]);
   });
 
-  it("fires a window the app was alive for, even when the tick is late", () => {
-    const config = settings([windowAt("09:30")]);
+  it("fires an occurrence the app was alive for, even when the tick is late", () => {
+    const config = settings([schedule("workday", "30 9 * * 1-5")]);
     const scheduled = Date.parse("2026-11-09T09:30:00+08:00");
     const now = new Date("2026-11-09T09:45:00+08:00");
-    const due = getDuePushWindow(config, now, [], scheduled + 1);
-    expect(due?.windowId).toBe("2026-11-09@09:30");
+    const due = getDuePushSchedules(config, now, [], scheduled + 1);
+    expect(due[0]?.scheduledAtMs).toBe(scheduled);
   });
 
   it("tolerates scheduler jitter inside the catch-up grace period", () => {
-    const config = settings([windowAt("09:30")]);
+    const config = settings([schedule("workday", "30 9 * * 1-5")]);
     const scheduled = Date.parse("2026-11-09T09:30:00+08:00");
-    const now = new Date(scheduled + PUSH_CATCHUP_GRACE_MS - 1_000);
-    expect(getDuePushWindow(config, now, [], null)).not.toBeNull();
+    const within = new Date(scheduled + PUSH_CATCHUP_GRACE_MS - 1_000);
+    expect(getDuePushSchedules(config, within, [], null)).toHaveLength(1);
 
     const tooLate = new Date(scheduled + PUSH_CATCHUP_GRACE_MS + 1_000);
-    expect(getDuePushWindow(config, tooLate, [], null)).toBeNull();
+    expect(getDuePushSchedules(config, tooLate, [], null)).toEqual([]);
   });
 
-  it("returns nothing when pushing is disabled", () => {
-    const config = { ...settings([windowAt("09:30")]), enabled: false };
-    const now = new Date("2026-11-09T15:00:00+08:00");
-    expect(getDuePushWindow(config, now, [])).toBeNull();
-    expect(getNextPushWindow(config, now)).toBeNull();
+  it("ignores invalid or disabled schedules without affecting valid ones", () => {
+    const config = settings([
+      schedule("bad", "not a cron"),
+      schedule("paused", "30 9 * * *", { enabled: false }),
+      schedule("valid", "30 9 * * *"),
+    ]);
+    const now = new Date("2026-11-09T09:30:20+08:00");
+    const due = getDuePushSchedules(config, now, [], now.getTime());
+    expect(due.map((item) => item.schedule.id)).toEqual(["valid"]);
   });
 
-  it("finds the next upcoming window across days", () => {
-    const config = settings([windowAt("09:30"), windowAt("14:50")]);
+  it("returns nothing when the master switch is disabled", () => {
+    const config = {
+      ...settings([schedule("daily", "30 9 * * *")]),
+      enabled: false,
+    };
+    const now = new Date("2026-11-09T09:30:20+08:00");
+    expect(getDuePushSchedules(config, now, [])).toEqual([]);
+    expect(getNextPushSchedule(config, now)).toBeNull();
+  });
+
+  it("finds the earliest upcoming occurrence across all schedules", () => {
+    const config = settings([
+      schedule("morning", "30 9 * * 1-5"),
+      schedule("afternoon", "50 14 * * 1-5"),
+      schedule("hourly", "0 * * * *"),
+    ]);
     const morning = new Date("2026-11-09T08:00:00+08:00");
-    expect(getNextPushWindow(config, morning)?.window.time).toBe("09:30");
+    expect(getNextPushSchedule(config, morning)?.scheduledFor).toBe(
+      new Date("2026-11-09T09:00:00+08:00").toISOString(),
+    );
 
-    const afternoon = new Date("2026-11-09T10:00:00+08:00");
-    expect(getNextPushWindow(config, afternoon)?.window.time).toBe("14:50");
-
-    const evening = new Date("2026-11-09T23:00:00+08:00");
-    const next = getNextPushWindow(config, evening);
-    expect(next?.windowId).toBe("2026-11-10@09:30");
+    const justBeforeMorning = new Date("2026-11-09T09:15:00+08:00");
+    expect(
+      getNextPushSchedule(config, justBeforeMorning)?.schedule.id,
+    ).toBe("morning");
   });
 
-  it("skips weekends when looking for the next window", () => {
-    const config = settings([windowAt("09:30")]);
-    // 周五 23:00 → 下一个工作日是周一。
+  it("skips weekends when looking for the next workday occurrence", () => {
+    const config = settings([schedule("workday", "30 9 * * 1-5")]);
     const friday = new Date("2026-11-06T23:00:00+08:00");
-    expect(getNextPushWindow(config, friday)?.windowId).toBe("2026-11-09@09:30");
+    const next = getNextPushSchedule(config, friday);
+    expect(next?.scheduledFor).toBe(
+      new Date("2026-11-09T09:30:00+08:00").toISOString(),
+    );
+  });
+});
+
+describe("push occurrence ids", () => {
+  it("round-trips schedule id and epoch milliseconds", () => {
+    const at = Date.parse("2026-11-09T09:30:00+08:00");
+    const id = pushOccurrenceId("schedule-a", at);
+    expect(parsePushOccurrenceId(id)).toEqual({
+      scheduleId: "schedule-a",
+      scheduledAtMs: at,
+    });
+  });
+
+  it("rejects legacy or malformed ids", () => {
+    expect(parsePushOccurrenceId("2026-11-09@09:30")).toBeNull();
+    expect(parsePushOccurrenceId("manual-123")).toBeNull();
   });
 });
