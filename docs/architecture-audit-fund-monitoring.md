@@ -672,4 +672,35 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 
 ### 10.4 `.trellis/spec/` 补齐情况
 
-见下方"Phase 0 续"说明。
+`.trellis/spec/frontend/` 原本六个文件全是 Trellis 初始化模板（"To be filled"），Rust 层**完全没有** spec。现已全部按仓库真实代码填实，并新增 backend 层：
+
+| 文件 | 内容 |
+|------|------|
+| `frontend/index.md` | 导航 + 五条最容易违反的规则 |
+| `frontend/directory-structure.md` | 27 个业务子目录的模块形态、`src/<domain>/` 约定、命名规范 |
+| `frontend/component-guidelines.md` | 保留并扩充 Scroll Regions 全局规则、页面骨架、语义 token、五态要求、常见错误 |
+| `frontend/hook-guidelines.md` | 仓储型 hook 范式、DOM 事件同步、`now`/storage 注入 |
+| `frontend/state-management.md` | zustand vs 仓储的分工、persist 版本迁移规则、缓存契约 |
+| `frontend/type-safety.md` | 字面量联合、边界校验、领域不变量、禁止模式 |
+| `frontend/quality-guidelines.md` | 禁止/必需模式、**新增路由要改的 5 处硬编码断言**、评审清单 |
+| `frontend/testing-guidelines.md` | vitest node 环境、无 testing-library、fixture 复用、`e2e/tauri-mock.ts` 契约 |
+| `frontend/secrets-and-boundaries.md` | 密钥只存 localStorage、grep 兜底扫描、vendor 边界三层约束 |
+| `backend/index.md`（新增） | 后端分层图、依赖清单、velora 三 crate 不参与编译的事实 |
+| `backend/market-data.md`（新增） | HTTP 唯一出口、纯函数解析、fixture 录放、多源回退、分页、NAV-as-bar |
+| `backend/commands-and-errors.md`（新增） | command 薄封装、已注册命令清单、**中文错误前缀分类契约**、tracing |
+| `backend/process-and-scheduling.md`（新增） | 托盘常驻、开机自启、双通道触发、catch-up 策略、新增调度的 6 步 |
+| `backend/testing.md`（新增） | 三类 Rust 测试、fixture 规则、禁止网络/时钟 |
+
+`.trellis/tasks/00-bootstrap-guidelines` 已勾选完成并归档（`archive/2026-12/`）。
+注意 `.trellis/` 在 `.gitignore` 里，**这些 spec 只存在于本机，不会进 Git**。
+
+### 10.5 Phase 0 验证结果
+
+| 命令 | 结果 |
+|------|------|
+| `pnpm test` | ✅ 83 个测试文件 / 696 个用例全通过 |
+| `pnpm lint`（tsc --noEmit） | ✅ 通过 |
+| `pnpm build` | ✅ 30.77s 构建成功 |
+| `cargo test --lib` | ✅ 82 passed / 0 failed / 1 ignored（`live_check` 的联网用例） |
+
+> 环境说明：`cargo` 不在本机非交互 shell 的 PATH 里，需 `export PATH="$HOME/.cargo/bin:$PATH"` 后运行。
