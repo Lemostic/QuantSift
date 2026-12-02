@@ -32,10 +32,16 @@ localStorage（浏览器/WebView 本地存储），严禁进入 Git 仓库、提
 代码、文档、测试夹具、e2e mock、日志或任何被跟踪的文件。**
 
 - 每次提交前必须通过密钥扫描：
-  - 本仓库已配置 `core.hooksPath = .githooks`，pre-commit 钩子自动扫描
-    暂存文件（PowerShell 不可用时走 grep 兜底）；
   - `scripts/scan-secrets.ps1` 可手动运行：默认扫暂存区，`-All` 扫全树；
   - `build-windows.ps1` 打包流水线内置全树密钥扫描，命中即构建失败。
+  - **本仓库没有提交 pre-commit 钩子**：`.githooks/` 被 `.gitignore` 忽略，
+    `core.hooksPath` 也未配置，因此「提交前自动扫描」在干净克隆里**不成立**。
+    在没有 PowerShell 的机器上，提交前必须手动跑等价的 grep 兜底：
+
+    ```bash
+    git diff --cached --name-only | grep -v '^docs/' | xargs -r grep -InE \
+      'sk-[A-Za-z0-9_-]{16,}|tvly-[A-Za-z0-9_-]{16,}|Bearer[[:space:]]+[A-Za-z0-9._~+/=-]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|api[_-]?key[[:space:]]*[:=][[:space:]]*[A-Za-z0-9_-]{24,}'
+    ```
 - 密钥相关约定：
   - 测试只允许使用显式假密钥（如 `test-key` / `sk-test-...`），禁止把真实
     Key 粘贴进任何文件后再提交；
@@ -85,6 +91,18 @@ v1.2 additions:
 - `SelectionSessionStore` and `filterSelectionsByDimension`
 - shared screening page skeleton (`SmartScreenPage` / `SmartScreenProfile`)
   behind `/smart-stocks` and `/smart-funds`
+
+v1.3 additions:
+
+- `bark_push` (Rust command) and `sendBarkPush` / `buildBarkCommandRequest`
+- `parseCronExpression`, `nextCronOccurrence`, `previousCronOccurrence`
+  (Asia/Shanghai five-field cron)
+- `buildWindowBriefing`, `buildDailyBriefing` and `PushTemplateSettings`
+- `push_schedule_tick` (Rust command) plus the `quantsift://push-window-due`
+  and `quantsift://push-now` tray events
+- `LocalPushRepository` and `LocalAlertRepository` (outbox + push log)
+- `createSafeJsonStorage` (zustand persist storage that degrades safely when
+  `localStorage` is unavailable)
 
 Tests should describe behavior at these seams and use deterministic fixtures.
 Do not depend on live financial endpoints in the test suite.
@@ -145,27 +163,6 @@ requirement; do not consider work finished until the installer exists.
 - Use English conventional commit messages.
 - Preserve the MIT license and upstream Velora attribution.
 
-<!-- TRELLIS:START -->
-# Trellis Instructions
-
-These instructions are for AI assistants working in this project.
-
-This project is managed by Trellis. The working knowledge you need lives under `.trellis/`:
-
-- `.trellis/workflow.md` — development phases, when to create tasks, skill routing
-- `.trellis/spec/` — package- and layer-scoped coding guidelines (read before writing code in a given layer)
-- `.trellis/workspace/` — per-developer journals and session traces
-- `.trellis/tasks/` — active and archived tasks (PRDs, research, jsonl context)
-
-If a Trellis command is available on your platform (e.g. `/trellis:finish-work`, `/trellis:continue`), prefer it over manual steps. Not every platform exposes every command.
-
-If you're using Codex or another agent-capable tool, additional project-scoped helpers may live in:
-- `.agents/skills/` — reusable Trellis skills
-- `.codex/agents/` — optional custom subagents
-
-Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
-
-<!-- TRELLIS:END -->
 <!-- TRELLIS:START -->
 # Trellis Instructions
 

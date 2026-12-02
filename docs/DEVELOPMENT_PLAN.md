@@ -377,8 +377,6 @@ Acceptance criteria:
 - All unit tests, lint, production build, and e2e pass; installer
   packaged (standing requirement).
 
-## Later Slices
-
 ## Slice 16: Research Evidence Chain and Factor Lab (v1.0)
 
 Status: implemented as the first 1.0 vertical slice.
@@ -463,8 +461,9 @@ Acceptance criteria:
 
 ## Slice 17-24: Real-time Basis and Usability (v1.1.0)
 
-Status: planned (planning artifacts:
-`.trellis/tasks/09-19-v1-1-realtime-usability/`).
+Status: implemented (v1.1.0). The referenced planning task directory
+`.trellis/tasks/09-19-v1-1-realtime-usability/` is not present in this
+checkout; the slice was delivered through the v1.1.0 commits.
 
 Goal: make "real-time recommendation" actually real-time and honest about its
 basis, make signal accuracy measurable without letting it feed back into
@@ -600,8 +599,9 @@ re-litigate them:
 
 ## Slice 25-26: Smart Screening Verticals (v1.2.0)
 
-Status: implemented (v1.2.0; child tasks `09-25-v1-2-smart-stock-screen` and
-`09-25-v1-2-smart-fund-screen` delivered and integrated).
+Status: implemented (v1.2.0). The child task directories
+`09-25-v1-2-smart-stock-screen` and `09-25-v1-2-smart-fund-screen` are not
+present in this checkout; the slice was delivered through the v1.2.0 commits.
 
 Goal: extend QuantSift from analysing an owner-owned watchlist to discovering
 candidates across the whole market, with two two-stage screening pipelines —
@@ -707,3 +707,78 @@ re-litigate them:
 - **Installer versioning trailed child delivery by design.** Both child tasks
   shipped with 1.1.0 installers; the 1.2.0 bump happened once at this
   integration review so each commit stayed a single vertical feature.
+
+## Slice 27-29: Tray Residency, Autostart and Bark Daily Briefing (v1.3.0)
+
+Status: implemented (v1.3.0).
+
+Goal: let QuantSift keep working without the user looking at it, and deliver
+the day's research conclusions to the phone instead of waiting for a manual
+app open.
+
+- **Tray residency.** Closing the window hides it instead of exiting
+  (`src-tauri/src/tray.rs`); the tray menu exposes show window, push now and
+  quit. Scheduled work therefore survives the user closing the main window.
+- **Autostart.** `src-tauri/src/autostart.rs` wraps `tauri-plugin-autostart`
+  behind three Rust commands (`autostart_enable` / `autostart_disable` /
+  `autostart_status`) so the front end needs no second JS plugin dependency.
+- **Bark daily briefing.** `src/push/` owns the Bark client, a self-contained
+  Asia/Shanghai cron engine, the schedule editor, the template settings and
+  the daily briefing pipeline. The device key never reaches the Rust side as
+  persisted state: it is passed per call and only ever appears in the request
+  body, never in the URL. `src/alerts/` keeps its own single-instrument
+  reminder chain with dedupe keys and an outbox.
+
+Implementation notes:
+
+- **Two notification chains, two jobs.** `src/alerts/` is the event-shaped
+  chain (one instrument, dedupe key, outbox, manual retry); `src/push/` is the
+  schedule-shaped chain (a cron window produces one briefing for many
+  instruments). They are deliberately separate; the Bark transport is shared.
+- **Scheduling runs in two channels.** The web view polls every 30 seconds,
+  but a hidden web view is throttled, so the next due window is also handed
+  to Rust (`push_schedule_tick`), which sleeps and emits
+  `quantsift://push-window-due`. The Rust event is the authoritative trigger.
+- **Missed windows do not backfill.** A briefing only fires inside the
+  configured catch-up grace (2 minutes) and cap (6 hours); the last alive
+  timestamp decides whether the app was running at the window.
+
+## Slice 30+: Proactive Fund Monitoring (planned)
+
+Status: planned. The full analysis, the reuse/gap inventory and the phased
+plan live in `docs/architecture-audit-fund-monitoring.md`.
+
+Goal: turn QuantSift from a tool the user opens into one that watches a fund
+watchlist on the China A-share trading calendar, validates the data, scores
+the fund, decides on a buy-candidate signal, and pushes it to the phone —
+without ever placing an order.
+
+The program is delivered in eight phases, each ending with a green
+`pnpm test`, `pnpm lint` and `pnpm build` (plus `cargo test --lib` when Rust
+changes):
+
+1. Data quality governance and type layering (official NAV vs intraday
+   estimate vs index bar vs kline).
+2. Missing fund data in Rust: fund profile, tracking index, intraday
+   estimate, cumulative NAV.
+3. Analysis engine: trend / momentum / position / risk factors and a
+   configurable multi-factor score.
+4. An independent `BuySignalEvaluator` with six signal states and
+   configurable hard risk gates.
+5. Active scheduling: a real `ScanScheduler`, the 2027 trading calendar, and
+   a Rust-resident scheduler that survives a hidden web view.
+6. Bark hardening: retry with backoff, idempotency, cooldown, three message
+   templates and a deep link.
+7. The monitoring UI: a `/monitor` overview, a fund signal list, and the
+   scan / notification records behind a settings section.
+8. Strategy validation: forward-return horizons, benchmark comparison and
+   out-of-sample evaluation.
+
+Non-negotiable constraints carried into the program:
+
+- The UI and the strategy keep depending on `MarketDataProvider`; no vendor
+  endpoint is ever called from strategy code.
+- A data-quality failure must never produce a buy signal, and never produce
+  a push.
+- No automatic order placement, ever.
+- Recommendations remain research signals, not trading instructions.
