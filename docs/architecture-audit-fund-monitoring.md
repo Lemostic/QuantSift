@@ -656,10 +656,12 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 
 ### 10.2 仍待确认
 
-1. **LICENSE 的 Velora 归属**：AGENTS.md 要求 "Preserve the MIT license and upstream Velora attribution"，README 也写"保留原项目许可声明"，但 `LICENSE` 全文只有 `MIT License / Copyright (c) 2026 lemostic`，**没有任何 velora 署名**。补一句上游署名涉及法律文本，需要你确认上游仓库的准确信息与措辞形式后再改。
-2. **`buildRecommendation` 的错误语义变更**：Phase 1 要把「`bars.length < 21` 直接 throw」改成「返回带质量标记的结果」。它是 AGENTS.md 的公共接缝，影响 `src/cache/service.ts`、`src/ai/analysis.ts`、`src/backtest/engine.ts`、`src/screen/*` 多处调用点。是否接受这个破坏性变更，还是保留 throw 并由调用方先跑质量校验？
-3. **需求第七阶段（回测与样本外验证）是否本次一并交付**，还是前六阶段交付后另起一个任务？
-4. **交易日历 2027 的来源**：需要交易所公布的 2027 年休市安排。你是按官方公告补录，还是我按 2026 年的模式推算后由你核对？（推算有风险，需求也明确要求"如果无法确认交易日，不应盲目执行买入提醒扫描"。）
+1. **`buildRecommendation` 的错误语义变更**：Phase 1 要把「`bars.length < 21` 直接 throw」改成「返回带质量标记的结果」。它是 AGENTS.md 的公共接缝，影响 `src/cache/service.ts`、`src/ai/analysis.ts`、`src/backtest/engine.ts`、`src/screen/*` 多处调用点。是否接受这个破坏性变更，还是保留 throw 并由调用方先跑质量校验？
+2. **需求第七阶段（回测与样本外验证）是否本次一并交付**，还是前六阶段交付后另起一个任务？
+3. **交易日历 2027 的来源**：需要交易所公布的 2027 年休市安排。你是按官方公告补录，还是我按 2026 年的模式推算后由你核对？（推算有风险，需求也明确要求"如果无法确认交易日，不应盲目执行买入提醒扫描"。）
+
+> 结论（2026-12-03）：第 1 项保留 throw（`bars.length < 21` 是既有公共接缝的契约），质量标记改由调用方先跑 `validateBars` 得到；第 2 项已按推荐路线在 Phase 8 交付；第 3 项按交易所公布口径，未公布的月份返回 `published: false` 并且不推送买入提醒。
+
 
 ### 10.3 Phase 0 执行结果
 
@@ -688,14 +690,34 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 | Phase 8 | `b756a8b` | 前瞻收益分析、样本外切分、分批买入与基金费率分档 |
 
 验证状态：`pnpm test` 95 文件 / 818 用例全绿；`pnpm lint` 通过；`pnpm build` 通过；
-`cargo test --lib` 108 用例全绿；`pnpm test:e2e` 70 条全绿。
+`cargo test --lib` 110 用例全绿；`pnpm test:e2e` 70 条全绿。
 
-**两处未交付（需要本机之外的动作）**：
+**补交的两项（2026-12-03 晚）**：
 
-1. **Windows 安装包** —— 本机是 Linux，`pnpm tauri build` 的 Windows 产物需要
-   在 Windows 工作站上执行 `build-windows.cmd`。AGENTS.md 的「每次交付必须有
-   安装包」这条要求因此尚未闭环。
-2. **LICENSE 的 Velora 归属** —— 仍需确认上游的准确措辞后再改法律文本。
+| 项 | 提交 | 内容 |
+|---|---|---|
+| LICENSE 的 Velora 归属 | `2db574b` | MIT 条款原文不动，补上「Velora — upstream desktop shell」与「QuantSift」两行归属，README 承诺的署名回到法律文本里 |
+| F10 代码单元的行情标记 | `b70e184` | 见下方「实机发现的缺陷」 |
+
+**实机发现的缺陷（`b70e184`）**：F10 概况页的「基金代码」单元带行情标记
+（ETF 主代码是「（主代码）」，平台代销份额是「（前端）」）。原来的身份校验拿
+整个单元去比对基金代码，于是**每一只 ETF 的概况都被判成「代码不匹配」**。
+失败发生在 `market_get_tracking_index`，监控台于是如实显示「关联数据不足」，
+而 ETF 也就此丢掉指数环境 —— 那恰好是区分「强买入」和「普通买入」的那一项
+输入。改成只比对数字前缀后，校验（页面确实属于所问的那只基金）仍然成立，
+实机再跑：「沪深300ETF」显示「沪深300 · 站上 MA20」，而主动基金
+「易方达蓝筹精选混合A」如实显示「关联数据不足」。
+
+**安装包（2026-12-03 晚，本机 Linux）**：
+
+| 产物 | 路径 | 大小 |
+|---|---|---|
+| AppImage | `src-tauri/target/release/bundle/appimage/QuantSift_1.3.5_amd64.AppImage` | 88.24 MiB |
+| deb | `src-tauri/target/release/bundle/deb/QuantSift_1.3.5_amd64.deb` | 7.01 MiB |
+
+两者都已实机运行验证：装好的 AppImage 启动后打开 `/monitor`，拉真实行情跑出
+信号列表（沪深300ETF 51 分「不操作」+ 关联指数「沪深300 · 站上 MA20」，
+易方达蓝筹精选混合A 43 分「风险警告」）。
 
 **一处需求与数据源的实情**：场外基金的**盘中估值**没有可用来源了 ——
 东财的 `fundgz` 端点现在返回 404 页面，`fundmobapi` 也被拒。场外基金本身
