@@ -1,3 +1,4 @@
+import { BUY_SIGNAL_TYPES, type BuySignalType } from "@/signals/buy-signal";
 import { DEFAULT_ALERT_SETTINGS, type AlertJob, type AlertSettings } from "./types";
 
 export interface AlertStorageAdapter {
@@ -10,6 +11,17 @@ export interface AlertOutboxStore {
   getJob(jobId: string): Promise<AlertJob | null>;
   findByDedupeKey(dedupeKey: string): Promise<AlertJob | null>;
   saveJob(job: AlertJob): Promise<void>;
+  /**
+   * 冷却期用：找出同一标的 + 同一信号类型 + 同一策略版本、最近一次**已发送**
+   * 的任务（R33）。
+   *
+   * 可选实现：不支持冷却查询的存储退化为「只按去重键去重」。
+   */
+  findLatestSentBySignal?(
+    instrumentId: string,
+    signalType: string,
+    strategyVersion: string,
+  ): Promise<AlertJob | null>;
 }
 
 interface AlertDocument {
@@ -19,6 +31,19 @@ interface AlertDocument {
 }
 
 const STORAGE_KEY = "quantsift.alerts.v1";
+
+/**
+ * 一条任务的信号类型：买入信号优先，其次研究信号。
+ *
+ * 去重键与冷却期都按它算，所以同一个标的在同一天既出研究信号又出买入信号
+ * 时，两者的去重互不干扰。
+ */
+export function alertSignalType(candidate: {
+  buySignal?: string;
+  signal: string;
+}): string {
+  return candidate.buySignal ?? candidate.signal;
+}
 
 function cloneDefaultSettings(): AlertSettings {
   return structuredClone(DEFAULT_ALERT_SETTINGS);
@@ -46,6 +71,15 @@ function normalizeSettings(value: Partial<AlertSettings> | undefined): AlertSett
         1,
         Math.min(10, Number(value?.policy?.maxMessagesPerScan) || 1),
       ),
+      cooldownDays: Math.max(
+        0,
+        Math.min(30, Number(value?.policy?.cooldownDays ?? 1) || 0),
+      ),
+      buySignals: Array.isArray(value?.policy?.buySignals)
+        ? value.policy.buySignals.filter((signal): signal is BuySignalType =>
+            BUY_SIGNAL_TYPES.includes(signal as BuySignalType),
+          )
+        : [...DEFAULT_ALERT_SETTINGS.policy.buySignals],
     },
   };
 }
@@ -74,6 +108,27 @@ export class LocalAlertRepository implements AlertOutboxStore {
 
   async findByDedupeKey(dedupeKey: string): Promise<AlertJob | null> {
     return this.read().jobs.find((job) => job.dedupeKey === dedupeKey) ?? null;
+  }
+
+  async findLatestSentBySignal(
+    instrumentId: string,
+    signalType: string,
+    strategyVersion: string,
+  ): Promise<AlertJob | null> {
+    const matches = this.read().jobs.filter(
+      (job) =>
+        job.instrumentId === instrumentId &&
+        alertSignalType(job) === signalType &&
+        (job.strategyVersion ?? "") === strategyVersion &&
+        job.status === "sent",
+    );
+    if (matches.length === 0) return null;
+    return matches.reduce((latest, job) =>
+      Date.parse(job.sentAt ?? job.createdAt) >
+      Date.parse(latest.sentAt ?? latest.createdAt)
+        ? job
+        : latest,
+    );
   }
 
   async saveJob(job: AlertJob): Promise<void> {

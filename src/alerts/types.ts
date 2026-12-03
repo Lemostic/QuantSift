@@ -1,4 +1,5 @@
 import type { RecommendationSignal } from "@/quant/types";
+import type { BuySignalType } from "@/signals/buy-signal";
 
 export interface QuietHours {
   enabled: boolean;
@@ -12,6 +13,15 @@ export interface AlertPolicy {
   signals: RecommendationSignal[];
   quietHours: QuietHours;
   maxMessagesPerScan: number;
+  /**
+   * 冷却天数（R33）：同��标的 + 同一信号类型 + 同一策略版本在冷却期内
+   * 不再推送。0 表示不冷却。
+   */
+  cooldownDays: number;
+  /**
+   * 哪些买入信号要推送（R33）。为空表示不推送任何买入信号。
+   */
+  buySignals: BuySignalType[];
 }
 
 export interface AlertSettings {
@@ -22,6 +32,13 @@ export interface AlertCandidate {
   instrumentId: string;
   score: number;
   signal: RecommendationSignal;
+  /**
+   * 买入信号（R33）。研究信号走 `signal`，买入信号走这里；两者都存在时
+   * 以 `buySignal` 为准（去重键与冷却期都按它算）。
+   */
+  buySignal?: BuySignalType;
+  /** 策略版本：进入去重键与冷却期，改策略时必须递增。 */
+  strategyVersion?: string;
   message: string;
   marketDate: string;
   provider: string;
@@ -66,5 +83,7 @@ export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
       end: "08:00",
     },
     maxMessagesPerScan: 3,
+    cooldownDays: 1,
+    buySignals: ["STRONG_BUY_CANDIDATE", "BUY_CANDIDATE", "RISK_WARNING"],
   },
 };

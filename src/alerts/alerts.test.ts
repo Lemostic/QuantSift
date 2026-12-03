@@ -50,6 +50,26 @@ class MemoryOutbox implements AlertOutboxStore {
   async findByDedupeKey(dedupeKey: string) {
     return this.jobs.find((job) => job.dedupeKey === dedupeKey) ?? null;
   }
+  async findLatestSentBySignal(
+    instrumentId: string,
+    signalType: string,
+    strategyVersion: string,
+  ) {
+    const matches = this.jobs.filter(
+      (job) =>
+        job.instrumentId === instrumentId &&
+        (job.buySignal ?? job.signal) === signalType &&
+        (job.strategyVersion ?? "") === strategyVersion &&
+        job.status === "sent",
+    );
+    if (matches.length === 0) return null;
+    return matches.reduce((latest, job) =>
+      Date.parse(job.sentAt ?? job.createdAt) >
+      Date.parse(latest.sentAt ?? latest.createdAt)
+        ? job
+        : latest,
+    );
+  }
   async saveJob(job: AlertJob) {
     const index = this.jobs.findIndex((item) => item.id === job.id);
     if (index === -1) this.jobs.unshift(job);
@@ -169,7 +189,7 @@ describe("AlertDispatcher transition dedupe", () => {
 
     expect(outbox.jobs).toHaveLength(1);
     expect(outbox.jobs[0].dedupeKey).toBe(
-      "CN:600001:2026-08-11:buy_watch:initial",
+      "CN:600001:2026-08-11:buy_watch::initial",
     );
   });
 
@@ -185,7 +205,7 @@ describe("AlertDispatcher transition dedupe", () => {
     );
 
     expect(outbox.jobs).toHaveLength(1);
-    expect(outbox.jobs[0].dedupeKey).toBe("CN:600001:2026-08-11:hold:initial");
+    expect(outbox.jobs[0].dedupeKey).toBe("CN:600001:2026-08-11:hold::initial");
   });
 
   it("creates a new job when the conclusion flips, and only once", async () => {
@@ -206,8 +226,8 @@ describe("AlertDispatcher transition dedupe", () => {
 
     expect(outbox.jobs).toHaveLength(2);
     expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
-      "CN:600001:2026-08-11:buy_watch:flip:hold>buy_watch",
-      "CN:600001:2026-08-11:hold:initial",
+      "CN:600001:2026-08-11:buy_watch::flip:hold>buy_watch",
+      "CN:600001:2026-08-11:hold::initial",
     ]);
   });
 
@@ -223,9 +243,77 @@ describe("AlertDispatcher transition dedupe", () => {
     );
 
     expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
-      "CN:600001:2026-08-11:buy_watch:flip:hold>buy_watch",
-      "CN:600001:2026-08-11:buy_watch:initial",
+      "CN:600001:2026-08-11:buy_watch::flip:hold>buy_watch",
+      "CN:600001:2026-08-11:buy_watch::initial",
     ]);
+  });
+
+  it("keeps the same signal quiet during the cooldown window", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.dispatchDue();
+
+    // 冷却期内换一个交易日，同一信号不再提醒。
+    const nextDay = alerts("buy_watch").map((candidate) => ({
+      ...candidate,
+      marketDate: "2026-08-12",
+    }));
+    await dispatcher.enqueueForScan("scan-2", "Bark", nextDay, {
+      cooldownDays: 3,
+    });
+
+    expect(outbox.jobs).toHaveLength(1);
+  });
+
+  it("allows the same signal again once the cooldown has passed", async () => {
+    const outbox = new MemoryOutbox();
+    // 时钟往前推：冷却期按「上次发送的时刻」算，不是按行情日期。
+    let clock = new Date("2026-08-11T16:00:00+08:00");
+    const dispatcher = new AlertDispatcher(
+      outbox,
+      new RecordingGateway(),
+      () => clock,
+      (() => {
+        let index = 0;
+        return () => `job-${(index += 1)}`;
+      })(),
+    );
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.dispatchDue();
+
+    const later = alerts("buy_watch").map((candidate) => ({
+      ...candidate,
+      marketDate: "2026-08-20",
+    }));
+    // 冷却期内仍然不提醒。
+    await dispatcher.enqueueForScan("scan-2", "Bark", later, { cooldownDays: 3 });
+    expect(outbox.jobs).toHaveLength(1);
+
+    // 冷却期过后再提醒一次。
+    clock = new Date("2026-08-20T16:00:00+08:00");
+    await dispatcher.enqueueForScan("scan-3", "Bark", later, { cooldownDays: 3 });
+    expect(outbox.jobs).toHaveLength(2);
+  });
+
+  it("separates buy signals from research signals in the dedupe key", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", [
+      { ...alerts("buy_watch")[0], buySignal: "BUY_CANDIDATE", strategyVersion: "v1.0.0" },
+    ]);
+    await dispatcher.enqueueForScan("scan-2", "Bark", [
+      { ...alerts("buy_watch")[0], strategyVersion: "v1.0.0" },
+    ]);
+
+    // 买入信号与研究信号是两条独立的提醒，不会互相顶掉。
+    expect(outbox.jobs).toHaveLength(2);
+    const keys = outbox.jobs.map((job) => job.dedupeKey);
+    expect(keys.some((key) => key.includes("BUY_CANDIDATE"))).toBe(true);
+    expect(keys.some((key) => key.includes(":buy_watch:"))).toBe(true);
   });
 
   it("records the transition on the alert candidate", () => {
@@ -247,7 +335,7 @@ describe("AlertDispatcher transition dedupe", () => {
 
     expect(outbox.jobs).toHaveLength(2);
     expect(outbox.jobs[0].dedupeKey).toBe(
-      "CN:600001:2026-08-11:hold:test:2",
+      "CN:600001:2026-08-11:hold::test:2",
     );
   });
 });

@@ -10,12 +10,22 @@ export interface BarkSendPayload {
   group?: string;
   level?: string;
   isCritical?: boolean;
+  /** 点击通知后打开的链接（自定义 scheme 走深链）。 */
+  url?: string;
+  /** 提示音。 */
+  sound?: string;
+  /** 幂等键：同一次推送的重试携带同一个键。 */
+  idempotencyKey?: string;
 }
 
 export interface BarkSendResult {
   ok: boolean;
   code: number;
   message: string;
+  /** 实际尝试次数（Rust 侧重试后的结果）。 */
+  attempts?: number;
+  /** 请求可能已送达，再次推送可能造成重复。 */
+  deliveredMaybe?: boolean;
 }
 
 /** 与 Rust `BarkPushRequest` 对齐的 camelCase 命令参数。 */
@@ -27,6 +37,9 @@ export interface BarkCommandRequest {
   group: string | null;
   level: string | null;
   isCritical: boolean | null;
+  url: string | null;
+  sound: string | null;
+  idempotencyKey: string | null;
 }
 
 export function buildBarkCommandRequest(
@@ -40,6 +53,9 @@ export function buildBarkCommandRequest(
     group: payload.group?.trim() || null,
     level: payload.level?.trim() || null,
     isCritical: payload.isCritical ?? null,
+    url: payload.url?.trim() || null,
+    sound: payload.sound?.trim() || null,
+    idempotencyKey: payload.idempotencyKey?.trim() || null,
   };
 }
 
@@ -70,6 +86,8 @@ export async function sendBarkPush(
         typeof parsed?.message === "string" && parsed.message.length > 0
           ? parsed.message
           : "Bark 已接受推送",
+      attempts: typeof parsed?.attempts === "number" ? parsed.attempts : undefined,
+      deliveredMaybe: parsed?.deliveredMaybe === true,
     };
   } catch (cause) {
     throw normalizeError(cause);

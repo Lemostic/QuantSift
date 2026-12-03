@@ -44,7 +44,10 @@
     ],
     "windows": {
       "nsis": {
-        "languages": ["SimpChinese", "English"],
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "customLanguageFiles": {
           "SimpChinese": "nsis/SimpChinese.nsh"
@@ -61,6 +64,15 @@
           "width": 660,
           "height": 400
         }
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "quantsift"
+        ]
       }
     }
   }

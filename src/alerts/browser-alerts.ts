@@ -59,7 +59,9 @@ export async function processCompletedScanAlerts(
     policy: settings.policy,
     previousSignalFor: options.previousSignalFor,
   });
-  await dispatcher.enqueueForScan(run.id, "Bark", candidates);
+  await dispatcher.enqueueForScan(run.id, "Bark", candidates, {
+    cooldownDays: settings.policy.cooldownDays,
+  });
   if (canDispatch(pushSettings)) await dispatcher.dispatchDue();
   announceAlertChange();
 }

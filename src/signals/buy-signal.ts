@@ -28,6 +28,16 @@ export type BuySignalType =
   | "RISK_WARNING"
   | "DATA_INVALID";
 
+/** 六档信号的字面量清单（用于持久化时的白名单校验）。 */
+export const BUY_SIGNAL_TYPES: readonly BuySignalType[] = [
+  "STRONG_BUY_CANDIDATE",
+  "BUY_CANDIDATE",
+  "WATCH",
+  "HOLD",
+  "RISK_WARNING",
+  "DATA_INVALID",
+];
+
 export const BUY_SIGNAL_LABELS: Record<BuySignalType, string> = {
   STRONG_BUY_CANDIDATE: "强买入候选",
   BUY_CANDIDATE: "买入候选",

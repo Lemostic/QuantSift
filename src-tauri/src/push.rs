@@ -17,9 +17,16 @@ pub const DEFAULT_BARK_SERVER: &str = "https://api.day.app";
 const BARK_TIMEOUT: Duration = Duration::from_secs(20);
 const BARK_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_ERROR_BODY: usize = 200;
+/// 最大尝试次数（含首次）。网络抖动重试 3 次足够，再多只会拖长失败反馈。
+const MAX_ATTEMPTS: u32 = 3;
+/// 退避基数：第 n 次重试等待 base * 2^(n-1)。
+const RETRY_BACKOFF: Duration = Duration::from_millis(500);
 
 /// 推送请求参数。前端每次调用都带上完整配置，Rust 不保存任何状态。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// `Debug` 是**手写**的：`device_key` 是密钥，任何一次 `{:?}` 打印都会把它
+/// 写进日志，所以这里只输出脱敏后的内容。
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BarkPushRequest {
     pub device_key: String,
@@ -32,6 +39,33 @@ pub struct BarkPushRequest {
     pub level: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_critical: Option<bool>,
+    /// 点击通知后打开的链接（自定义 scheme 走深链）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// 提示音。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<String>,
+    /// 幂等键：同一次推送的重试携带同一个键，便于服务端去重，也让日志能
+    /// 把几次尝试串起来。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+}
+
+impl std::fmt::Debug for BarkPushRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BarkPushRequest")
+            .field("device_key", &"<redacted>")
+            .field("server", &self.server)
+            .field("title", &self.title)
+            .field("group", &self.group)
+            .field("level", &self.level)
+            .field("is_critical", &self.is_critical)
+            .field("url", &self.url)
+            .field("sound", &self.sound)
+            .field("idempotency_key", &self.idempotency_key)
+            .finish()
+    }
 }
 
 /// 推送结果。`ok` 表示 Bark 明确接受（code 200）。
@@ -41,6 +75,10 @@ pub struct BarkPushResult {
     pub ok: bool,
     pub code: i64,
     pub message: String,
+    /// 实际尝试次数。
+    pub attempts: u32,
+    /// 请求**可能**已经送达（读响应超时等），再次推送可能造成重复。
+    pub delivered_maybe: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -119,11 +157,49 @@ pub fn build_push_payload(
             serde_json::Value::Bool(is_critical),
         );
     }
+    for (key, value) in [
+        ("url", request.url.as_ref()),
+        ("sound", request.sound.as_ref()),
+        ("idempotency_key", request.idempotency_key.as_ref()),
+    ] {
+        if let Some(value) = value {
+            let value = value.trim();
+            if !value.is_empty() {
+                payload.insert(key.to_string(), serde_json::Value::String(value.to_string()));
+            }
+        }
+    }
 
     Ok((url, serde_json::Value::Object(payload).to_string()))
 }
 
+/// 一次尝试的结果分类。
+enum AttemptOutcome {
+    /// 服务端明确拒绝（4xx）：重试没有意义。
+    Rejected(String),
+    /// 连接失败：请求根本没送达，可以安全重试。
+    NotDelivered(String),
+    /// 请求可能已送达，但响应没拿到：重试可能造成重复。
+    MaybeDelivered(String),
+    /// 成功。
+    Delivered(BarkPushResult),
+}
+
+/// 判定 HTTP 状态码属于哪一类。
+fn classify_status(status: reqwest::StatusCode, body: &str) -> AttemptOutcome {
+    let snippet: String = body.chars().take(MAX_ERROR_BODY).collect();
+    if status.is_server_error() {
+        AttemptOutcome::NotDelivered(format!("Bark 返回 HTTP {status}：{snippet}"))
+    } else {
+        AttemptOutcome::Rejected(format!("Bark 返回 HTTP {status}：{snippet}"))
+    }
+}
+
 /// 发送一条 Bark 推送。设备密钥只在本函数作用域内出现，不写日志。
+///
+/// 失败会按分类重试：**连接失败**（确定没送达）与 **5xx** 可以安全重试；
+/// **4xx** 是服务端明确拒绝，不重试；**读响应失败**说明请求可能已经送达，
+/// 只再试一次并把 `delivered_maybe` 标记透出，避免盲目重发造成重复消息。
 #[tauri::command]
 pub async fn bark_push(request: BarkPushRequest) -> Result<BarkPushResult, String> {
     let (url, body) = build_push_payload(&request)?;
@@ -133,41 +209,92 @@ pub async fn bark_push(request: BarkPushRequest) -> Result<BarkPushResult, Strin
         .build()
         .map_err(|cause| format!("Bark 客户端初始化失败：{cause}"))?;
 
-    let response = client
-        .post(&url)
-        .header("Content-Type", "application/json; charset=utf-8")
-        .body(body)
-        .send()
-        .await
-        .map_err(|cause| format!("Bark 请求失败：{cause}"))?;
+    let mut attempts = 0;
+    let mut last_error = String::new();
+    let mut delivered_maybe = false;
 
-    let status = response.status();
-    let text = response
-        .text()
-        .await
-        .map_err(|cause| format!("Bark 响应读取失败：{cause}"))?;
+    while attempts < MAX_ATTEMPTS {
+        attempts += 1;
+        let outcome = match client
+            .post(&url)
+            .header("Content-Type", "application/json; charset=utf-8")
+            .body(body.clone())
+            .send()
+            .await
+        {
+            Ok(response) => {
+                let status = response.status();
+                match response.text().await {
+                    Ok(text) => {
+                        if !status.is_success() {
+                            classify_status(status, &text)
+                        } else {
+                            match serde_json::from_str::<BarkApiResponse>(&text) {
+                                Ok(api) => AttemptOutcome::Delivered(BarkPushResult {
+                                    ok: api.code == 200,
+                                    code: api.code,
+                                    message: if api.message.trim().is_empty() {
+                                        "Bark 已接受推送".to_string()
+                                    } else {
+                                        api.message
+                                    },
+                                    attempts,
+                                    delivered_maybe: false,
+                                }),
+                                Err(_) => AttemptOutcome::Delivered(BarkPushResult {
+                                    ok: true,
+                                    code: 200,
+                                    message: "Bark 已接受推送（响应非 JSON）".to_string(),
+                                    attempts,
+                                    delivered_maybe: false,
+                                }),
+                            }
+                        }
+                    }
+                    Err(cause) => AttemptOutcome::MaybeDelivered(format!(
+                        "Bark 响应读取失败：{cause}"
+                    )),
+                }
+            }
+            Err(cause) => {
+                // 连接类错误说明请求没送达；超时则可能已送达。
+                let message = format!("Bark 请求失败：{cause}");
+                if cause.is_timeout() {
+                    AttemptOutcome::MaybeDelivered(message)
+                } else if cause.is_connect() {
+                    AttemptOutcome::NotDelivered(message)
+                } else {
+                    AttemptOutcome::NotDelivered(message)
+                }
+            }
+        };
 
-    if !status.is_success() {
-        let snippet: String = text.chars().take(MAX_ERROR_BODY).collect();
-        return Err(format!("Bark 返回 HTTP {status}：{snippet}"));
+        match outcome {
+            AttemptOutcome::Delivered(result) => return Ok(result),
+            AttemptOutcome::Rejected(message) => return Err(message),
+            AttemptOutcome::NotDelivered(message) => {
+                last_error = message;
+            }
+            AttemptOutcome::MaybeDelivered(message) => {
+                // 可能已送达：只再试一次，幂等键不变。
+                delivered_maybe = true;
+                last_error = message;
+                if attempts >= MAX_ATTEMPTS - 1 {
+                    break;
+                }
+            }
+        }
+
+        if attempts < MAX_ATTEMPTS {
+            let delay = RETRY_BACKOFF * 2u32.pow(attempts - 1);
+            tokio::time::sleep(delay).await;
+        }
     }
 
-    match serde_json::from_str::<BarkApiResponse>(&text) {
-        Ok(api) => Ok(BarkPushResult {
-            ok: api.code == 200,
-            code: api.code,
-            message: if api.message.trim().is_empty() {
-                "Bark 已接受推送".to_string()
-            } else {
-                api.message
-            },
-        }),
-        Err(_) => Ok(BarkPushResult {
-            ok: true,
-            code: 200,
-            message: "Bark 已接受推送（响应非 JSON）".to_string(),
-        }),
+    if delivered_maybe {
+        return Err(format!("{last_error}（请求可能已送达，重试可能造成重复）"));
     }
+    Err(last_error)
 }
 
 /// 安排一次到点触发：到达 `due_at_ms`（Unix 毫秒）时向前端广播
@@ -209,7 +336,33 @@ mod tests {
             group: Some("QuantSift".to_string()),
             level: Some("active".to_string()),
             is_critical: Some(false),
+            url: None,
+            sound: None,
+            idempotency_key: None,
         }
+    }
+
+    #[test]
+    fn never_exposes_the_device_key_in_debug_output() {
+        let rendered = format!("{:?}", request("https://api.day.app", "super-secret-key"));
+        assert!(!rendered.contains("super-secret-key"));
+        assert!(rendered.contains("<redacted>"));
+    }
+
+    #[test]
+    fn carries_the_deep_link_sound_and_idempotency_key_in_the_body() {
+        let mut payload_request = request("https://api.day.app", "k");
+        payload_request.url = Some("quantsift://fund/CN:012734".to_string());
+        payload_request.sound = Some("bell".to_string());
+        payload_request.idempotency_key = Some("event-123".to_string());
+
+        let (url, body) = build_push_payload(&payload_request).expect("payload builds");
+        assert!(url.ends_with("/push"));
+        assert!(body.contains("quantsift://fund/CN:012734"));
+        assert!(body.contains("bell"));
+        assert!(body.contains("event-123"));
+        // 密钥仍然只出现在请求体里，不进 URL。
+        assert!(!url.contains("k"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import type { AlertCandidate, AlertJob } from "./types";
 import type { AlertGateway } from "./gateways";
-import type { AlertOutboxStore } from "./repository";
+import { alertSignalType, type AlertOutboxStore } from "./repository";
 
 /**
  * 状态转移片段：同一交易日内同一结论只提醒一次，只有方向翻转
@@ -14,9 +14,30 @@ function alertTransition(candidate: AlertCandidate): string {
     : "initial";
 }
 
-/** 去重键：标的 + 交易日 + 方向 + 状态转移。 */
+/**
+ * 去重键：标的 + 交易日 + 信号类型 + 策略版本 + 状态转移（R33）。
+ *
+ * 信号类型取买入信号优先、研究信号其次 —— 两套信号词汇互不干扰。
+ * 策略版本进入键里：改了策略就应该重新提醒一次。
+ */
 export function alertDedupeKey(candidate: AlertCandidate): string {
-  return `${candidate.instrumentId}:${candidate.marketDate}:${candidate.signal}:${alertTransition(candidate)}`;
+  return `${candidate.instrumentId}:${candidate.marketDate}:${alertSignalType(candidate)}:${candidate.strategyVersion ?? ""}:${alertTransition(candidate)}`;
+}
+
+/** 冷却期内的天数差。 */
+function daysBetween(fromIso: string, toIso: string): number {
+  const from = Date.parse(fromIso);
+  const to = Date.parse(toIso);
+  if (Number.isNaN(from) || Number.isNaN(to)) return Number.POSITIVE_INFINITY;
+  return (to - from) / 86_400_000;
+}
+
+export interface EnqueueOptions {
+  /**
+   * 冷却天数：同标的 + 同信号类型 + 同策略版本在冷却期内不再推送。
+   * 0 表示不冷却。
+   */
+  cooldownDays?: number;
 }
 
 export class AlertDispatcher {
@@ -31,11 +52,26 @@ export class AlertDispatcher {
     scanId: string,
     recipient: string,
     candidates: AlertCandidate[],
+    options: EnqueueOptions = {},
   ): Promise<AlertJob[]> {
     const created: AlertJob[] = [];
+    const cooldownDays = Math.max(0, options.cooldownDays ?? 0);
     for (const candidate of candidates) {
       const dedupeKey = alertDedupeKey(candidate);
       if (await this.store.findByDedupeKey(dedupeKey)) continue;
+      if (cooldownDays > 0 && this.store.findLatestSentBySignal) {
+        const previous = await this.store.findLatestSentBySignal(
+          candidate.instrumentId,
+          alertSignalType(candidate),
+          candidate.strategyVersion ?? "",
+        );
+        if (previous) {
+          const sentAt = previous.sentAt ?? previous.createdAt;
+          if (daysBetween(sentAt, this.now().toISOString()) < cooldownDays) {
+            continue;
+          }
+        }
+      }
 
       const job: AlertJob = {
         ...candidate,

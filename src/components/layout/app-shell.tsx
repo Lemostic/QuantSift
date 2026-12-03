@@ -15,6 +15,11 @@ import {
   refreshScanTradingCalendar,
   useAutomaticScan,
 } from "@/scans/use-scan-center";
+import {
+  instrumentFromDeepLink,
+  readLaunchDeepLink,
+  subscribeDeepLinks,
+} from "@/lib/deep-link";
 import { useAutomaticAlertDispatch } from "@/alerts/use-alert-center";
 import { useIntelligentAutoScan } from "@/ai/use-analysis-center";
 import { usePushCenter } from "@/push/use-push-center";
@@ -58,6 +63,23 @@ export function AppShell() {
       .then(setAppInfo)
       .catch((err) => setBackendError(String(err)));
   }, []);
+
+  /**
+   * 自定义 scheme 深链（R33）：Bark 通知里带 `quantsift://fund/<id>`，
+   * 点击后跳到该标的的分析页。冷启动（应用就是被深链拉起来的）也会处理。
+   */
+  useEffect(() => {
+    const openInstrument = (url: string) => {
+      const instrumentId = instrumentFromDeepLink(url);
+      if (!instrumentId) return;
+      navigate(`/intelligence?instrument=${encodeURIComponent(instrumentId)}`);
+    };
+    const unsubscribe = subscribeDeepLinks(openInstrument);
+    void readLaunchDeepLink().then((url) => {
+      if (url) openInstrument(url);
+    });
+    return unsubscribe;
+  }, [navigate]);
 
   /**
    * 启动时刷新交易所交易日历（R32）。
