@@ -1,4 +1,5 @@
 import { DEFAULT_BUY_SIGNAL_CONFIG } from "@/signals/buy-signal";
+import { getMarketDb } from "@/data/market-db";
 import type { MonitorRunResult } from "./monitoring-service";
 
 /**
@@ -96,6 +97,50 @@ function normalizeSettings(value: Partial<MonitorSettings> | undefined): Monitor
   };
 }
 
+/**
+ * 把一次监控运行写进数据库：分析结果与信号历史两张表。
+ *
+ * 写库失败**不影响** localStorage 里的记录 —— 两条落点各自独立。
+ */
+async function persistRunToDatabase(run: MonitorRunResult): Promise<void> {
+  try {
+    const db = getMarketDb();
+    for (const result of run.results) {
+      const { decision } = result;
+      await db.analysisResultUpsert({
+        fundCode: result.instrumentId,
+        analysisDate: run.marketDate,
+        marketDate: decision.marketDate,
+        signalType: decision.signal,
+        score: decision.score,
+        reasons: JSON.stringify(decision.reasons),
+        risks: JSON.stringify(decision.risks),
+        factorScores: JSON.stringify(decision.factorScores),
+        dataQuality: JSON.stringify(decision.dataQuality),
+        strategyVersion: decision.strategyVersion,
+        referencePrice: decision.referencePrice,
+        suggestedAction: decision.suggestedAction,
+        provider: null,
+        analysisTime: decision.analysisTime,
+      });
+      await db.signalHistoryUpsert({
+        fundCode: result.instrumentId,
+        tradeDate: decision.marketDate,
+        signalType: decision.signal,
+        strategyVersion: decision.strategyVersion,
+        score: decision.score,
+        transition: null,
+        notified: false,
+        notifiedAt: null,
+        createdAt: decision.analysisTime,
+        updatedAt: decision.analysisTime,
+      });
+    }
+  } catch {
+    // 数据库不可用（浏览器 e2e / 没有 Rust 桥）：跳过即可。
+  }
+}
+
 export class LocalMonitorRepository {
   constructor(
     private readonly storage: MonitorStorageAdapter,
@@ -115,6 +160,8 @@ export class LocalMonitorRepository {
   }
 
   async saveRun(run: MonitorRunResult): Promise<void> {
+    // 先落库（尽力而为）：数据库不可用时静默跳过，localStorage 仍然是落点。
+    await persistRunToDatabase(run);
     const document = this.read();
     const summary: MonitorRunSummary = {
       runId: run.runId,

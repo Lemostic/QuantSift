@@ -565,6 +565,29 @@ export async function installTauriMock(
               dataType: "index_bar",
             }));
           }
+          // 本地数据库（R35）：浏览器里没有真实 SQLite，这里给一个内存替身，
+          // 让监控台与历史导入走完整的数据库路径。
+          if (cmd === "db_status") {
+            return {
+              schemaVersion: 1,
+              expectedVersion: 1,
+              counts: [],
+              path: ":memory:",
+            };
+          }
+          if (cmd.startsWith("db_") && cmd.endsWith("_list")) {
+            return [];
+          }
+          if (cmd.startsWith("db_") && cmd.endsWith("_range")) {
+            return [];
+          }
+          if (cmd === "db_nav_upsert" || cmd === "db_estimate_upsert" || cmd === "db_index_bar_upsert") {
+            const rows = (args?.rows ?? []) as unknown[];
+            return rows.length;
+          }
+          if (cmd.startsWith("db_")) {
+            return null;
+          }
           if (cmd === "llm_chat_completion") {
             const provider = (args?.provider ?? {}) as { id?: string };
             const messages = (args?.messages ?? []) as Array<{

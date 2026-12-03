@@ -20,6 +20,7 @@ import {
   readLaunchDeepLink,
   subscribeDeepLinks,
 } from "@/lib/deep-link";
+import { runStartupImport } from "@/data/startup-import";
 import { useAutomaticAlertDispatch } from "@/alerts/use-alert-center";
 import { useIntelligentAutoScan } from "@/ai/use-analysis-center";
 import { usePushCenter } from "@/push/use-push-center";
@@ -80,6 +81,14 @@ export function AppShell() {
     });
     return unsubscribe;
   }, [navigate]);
+
+  /**
+   * 启动时把 localStorage 里的历史导入本地数据库（R35）。导入失败不影响
+   * 应用启动 —— 数据库只是更耐久的落点。
+   */
+  useEffect(() => {
+    void runStartupImport().catch(() => undefined);
+  }, []);
 
   /**
    * 启动时刷新交易所交易日历（R32）。

@@ -2,11 +2,13 @@
 
 mod ai;
 mod autostart;
+mod db;
 mod market;
 mod push;
 mod tray;
 
 use serde::Serialize;
+use tauri::Manager;
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Serialize, Clone)]
@@ -113,10 +115,32 @@ pub fn run() {
             push::push_schedule_tick,
             autostart::autostart_enable,
             autostart::autostart_disable,
-            autostart::autostart_status
+            autostart::autostart_status,
+            db::db_status,
+            db::db_fund_info_upsert,
+            db::db_fund_info_list,
+            db::db_nav_upsert,
+            db::db_nav_range,
+            db::db_estimate_upsert,
+            db::db_index_bar_upsert,
+            db::db_index_bar_range,
+            db::db_scan_history_upsert,
+            db::db_scan_history_list,
+            db::db_analysis_result_upsert,
+            db::db_analysis_result_list,
+            db::db_signal_history_upsert,
+            db::db_signal_history_list,
+            db::db_notification_upsert,
+            db::db_notification_list,
+            db::db_scheduler_config_get,
+            db::db_scheduler_config_set
         ])
         .setup(|app| {
             tray::build_tray(app.handle())?;
+            // 本地数据库：打开并迁移到最新 schema（R35）。
+            let path = db::database_path(app.handle())?;
+            let connection = db::store::open(std::path::Path::new(&path))?;
+            app.manage(db::DatabaseState(tokio::sync::Mutex::new(connection)));
             Ok(())
         })
         .on_window_event(|window, event| {
