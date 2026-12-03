@@ -12,6 +12,7 @@ import {
   type BacktestPoint,
   type BacktestResult,
   type BacktestTrade,
+  type RedemptionFeeTier,
 } from "./types";
 
 export class BacktestConfigError extends Error {
@@ -34,6 +35,30 @@ interface Position {
   entryPrice: number;
   shares: number;
   invested: number;
+  /** 每一批的成交明细（分批买入）。 */
+  tranches: Array<{ date: string; price: number; shares: number }>;
+  /** 还没买到的批次数。 */
+  pendingTranches: number;
+  /** 每一批的预算（首笔成交后固定下来，后续批次按同样的额度买）。 */
+  trancheBudget: number;
+  /** 买入侧已支付的费用合计（佣金 + 申购费）。 */
+  entryFees: number;
+}
+
+/**
+ * 赎回费率（%）：按持有天数匹配第一档不满的费率。
+ *
+ * 档位按持有天数从短到长给出；持有越久费率越低（这正是基金销售规则的形状）。
+ * 没有分档时返回 0。
+ */
+function redemptionFeeRate(
+  tiers: RedemptionFeeTier[],
+  holdingDays: number,
+): number {
+  for (const tier of tiers) {
+    if (holdingDays < tier.holdingDays) return tier.rate;
+  }
+  return 0;
 }
 
 function round(value: number, digits = 2): number {
@@ -128,12 +153,19 @@ export function runBacktest(
     );
     const stampDuty =
       instrument.kind === "stock" ? gross * resolved.stampDutyRate : 0;
-    const netProceeds = gross - commission - stampDuty;
+    // 基金按持有期限分档收赎回费；股票没有这回事。
+    const holdingDays = index - openPosition.entryIndex;
+    const redemptionFee =
+      instrument.kind === "fund"
+        ? (gross * redemptionFeeRate(resolved.redemptionFeeTiers, holdingDays)) / 100
+        : 0;
+    const netProceeds = gross - commission - stampDuty - redemptionFee;
     return {
       cashProceeds: netProceeds,
       trade: {
         entryDate: openPosition.entryDate,
         entryPrice: round(openPosition.entryPrice, 6),
+        entryTranches: openPosition.tranches,
         exitDate: sorted[index].tradeDate,
         exitPrice: round(exitPrice, 6),
         shares: openPosition.shares,
@@ -143,16 +175,25 @@ export function runBacktest(
           ((netProceeds - openPosition.invested) / openPosition.invested) * 100,
         ),
         exitReason: reason,
-        holdingDays: index - openPosition.entryIndex,
+        holdingDays,
+        fees: round(
+          openPosition.entryFees + commission + stampDuty + redemptionFee,
+        ),
       },
     };
   };
 
-  const buyAt = (index: number): Position | null => {
+  /** 买入一批：可用的现金按比例给出，费用一并计入成本。 */
+  const buyTranche = (
+    index: number,
+    budget: number,
+  ): { shares: number; gross: number; fees: number; price: number } | null => {
     const bar = sorted[index];
     const entryPrice = bar.open * (1 + resolved.slippageBps / 10_000);
+    const subscriptionFeeRate =
+      instrument.kind === "fund" ? resolved.subscriptionFeeRate / 100 : 0;
     let shares = Math.floor(
-      cash / (entryPrice * (1 + resolved.commissionRate)),
+      budget / (entryPrice * (1 + resolved.commissionRate + subscriptionFeeRate)),
     );
     while (shares > 0) {
       const gross = shares * entryPrice;
@@ -160,7 +201,8 @@ export function runBacktest(
         gross * resolved.commissionRate,
         resolved.minimumCommission,
       );
-      if (gross + commission <= cash) break;
+      const subscriptionFee = gross * subscriptionFeeRate;
+      if (gross + commission + subscriptionFee <= budget) break;
       shares -= 1;
     }
     if (shares <= 0) return null;
@@ -170,13 +212,33 @@ export function runBacktest(
       gross * resolved.commissionRate,
       resolved.minimumCommission,
     );
-    cash -= gross + commission;
+    const subscriptionFee = gross * subscriptionFeeRate;
+    cash -= gross + commission + subscriptionFee;
+    return {
+      shares,
+      gross,
+      fees: commission + subscriptionFee,
+      price: entryPrice,
+    };
+  };
+
+  const buyAt = (index: number): Position | null => {
+    const tranches = Math.max(1, Math.floor(resolved.entryTranches));
+    const budget = cash / tranches;
+    const first = buyTranche(index, budget);
+    if (!first) return null;
     return {
       entryIndex: index,
-      entryDate: bar.tradeDate,
-      entryPrice,
-      shares,
-      invested: gross + commission,
+      entryDate: sorted[index].tradeDate,
+      entryPrice: first.price,
+      shares: first.shares,
+      invested: first.gross + first.fees,
+      tranches: [
+        { date: sorted[index].tradeDate, price: first.price, shares: first.shares },
+      ],
+      pendingTranches: tranches - 1,
+      trancheBudget: budget,
+      entryFees: first.fees,
     };
   };
 
@@ -188,6 +250,29 @@ export function runBacktest(
     if (!position) {
       if (previousSignal === resolved.buySignal) position = buyAt(index);
     } else {
+      // 分批买入：先把下一批补上，再看是否要卖出。
+      if (position.pendingTranches > 0) {
+        const next = buyTranche(index, position.trancheBudget);
+        if (next) {
+          position.shares += next.shares;
+          position.invested += next.gross + next.fees;
+          position.tranches.push({
+            date: sorted[index].tradeDate,
+            price: next.price,
+            shares: next.shares,
+          });
+          position.pendingTranches -= 1;
+          position.entryFees += next.fees;
+          position.entryPrice =
+            position.tranches.reduce(
+              (sum, tranche) => sum + tranche.price * tranche.shares,
+              0,
+            ) / position.shares;
+        } else {
+          // 现金不够，这一批放弃，剩下的批次不再尝试。
+          position.pendingTranches = 0;
+        }
+      }
       const stopPrice = position.entryPrice * (1 - resolved.stopLossPct / 100);
       const targetPrice =
         position.entryPrice * (1 + resolved.takeProfitPct / 100);

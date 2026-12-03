@@ -1,5 +1,18 @@
 import type { DailyBar, Instrument, RecommendationSignal } from "@/quant/types";
 
+/**
+ * 赎回费分档：持有不足 `holdingDays` 天按 `rate` 收取。
+ *
+ * 基金的前端申购/赎回费是**按持有期限分档**的，股票没有这回事 ——
+ * 所以这套费率只在 `kind === "fund"` 时生效。
+ */
+export interface RedemptionFeeTier {
+  /** 持有天数上限（不含）。持有不足这个天数就按该档收费。 */
+  holdingDays: number;
+  /** 费率（百分比）。 */
+  rate: number;
+}
+
 export interface BacktestConfig {
   initialCapital: number;
   buySignal: RecommendationSignal;
@@ -11,6 +24,15 @@ export interface BacktestConfig {
   minimumCommission: number;
   stampDutyRate: number;
   slippageBps: number;
+  /**
+   * 分批买入的份数（R35）。1 = 一次性买入；3 = 分三个交易日各买三分之一，
+   * 用来模拟「不敢一次打满」的实盘做法。
+   */
+  entryTranches: number;
+  /** 申购费率（百分比），只在 `kind === "fund"` 时生效。 */
+  subscriptionFeeRate: number;
+  /** 赎回费分档，按持有天数从短到长匹配。 */
+  redemptionFeeTiers: RedemptionFeeTier[];
 }
 
 export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
@@ -24,6 +46,9 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
   minimumCommission: 5,
   stampDutyRate: 0.0005,
   slippageBps: 5,
+  entryTranches: 1,
+  subscriptionFeeRate: 0,
+  redemptionFeeTiers: [],
 };
 
 export type BacktestExitReason =
@@ -36,6 +61,8 @@ export type BacktestExitReason =
 export interface BacktestTrade {
   entryDate: string;
   entryPrice: number;
+  /** 分批买入时每一批的成交日。 */
+  entryTranches: Array<{ date: string; price: number; shares: number }>;
   exitDate: string;
   exitPrice: number;
   shares: number;
@@ -44,6 +71,8 @@ export interface BacktestTrade {
   returnPct: number;
   exitReason: BacktestExitReason;
   holdingDays: number;
+  /** 实际收取的费用合计（佣金 + 印花税 + 申购费 + 赎回费）。 */
+  fees: number;
 }
 
 export interface BacktestPoint {

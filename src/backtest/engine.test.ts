@@ -181,6 +181,65 @@ describe("runBacktest", () => {
     expect(result.trades[0].holdingDays).toBe(3);
   });
 
+  it("buys in tranches across consecutive bars", () => {
+    const closes = Array.from({ length: 40 }, (_, index) => 10 + index * 0.1);
+    const result = runBacktest(stock, barsFromCloses(closes), {
+      ...noFeeConfig(),
+      entryTranches: 3,
+      maxHoldingDays: 5,
+    });
+
+    // 上涨行情里信号持续成立，会开多次仓 —— 看的是**每一笔**都分了三批。
+    expect(result.trades.length).toBeGreaterThan(0);
+    const trade = result.trades[0];
+    expect(trade.entryTranches).toHaveLength(3);
+    // 三批落在连续三个交易日。
+    expect(trade.entryTranches[1].date > trade.entryTranches[0].date).toBe(true);
+    expect(trade.entryTranches[2].date > trade.entryTranches[1].date).toBe(true);
+  });
+
+  it("charges the subscription fee only for funds", () => {
+    const closes = Array.from({ length: 40 }, (_, index) => 10 + index * 0.1);
+    const fundResult = runBacktest(fund, barsFromCloses(closes, fund), {
+      ...noFeeConfig(),
+      subscriptionFeeRate: 1.5,
+      maxHoldingDays: 5,
+    });
+    const stockResult = runBacktest(stock, barsFromCloses(closes), {
+      ...noFeeConfig(),
+      subscriptionFeeRate: 1.5,
+      maxHoldingDays: 5,
+    });
+
+    expect(fundResult.trades[0].fees).toBeGreaterThan(0);
+    expect(stockResult.trades[0].fees).toBe(0);
+  });
+
+  it("applies the redemption fee tier that matches the holding period", () => {
+    // 缓慢上涨：趋势够强会触发买入，但不会碰到止盈/止损，
+    // 持有期因此完全由 maxHoldingDays 决定。
+    const closes = Array.from({ length: 60 }, (_, index) => 10 + index * 0.02);
+    const tiers = [
+      { holdingDays: 7, rate: 1.5 },
+      { holdingDays: 30, rate: 0.5 },
+      { holdingDays: 365, rate: 0 },
+    ];
+    const shortHold = runBacktest(fund, barsFromCloses(closes, fund), {
+      ...noFeeConfig(),
+      redemptionFeeTiers: tiers,
+      maxHoldingDays: 3,
+    });
+    const longHold = runBacktest(fund, barsFromCloses(closes, fund), {
+      ...noFeeConfig(),
+      redemptionFeeTiers: tiers,
+      maxHoldingDays: 40,
+    });
+
+    // 持有 3 天 → 1.5% 档；持有 40 天 → 免赎回费档。
+    expect(shortHold.trades[0].fees).toBeGreaterThan(0);
+    expect(longHold.trades[0].fees).toBe(0);
+  });
+
   it("computes drawdown, win rate, and total return", () => {
     const closes = [
       ...Array.from({ length: 30 }, (_, index) => 10 + index * 0.2),
