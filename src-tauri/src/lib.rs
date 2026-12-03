@@ -102,6 +102,7 @@ pub fn run() {
             market::market_get_fund_profile,
             market::market_get_tracking_index,
             market::market_get_index_daily_bars,
+            market::market_get_trading_calendar,
             market::screener::screener_list_universe,
             market::market_check_sources,
             market::market_source_status,

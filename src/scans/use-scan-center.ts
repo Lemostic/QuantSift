@@ -8,8 +8,15 @@ import {
   type SignalRecord,
 } from "@/signals/ledger";
 import { LocalScanRepository, DEFAULT_SCAN_SCHEDULE } from "./repository";
-import { getDueScan, type ScanSchedule } from "./scheduler";
+import { ScanScheduler } from "./scan-scheduler";
+import type { ScanSchedule } from "./scheduler";
 import { runWatchlistScan } from "./scan-service";
+import {
+  refreshTradingCalendar,
+  TradingCalendarStore,
+  type TradingCalendarState,
+} from "@/market-session/trading-calendar";
+import { defaultInvoke } from "@/data/source-check";
 import type { ScanRun, ScanTrigger } from "./types";
 import { processCompletedScanAlerts } from "@/alerts/browser-alerts";
 
@@ -21,6 +28,7 @@ const SCANS_CHANGED_EVENT = "quantsift:scans-changed";
 const SCAN_LEDGER_SOURCE = "daily_scan" as const;
 let browserRepository: LocalScanRepository | null = null;
 let signalLedgerRepository: LocalSignalLedgerRepository | null = null;
+let calendarRepository: TradingCalendarStore | null = null;
 let scanInFlight = false;
 
 function getRepository() {
@@ -28,6 +36,13 @@ function getRepository() {
     browserRepository = new LocalScanRepository(window.localStorage);
   }
   return browserRepository;
+}
+
+function getCalendarRepository(): TradingCalendarStore {
+  if (calendarRepository === null) {
+    calendarRepository = new TradingCalendarStore(window.localStorage);
+  }
+  return calendarRepository;
 }
 
 function getSignalLedger(): LocalSignalLedgerRepository {
@@ -196,17 +211,30 @@ export function useAutomaticScan(instrumentIds: string[]) {
       if (disposed || scanInFlight || instrumentIds.length === 0) return;
       const repository = getRepository();
       const schedule = await repository.getSchedule();
-      const lastWindowId = await repository.getLastScheduledWindowId();
-      const due = getDueScan(schedule, new Date(), lastWindowId);
-      if (!due) return;
+      const calendar = await getCalendarRepository().load();
 
-      await repository.claimScheduledWindow(due.windowId);
-      announceChange();
-      try {
-        await executeScan(instrumentIds, "scheduled", due.windowId);
-      } catch {
-        // The failed run is persisted and surfaced by useScanCenter.
-      }
+      const scheduler = new ScanScheduler({
+        schedule,
+        isTradingDay: (date) =>
+          getCalendarRepository().isTradingDay(calendar, date),
+        isCalendarConfirmed: (date) =>
+          getCalendarRepository().coversDate(calendar, date),
+        getLastWindowId: () => repository.getLastScheduledWindowId(),
+        claimWindow: async (windowId) => {
+          await repository.claimScheduledWindow(windowId);
+          return true;
+        },
+        runScan: async (windowId) => {
+          announceChange();
+          try {
+            await executeScan(instrumentIds, "scheduled", windowId);
+          } catch {
+            // The failed run is persisted and surfaced by useScanCenter.
+          }
+        },
+      });
+
+      await scheduler.tick();
     };
 
     void tick();
@@ -216,5 +244,22 @@ export function useAutomaticScan(instrumentIds: string[]) {
       window.clearInterval(timer);
     };
   }, [instrumentIdsKey]);
+}
+
+/**
+ * 刷新交易所交易日历（当前月 + 下月）。
+ *
+ * 应用启动时调用一次；取不到就沿用上一次缓存的版本。
+ */
+export async function refreshScanTradingCalendar(): Promise<TradingCalendarState> {
+  try {
+    return await refreshTradingCalendar(
+      getCalendarRepository(),
+      defaultInvoke,
+      new Date(),
+    );
+  } catch {
+    return getCalendarRepository().load();
+  }
 }
 

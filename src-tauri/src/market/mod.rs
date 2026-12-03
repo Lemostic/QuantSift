@@ -16,6 +16,7 @@ pub mod parse;
 pub mod quote;
 pub mod screener;
 pub mod search;
+pub mod trading_calendar;
 pub mod universe;
 
 #[cfg(test)]
@@ -425,6 +426,54 @@ pub async fn market_get_index_daily_bars(
         .into_iter()
         .map(|row| MarketBar::from_index_bar(index_id.clone(), row, provider))
         .collect())
+}
+
+// ---------------------------------------------------------------------------
+// Trading calendar
+// ---------------------------------------------------------------------------
+
+/// 月度交易日历（进程内缓存 6 小时）。
+///
+/// 交易所按月发布，未发布的月份返回 `published: false` —— 调用方据此回退到
+/// 内置节假日表，并且**不推送**买入提醒。
+static TRADING_CALENDAR_CACHE: OnceLock<
+    tokio::sync::Mutex<
+        std::collections::HashMap<(u32, u32), (std::time::Instant, trading_calendar::TradingCalendarMonth)>,
+    >,
+> = OnceLock::new();
+
+fn trading_calendar_cache() -> &'static tokio::sync::Mutex<
+    std::collections::HashMap<(u32, u32), (std::time::Instant, trading_calendar::TradingCalendarMonth)>,
+> {
+    TRADING_CALENDAR_CACHE.get_or_init(|| tokio::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+const TRADING_CALENDAR_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+#[tauri::command]
+pub async fn market_get_trading_calendar(
+    year: u32,
+    month: u32,
+) -> Result<trading_calendar::TradingCalendarMonth, String> {
+    if !(1..=12).contains(&month) {
+        return Err(format!("月份不合法：{month}"));
+    }
+    {
+        let cache = trading_calendar_cache().lock().await;
+        if let Some((fetched_at, month_data)) = cache.get(&(year, month)) {
+            if fetched_at.elapsed() < TRADING_CALENDAR_TTL {
+                return Ok(month_data.clone());
+            }
+        }
+    }
+
+    let client = http_client()?;
+    let body = client::fetch_trading_calendar_body(client, year, month).await?;
+    let parsed = trading_calendar::parse_trading_calendar_month(&body, &format!("{year:04}-{month:02}"))?;
+
+    let mut cache = trading_calendar_cache().lock().await;
+    cache.insert((year, month), (std::time::Instant::now(), parsed.clone()));
+    Ok(parsed)
 }
 
 // ---------------------------------------------------------------------------

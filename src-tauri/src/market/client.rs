@@ -22,6 +22,9 @@ const KLINE_NETEASE_URL: &str = "http://img1.money.126.net/data/hs/kline/day/tim
 const NAV_URL: &str = "https://api.fund.eastmoney.com/f10/lsjz";
 /// 基金概况页（F10 基本概况）：跟踪标的、费率与规模的唯一公开来源。
 const FUND_PROFILE_URL: &str = "https://fundf10.eastmoney.com/jbgk_";
+/// 深交所月度交易日历（权威：逐日给出是否交易）。
+const TRADING_CALENDAR_URL: &str =
+    "https://www.szse.cn/api/report/exchange/onepersistenthour/monthList";
 const NAV_MOB_URL: &str = "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList";
 const QUOTE_EASTMONEY_URL: &str = "https://push2.eastmoney.com/api/qt/ulist.np/get";
 /// 全市场快照（clist）：沪深 A 股一股不漏的分页列表端点。
@@ -309,6 +312,25 @@ pub async fn fetch_fund_profile_body(
         client,
         &fund_profile_url(fund_code),
         "https://fund.eastmoney.com/",
+    )
+    .await
+}
+
+/// 月度交易日历 URL。
+pub fn trading_calendar_url(year: u32, month: u32) -> String {
+    format!("{TRADING_CALENDAR_URL}?month={year:04}-{month:02}&random=0.5")
+}
+
+/// Fetches the exchange trading calendar for one month.
+pub async fn fetch_trading_calendar_body(
+    client: &Client,
+    year: u32,
+    month: u32,
+) -> Result<String, String> {
+    get_text(
+        client,
+        &trading_calendar_url(year, month),
+        "https://www.szse.cn/",
     )
     .await
 }
@@ -620,6 +642,14 @@ pub async fn fetch_kline_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builds_the_trading_calendar_url() {
+        assert_eq!(
+            trading_calendar_url(2027, 1),
+            "https://www.szse.cn/api/report/exchange/onepersistenthour/monthList?month=2027-01&random=0.5"
+        );
+    }
 
     #[test]
     fn builds_the_fund_profile_url() {

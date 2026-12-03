@@ -11,7 +11,10 @@ import { findNavRoute, normalizeNavPath } from "@/nav/nav-registry";
 import { shouldShowOnboarding } from "@/onboarding/state";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWatchlist } from "@/watchlist/use-watchlist";
-import { useAutomaticScan } from "@/scans/use-scan-center";
+import {
+  refreshScanTradingCalendar,
+  useAutomaticScan,
+} from "@/scans/use-scan-center";
 import { useAutomaticAlertDispatch } from "@/alerts/use-alert-center";
 import { useIntelligentAutoScan } from "@/ai/use-analysis-center";
 import { usePushCenter } from "@/push/use-push-center";
@@ -54,6 +57,16 @@ export function AppShell() {
     invoke<BackendAppInfo>("app_info")
       .then(setAppInfo)
       .catch((err) => setBackendError(String(err)));
+  }, []);
+
+  /**
+   * 启动时刷新交易所交易日历（R32）。
+   *
+   * 日历决定「今天是不是交易日」。取不到就沿用上一次缓存的版本 ——
+   * 绝不能因为网络失败就把日历清空，那会让节假日被当成交易日。
+   */
+  useEffect(() => {
+    void refreshScanTradingCalendar();
   }, []);
 
   /**
