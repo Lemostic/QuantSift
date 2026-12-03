@@ -125,9 +125,16 @@ fn parse_scale_yi(text: &str) -> Option<f64> {
     leading_number(text)
 }
 
-/// Strips the "（前端）" marker the F10 page appends to some cells.
-fn strip_marker(text: &str) -> String {
-    text.replace("（前端）", "").trim().to_string()
+/// The leading digits of a code cell, e.g. "510300（主代码）" → "510300".
+///
+/// The F10 code cell carries a market marker: "（前端）" for a share class
+/// that is only sold through the platform, "（主代码）" for the fund's primary
+/// code. Both are annotations, so the code is compared by its digits only —
+/// otherwise every ETF fails the identity check below.
+fn leading_digits(text: &str) -> String {
+    text.chars()
+        .take_while(|ch| ch.is_ascii_digit())
+        .collect()
 }
 
 /// Parses the F10 basic-profile page into a [`FundProfile`].
@@ -155,9 +162,11 @@ pub fn parse_fund_profile(html: &str, fund_code: &str) -> Result<FundProfile, St
     profile.tracking_index = cell_after_label(html, "跟踪标的");
 
     if let Some(code) = cell_after_label(html, "基金代码") {
-        let code = strip_marker(&code);
+        // Compare the digits: the cell carries a market marker next to the
+        // code ("（前端）", "（主代码）") that is not part of the code.
+        let digits = leading_digits(&code);
         // A mismatch means the page is not the fund we asked for.
-        if !code.is_empty() && code != fund_code {
+        if !digits.is_empty() && digits != fund_code {
             return Err(format!("基金概况代码不匹配：期望 {fund_code}，实际 {code}"));
         }
     }
@@ -278,6 +287,33 @@ mod tests {
     fn rejects_a_profile_that_belongs_to_another_fund() {
         let error = parse_fund_profile(FIXTURE, "999999").expect_err("code mismatch is rejected");
         assert!(error.contains("代码不匹配"));
+    }
+
+    /// The ETF page marks the primary code with "（主代码）". The identity
+    /// check compares digits, so the marker must not fail the parse — an ETF
+    /// profile that fails here loses its tracking index, and with it the
+    /// whole index environment.
+    #[test]
+    fn accepts_the_market_marker_in_the_code_cell() {
+        let html = "<table><tr><th>基金全称</th><td>华泰柏瑞沪深300交易型开放式指数证券投资基金\
+                    </td><th>基金代码</th><td>510300（主代码）<th>跟踪标的</th><td>沪深300指数</td>\
+                    </tr></table>";
+
+        let profile = parse_fund_profile(html, "510300").expect("an ETF profile parses");
+
+        assert_eq!(profile.tracking_index.as_deref(), Some("沪深300指数"));
+    }
+
+    /// The share-class marker the platform adds to a code cell.
+    #[test]
+    fn accepts_the_share_class_marker_in_the_code_cell() {
+        let html = "<table><tr><th>基金全称</th><td>易方达蓝筹精选混合型证券投资基金\
+                    </td><th>基金代码</th><td>005827（前端）<th>跟踪标的</th>\
+                    <td style=\"color: #808080;\">该基金无跟踪标的</td></tr></table>";
+
+        let profile = parse_fund_profile(html, "005827").expect("a share-class profile parses");
+
+        assert_eq!(profile.tracking_index.as_deref(), Some("该基金无跟踪标的"));
     }
 
     #[test]
