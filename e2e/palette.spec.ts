@@ -19,6 +19,7 @@ const PALETTE_ROUTES: { label: string; path: string }[] = [
   { label: "回测研究", path: "/backtest" },
   { label: "研究任务包", path: "/mission" },
   { label: "情景剧场", path: "/scenario" },
+  { label: "主动监控", path: "/monitor" },
   { label: "自动扫描", path: "/scans" },
   { label: "提醒中心", path: "/alerts" },
   { label: "术语手册", path: "/glossary" },
@@ -95,7 +96,7 @@ test("command palette shows the real keyboard shortcuts", async ({ page }) => {
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  await expect(dialog.getByText(/16 个页面/)).toBeVisible();
+  await expect(dialog.getByText(/17 个页面/)).toBeVisible();
   await expect(
     dialog.getByText("⌘/Ctrl", { exact: true }),
   ).toBeVisible();

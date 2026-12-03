@@ -382,6 +382,17 @@
   }
 }
 
+/* 更矮的窗口（≤640px 高）：条目再压一档，让 17 个入口仍然一屏排完。 */
+@media (max-height: 640px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 26px;
+  }
+
+  [data-nav-rail="expanded"] {
+    --rail-item-expanded: 26px;
+  }
+}
+
 [data-nav-scroll] {
   scrollbar-width: none;
   -ms-overflow-style: none;

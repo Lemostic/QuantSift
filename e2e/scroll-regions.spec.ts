@@ -26,6 +26,7 @@ const ROUTES = [
   "/scenario",
   "/glossary",
   "/scans",
+  "/monitor",
   "/screener",
   "/alerts",
   "/modules/preferences",
@@ -112,6 +113,7 @@ test("panel pages declare their own scroll regions", async ({ page }) => {
   const panelRoutes = [
     "/watchlist",
     "/scans",
+    "/monitor",
     "/screener",
     "/alerts",
     "/portfolio",

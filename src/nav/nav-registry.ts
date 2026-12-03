@@ -13,6 +13,7 @@ import {
   GearSix,
   ListChecks,
   PresentationChart,
+  Crosshair,
   Sparkle,
   type Icon,
 } from "@phosphor-icons/react";
@@ -315,6 +316,25 @@ export const NAV_ROUTES: NavRoute[] = [
       "过滤",
     ],
     primary: true,
+  },
+  {
+    path: "/monitor",
+    label: "主动监控",
+    description: "查看买入候选信号、扫描记录与监控设置",
+    shortLabel: "监控",
+    section: "AUTOMATION",
+    group: "tools",
+    icon: Crosshair,
+    primary: true,
+    keywords: [
+      "monitor",
+      "monitoring",
+      "proactive",
+      "buy signal",
+      "监控",
+      "买入候选",
+      "信号",
+    ],
   },
   {
     path: "/scans",

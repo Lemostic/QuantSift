@@ -71,6 +71,8 @@ test("per-area font scale applies and persists across reloads", async ({
   // 刷新后仍在（persist v18）。
   await page.reload();
   await expect(page.locator('html[data-fs-scope]')).toHaveCount(1);
+  // 偏好页是懒加载的：先等它把字号设置组渲染出来，再量字号。
+  await expect(page.locator(`${GROUP} table tbody td`).first()).toBeVisible();
   expect(await scaleVar(page, "data")).toBe("1.15");
   expect(await scaleVar(page, "nav")).toBe("1.3");
   const reloadedCell = await fontSizeOf(page, `${GROUP} table tbody td`);

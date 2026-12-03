@@ -35,12 +35,27 @@ export function instrumentFromDeepLink(url: string): string | null {
 }
 
 /**
- * 读取「本次启动是���深链拉起来的」那个链接。
+ * Tauri 桥是否存在。
+ *
+ * 浏览器里跑（开发服务器、Playwright e2e）没有桥，此时 `getCurrentWebview()`
+ * 会抛错并把整个应用带崩 —— 所以订阅与读取都必须先问一句。
+ */
+export function hasTauriBridge(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ ===
+      "object"
+  );
+}
+
+/**
+ * 读取「本次启动是被深链拉起来的」那个链接。
  *
  * 取不到就返回 null —— 不是所有运行方式都有启动深链（浏览器 e2e、
  * 手动启动都没有）。
  */
 export async function readLaunchDeepLink(): Promise<string | null> {
+  if (!hasTauriBridge()) return null;
   try {
     const value = await invoke("plugin:deep_link|get_current");
     return typeof value === "string" && value.trim() !== "" ? value : null;
@@ -55,17 +70,28 @@ export async function readLaunchDeepLink(): Promise<string | null> {
 export function subscribeDeepLinks(
   handler: (url: string) => void,
 ): () => void {
-  const webview = getCurrentWebview();
+  if (!hasTauriBridge()) return () => {};
+  // 桥可能只有 invoke（e2e 的 mock 就是这样），没有 webview 通道 —— 那就
+  // 不订阅，绝不能让深链把整个应用带崩。
+  let webview: ReturnType<typeof getCurrentWebview>;
+  try {
+    webview = getCurrentWebview();
+  } catch {
+    return () => {};
+  }
   let disposed = false;
   let unlisten: (() => void) | null = null;
 
-  void webview.listen<string>(DEEP_LINK_EVENT, (event) => {
-    if (disposed) return;
-    if (typeof event.payload === "string") handler(event.payload);
-  }).then((stop) => {
-    if (disposed) stop();
-    else unlisten = stop;
-  });
+  void webview
+    .listen<string>(DEEP_LINK_EVENT, (event) => {
+      if (disposed) return;
+      if (typeof event.payload === "string") handler(event.payload);
+    })
+    .then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    })
+    .catch(() => {});
 
   return () => {
     disposed = true;
