@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { makeBar as sharedMakeBar } from "@/data/fixtures";
 import { buildSignalHistoryPoints, runSignalBacktest } from "./backtest-recommendation";
 import type { DailyBar } from "./types";
 
-function makeBar(date: string, close: number, volume = 1_000_000): DailyBar {
-  return {
-    instrumentId: "CN:TEST",
-    tradeDate: date,
-    open: close - 0.5,
-    high: close + 1,
-    low: close - 1,
-    close,
-    volume,
-    adjustment: "forward",
-    provider: "fixture",
-    fetchedAt: "2026-08-01T00:00:00Z",
-  };
-}
+const makeBar = (date: string, close: number, volume = 1_000_000): DailyBar =>
+  sharedMakeBar(date, close, {
+    open: (value) => value - 0.5,
+    high: (value) => value + 1,
+    low: (value) => value - 1,
+    volume: () => volume,
+  });
 
 function generateBars(
   count: number,

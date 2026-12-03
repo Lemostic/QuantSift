@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import { buildRecommendation } from "./recommendation";
 import type { DailyBar, Instrument } from "./types";
 
@@ -11,20 +12,14 @@ const instrument: Instrument = {
   currency: "CNY",
 };
 
-function barsFromCloses(closes: number[]): DailyBar[] {
-  return closes.map((close, index) => ({
+const barsFromCloses = (closes: number[]): DailyBar[] =>
+  sharedBars(closes, {
     instrumentId: instrument.id,
-    tradeDate: `2026-07-${String(index + 1).padStart(2, "0")}`,
-    open: close - 0.02,
-    high: close + 0.04,
-    low: close - 0.04,
-    close,
-    volume: 10_000_000 + index * 100_000,
-    adjustment: "forward",
-    provider: "fixture",
-    fetchedAt: "2026-08-10T15:30:00+08:00",
-  }));
-}
+    open: (close) => close - 0.02,
+    high: (close) => close + 0.04,
+    low: (close) => close - 0.04,
+    volume: (_close, index) => 10_000_000 + index * 100_000,
+  });
 
 describe("buildRecommendation", () => {
   it("marks a steady uptrend as a buy candidate with auditable reasons", () => {

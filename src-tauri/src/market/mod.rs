@@ -58,6 +58,14 @@ pub struct MarketBar {
     pub adjustment: &'static str,
     pub provider: &'static str,
     pub fetched_at: String,
+    /// 数据类型（R29 数据分层）：
+    /// - `kline` 股票 / 场内 ETF 的前复权日 K
+    /// - `official_nav` 场外基金的**正式**净值（T+1 公布，历史序列用这个）
+    /// - `estimated_nav` 场外基金的**盘中估值**（**绝不**进入历史序列）
+    /// - `index_bar` 指数日线
+    ///
+    /// 缺省视为 `kline`，与前端 `DailyBar.dataType` 的缺省语义一致。
+    pub data_type: &'static str,
 }
 
 impl MarketBar {
@@ -77,9 +85,11 @@ impl MarketBar {
             adjustment: "forward",
             provider,
             fetched_at: shanghai_iso_now(),
+            data_type: "kline",
         }
     }
 
+    /// 场外基金的**正式**净值：OHLC 全部等于净值、成交量为 0。
     fn from_nav(
         instrument_id: String,
         row: NavRow,
@@ -96,6 +106,32 @@ impl MarketBar {
             adjustment: "none",
             provider,
             fetched_at: shanghai_iso_now(),
+            data_type: "official_nav",
+        }
+    }
+
+    #[allow(dead_code)]
+    /// 场外基金的**盘中估值**：与正式净值同形，但数据类型不同。
+    ///
+    /// 估值只用于当日参考，**绝不**写进历史净值序列，也绝不进缓存
+    /// （与 `composeSessionBars` 的临时 bar 不入缓存是同一条不变式）。
+    fn from_estimate(
+        instrument_id: String,
+        row: NavRow,
+        provider: &'static str,
+    ) -> Self {
+        MarketBar {
+            instrument_id,
+            trade_date: row.trade_date,
+            open: row.nav,
+            high: row.nav,
+            low: row.nav,
+            close: row.nav,
+            volume: 0.0,
+            adjustment: "none",
+            provider,
+            fetched_at: shanghai_iso_now(),
+            data_type: "estimated_nav",
         }
     }
 }

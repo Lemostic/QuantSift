@@ -65,6 +65,24 @@ function fakeProvider(options: FakeProviderOptions = {}): FakeProvider {
   };
 }
 
+/** 从 `start` 起连续 count 个工作日（跳过周末）的行情。 */
+function weekdayBars(start: string, count: number): DailyBar[] {
+  const bars: DailyBar[] = [];
+  const cursor = new Date(`${start}T00:00:00.000Z`);
+  let step = 0;
+  while (bars.length < count) {
+    const day = cursor.getUTCDay();
+    if (day !== 0 && day !== 6) {
+      bars.push(
+        bar("CN:TEST", cursor.toISOString().slice(0, 10), 10 + step, "recorded"),
+      );
+      step += 1;
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return bars;
+}
+
 describe("refreshInstrumentCache", () => {
   it("populates an empty cache on first refresh", async () => {
     const cache: BarCacheStore = new InMemoryBarCacheStore();
@@ -152,6 +170,64 @@ describe("refreshInstrumentCache", () => {
     });
     expect(provider._calls).toEqual([
       { instrumentId: "CN:TEST", limit: 17 },
+    ]);
+  });
+
+  /**
+   * R29 增量拉取：只在真的缺数据时才拉一小段尾部，避免每天重复下载整段历史。
+   */
+  it("asks for only the incremental tail when the cached history is complete and current", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", weekdayBars("2025-12-01", 30));
+    const provider = fakeProvider({ bars: [bar("CN:TEST", "2026-01-05", 30)] });
+
+    await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: () => new Date("2026-01-05T16:00:00+08:00"),
+    });
+
+    // 缓存已经覆盖到期望交易日 → 只要尾部 3 根，而不是整段 refreshLimit。
+    expect(provider._calls).toEqual([
+      { instrumentId: "CN:TEST", limit: 3 },
+    ]);
+  });
+
+  it("asks for the full window when the cached history is shorter than the analysis window", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", weekdayBars("2026-01-01", 10));
+    const provider = fakeProvider({ bars: [bar("CN:TEST", "2026-01-05", 30)] });
+
+    await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: () => new Date("2026-01-05T16:00:00+08:00"),
+    });
+
+    // 缓存本身太短：只拉一小段会让可用历史反而变短，所以拉满窗口。
+    expect(provider._calls).toEqual([
+      { instrumentId: "CN:TEST", limit: 30 },
+    ]);
+  });
+
+  it("asks for just enough bars to bridge a trading-day gap", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    await cache.putBars("CN:TEST", weekdayBars("2025-11-03", 40));
+    const provider = fakeProvider({ bars: [bar("CN:TEST", "2026-01-05", 30)] });
+
+    await refreshInstrumentCache({
+      cache,
+      provider,
+      instrumentId: "CN:TEST",
+      now: () => new Date("2026-01-05T16:00:00+08:00"),
+    });
+
+    // 缓存停在 2025-12-26，距期望交易日 2026-01-05 差 4 个交易日
+    // （12-29、12-30、12-31、01-05；01-01 与 01-02 是法定假日）→ 4 + 2 缓冲。
+    expect(provider._calls).toEqual([
+      { instrumentId: "CN:TEST", limit: 6 },
     ]);
   });
 

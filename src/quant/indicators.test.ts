@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import type { DailyBar } from "./types";
 import {
   boll,
@@ -13,20 +14,13 @@ import {
   sma,
 } from "./indicators";
 
-function barsFromCloses(closes: number[]): DailyBar[] {
-  return closes.map((close, index) => ({
-    instrumentId: "CN:TEST",
-    tradeDate: `2026-07-${String(index + 1).padStart(2, "0")}`,
-    open: close * 0.995,
-    high: close * 1.01,
-    low: close * 0.99,
-    close,
-    volume: 10_000_000 + index * 100_000,
-    adjustment: "forward",
-    provider: "fixture",
-    fetchedAt: "2026-08-10T15:30:00+08:00",
-  }));
-}
+const barsFromCloses = (closes: number[]): DailyBar[] =>
+  sharedBars(closes, {
+    open: (close) => close * 0.995,
+    high: (close) => close * 1.01,
+    low: (close) => close * 0.99,
+    volume: (_close, index) => 10_000_000 + index * 100_000,
+  });
 
 describe("indicator primitives", () => {
   it("sma returns null before enough data", () => {

@@ -1,4 +1,5 @@
 import type { MarketDataProvider } from "@/data/market-data-provider";
+import { validateBars } from "@/data/bar-quality";
 import type { Quote } from "@/data/quotes";
 import { marketPhaseAt, type MarketPhase } from "@/market-session/phase";
 import {
@@ -14,6 +15,7 @@ import {
   type CacheConfig,
   type CacheLoadMeta,
   type CachedInstrumentState,
+  type MarketDataFailure,
 } from "./types";
 
 export interface CachedSnapshot {
@@ -78,21 +80,65 @@ export interface CachedLoadResult {
   meta: CacheLoadMeta;
 }
 
+/** 缺省的最少历史根数；由 `CacheConfig.minBarsPerInstrument` 覆盖。 */
 const MIN_BARS = 21;
+
+/** 一次构建的结果：可用推荐 + 逐标的失败清单（R29）。 */
+interface BuildOutcome {
+  recommendations: Recommendation[];
+  failures: MarketDataFailure[];
+}
+
+/**
+ * 把质量问题转成失败记录：blocking 级问题才有资格成为失败项，warning 级
+ * （异常跳变、日历缺口）只在推荐的风险文案里披露。
+ */
+function failureFor(
+  instrumentId: string,
+  issues: { code: MarketDataFailure["codes"][number]; message: string; severity: string }[],
+): MarketDataFailure | null {
+  const blocking = issues.filter((entry) => entry.severity === "blocking");
+  if (blocking.length === 0) return null;
+  return {
+    instrumentId,
+    reason: blocking.map((entry) => entry.message).join("；"),
+    codes: blocking.map((entry) => entry.code),
+  };
+}
 
 function buildFromBars(
   catalog: Instrument[],
   barsById: Map<string, DailyBar[]>,
-  session?: SessionContext,
-): Recommendation[] {
+  session: SessionContext | undefined,
+  now: Date,
+  minBars: number = MIN_BARS,
+): BuildOutcome {
   const recommendations: Recommendation[] = [];
+  const failures: MarketDataFailure[] = [];
   for (const instrument of catalog) {
     const bars = barsById.get(instrument.id);
-    if (!bars || bars.length < MIN_BARS) continue;
+    if (!bars || bars.length < minBars) {
+      // 历史太短：这是**可见的失败**，而不是被静默丢弃（R29）。
+      failures.push({
+        instrumentId: instrument.id,
+        reason: `行情仅 ${bars?.length ?? 0} 条，计算因子至少需要 ${minBars} 条`,
+        codes: bars && bars.length > 0 ? ["insufficient_history"] : ["empty"],
+      });
+      continue;
+    }
     try {
+      const quality = validateBars(bars, {
+        exchange: instrument.exchange,
+        now,
+      });
+      const failure = failureFor(instrument.id, quality.issues);
+      if (failure) failures.push(failure);
+
       if (!session) {
         // 没有快照输入：单一代码路径，与 v1.0 完全相同（不含任何口径字段）。
-        recommendations.push(buildRecommendation(instrument, bars));
+        recommendations.push(
+          buildRecommendation(instrument, bars, { quality }),
+        );
         continue;
       }
       const quote = session.quotesById.get(instrument.id) ?? null;
@@ -101,20 +147,36 @@ function buildFromBars(
         quote,
         phase: session.phase,
       });
-      if (composed.bars.length < MIN_BARS) continue;
+      if (composed.bars.length < minBars) {
+        failures.push({
+          instrumentId: instrument.id,
+          reason: `合成盘中 bar 后仅 ${composed.bars.length} 条，计算因子至少需要 ${minBars} 条`,
+          codes: ["insufficient_history"],
+        });
+        continue;
+      }
       recommendations.push(
-        buildRecommendation(
-          instrument,
-          composed.bars,
-          basisContext(composed.reason, composed.provisional, quote, session.phase),
-        ),
+        buildRecommendation(instrument, composed.bars, {
+          ...basisContext(
+            composed.reason,
+            composed.provisional,
+            quote,
+            session.phase,
+          ),
+          quality,
+        }),
       );
-    } catch {
-      // Short or incomplete histories are skipped silently; they are
-      // reported through the freshness metadata instead.
+    } catch (cause) {
+      // 单个标的失败不影响其他标的，原因进入失败清单。
+      failures.push({
+        instrumentId: instrument.id,
+        reason: cause instanceof Error ? cause.message : String(cause),
+        codes: [],
+      });
     }
   }
-  return recommendations.sort((a, b) => b.score - a.score);
+  recommendations.sort((a, b) => b.score - a.score);
+  return { recommendations, failures };
 }
 
 /**
@@ -147,6 +209,7 @@ export async function loadCachedMarketData(
   const requested = catalog.filter((instrument) =>
     instrumentIds.includes(instrument.id),
   );
+  const evaluatedAt = now();
 
   // Phase 1: serve whatever the cache already holds.
   const cachedStates: CachedInstrumentState[] = [];
@@ -157,12 +220,20 @@ export async function loadCachedMarketData(
       request.cache.getBars(instrumentId),
     ]);
     if (state) cachedStates.push(state);
-    if (bars.length >= MIN_BARS) cachedBarsById.set(instrumentId, bars);
+    if (bars.length >= config.minBarsPerInstrument) {
+      cachedBarsById.set(instrumentId, bars);
+    }
   }
-  const cachedRecommendations = buildFromBars(requested, cachedBarsById, session);
-  if (cachedRecommendations.length > 0) {
+  const cachedOutcome = buildFromBars(
+    requested,
+    cachedBarsById,
+    session,
+    evaluatedAt,
+    config.minBarsPerInstrument,
+  );
+  if (cachedOutcome.recommendations.length > 0) {
     request.onCacheServed?.({
-      recommendations: cachedRecommendations,
+      recommendations: cachedOutcome.recommendations,
       states: cachedStates,
     });
   }
@@ -178,7 +249,14 @@ export async function loadCachedMarketData(
   const refreshedBarsById = new Map(
     results.map((result) => [result.instrumentId, result.bars]),
   );
-  const recommendations = buildFromBars(requested, refreshedBarsById, session);
+  const outcome = buildFromBars(
+    requested,
+    refreshedBarsById,
+    session,
+    evaluatedAt,
+    config.minBarsPerInstrument,
+  );
+  const recommendations = outcome.recommendations;
 
   const states = await request.cache.listStates();
   const refreshedAny = results.some((result) => result.outcome === "updated");
@@ -199,6 +277,7 @@ export async function loadCachedMarketData(
         ),
     ),
     refreshErrors,
+    failures: outcome.failures,
     refreshedAt: now().toISOString(),
   };
 

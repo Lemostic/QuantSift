@@ -133,6 +133,45 @@ describe("loadCachedMarketData", () => {
     expect(result.meta.servedFrom).toBe("live");
   });
 
+  /**
+   * R29：数据质量不合格的标的必须**可见**——进失败清单，而不是被静默丢弃。
+   */
+  it("reports the instruments whose data failed the quality gate", async () => {
+    const cache: BarCacheStore = new InMemoryBarCacheStore();
+    const broken: MarketDataProvider = {
+      id: "akshare",
+      async listInstruments() {
+        return [instruments[0]];
+      },
+      async getDailyBars() {
+        // 净值/价格为 0 —— 数据不合格，但结构上仍然可解析。
+        return series("CN:UP", "2025-12-01", 40, 1).map((entry) => ({
+          ...entry,
+          close: 0,
+          open: 0,
+          high: 0,
+          low: 0,
+        }));
+      },
+    };
+
+    const result = await loadCachedMarketData({
+      cache,
+      provider: broken,
+      instrumentIds: ["CN:UP"],
+      now: NOW,
+    });
+
+    expect(result.meta.failures).toHaveLength(1);
+    expect(result.meta.failures[0].instrumentId).toBe("CN:UP");
+    expect(result.meta.failures[0].codes).toContain("invalid_price");
+    expect(result.meta.failures[0].reason).toContain("价格无效");
+    // 研究推荐照常产出，但附带质量报告与原因。
+    expect(result.recommendations).toHaveLength(1);
+    expect(result.recommendations[0].quality?.ok).toBe(false);
+    expect(result.recommendations[0].risks.join("；")).toContain("价格无效");
+  });
+
   it("keeps cached recommendations when the live refresh fails", async () => {
     const cache: BarCacheStore = new InMemoryBarCacheStore();
     await cache.putBars("CN:UP", series("CN:UP", "2025-12-01", 40, 1));

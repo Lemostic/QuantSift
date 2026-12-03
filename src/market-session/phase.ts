@@ -146,6 +146,25 @@ export function latestTradingDayOnOrBefore(date: string): string | null {
 }
 
 /**
+ * Trading days strictly after `fromIso` up to and including `toIso`.
+ * Weekends and verified exchange holidays are not counted, so a closure week
+ * never inflates the lag. Returns 0 for a malformed or reversed range.
+ */
+export function tradingDaysBetween(fromIso: string, toIso: string): number {
+  const from = new Date(`${fromIso}T00:00:00Z`);
+  const to = new Date(`${toIso}T00:00:00Z`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 0;
+  let count = 0;
+  const cursor = new Date(from);
+  cursor.setUTCDate(cursor.getUTCDate() + 1);
+  while (cursor.getTime() <= to.getTime()) {
+    if (isTradingDay(cursor.toISOString().slice(0, 10))) count += 1;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return count;
+}
+
+/**
  * Continuous-trading windows of a trading day, in exchange-local minutes.
  * Half-open: `[start, end)`. A non-trading day has no sessions.
  */

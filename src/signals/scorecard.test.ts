@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import { buildSignalIntelligence } from "@/intelligence/signal-intelligence";
 import { buildRecommendation } from "@/quant/recommendation";
 import type { DailyBar, Instrument } from "@/quant/types";
@@ -16,18 +17,13 @@ function barsFromCloses(
   closes: number[],
   instrumentId = "CN:600000",
 ): DailyBar[] {
-  return closes.map((close, index) => ({
+  return sharedBars(closes, {
     instrumentId,
-    tradeDate: dateAt(index),
-    open: close,
-    high: close,
-    low: close,
-    close,
-    volume: 1_000,
+    startDate: "2026-01-01",
+    volume: () => 1_000,
     adjustment: "none",
-    provider: "fixture",
-    fetchedAt: `${dateAt(index)}T07:00:00.000Z`,
-  }));
+    fetchedAt: (tradeDate) => `${tradeDate}T07:00:00.000Z`,
+  });
 }
 
 function linearBars(length: number): DailyBar[] {

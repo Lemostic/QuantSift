@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import { buildRecommendation } from "@/quant/recommendation";
 import type { DailyBar, Instrument } from "@/quant/types";
 import {
@@ -29,20 +30,14 @@ function barsFromCloses(
   closes: number[],
   instrument: Instrument = stock,
 ): DailyBar[] {
-  return closes.map((close, index) => ({
+  return sharedBars(closes, {
     instrumentId: instrument.id,
-    tradeDate: new Date(Date.UTC(2026, 0, 1 + index))
-      .toISOString()
-      .slice(0, 10),
-    open: close * 0.99,
-    high: close * 1.03,
-    low: close * 0.97,
-    close,
-    volume: 10_000_000 + index * 100_000,
-    adjustment: "forward",
-    provider: "fixture",
-    fetchedAt: "2026-08-10T15:30:00+08:00",
-  }));
+    startDate: "2026-01-01",
+    open: (close) => close * 0.99,
+    high: (close) => close * 1.03,
+    low: (close) => close * 0.97,
+    volume: (_close, index) => 10_000_000 + index * 100_000,
+  });
 }
 
 function noFeeConfig(overrides: Record<string, unknown> = {}) {

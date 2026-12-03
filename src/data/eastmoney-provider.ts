@@ -5,7 +5,12 @@ import { createInvokeQuoteProvider, type Quote } from "./quotes";
 import { latestExpectedTradeDate } from "@/cache/freshness";
 import type { UniverseSnapshot } from "@/screen/types";
 import { FUND_UNIVERSE_FIELD_KEYS } from "@/screen/types";
-import type { DailyBar, Instrument, ScreenerInstrument } from "@/quant/types";
+import type {
+  BarDataType,
+  DailyBar,
+  Instrument,
+  ScreenerInstrument,
+} from "@/quant/types";
 
 /**
  * The Tauri invoke bridge is injected so tests can substitute a fake without
@@ -44,6 +49,8 @@ interface MarketBar {
   adjustment: "none" | "forward" | "backward";
   provider: string;
   fetchedAt: string;
+  /** 数据类型（R29）。缺省视为 `kline`。 */
+  dataType?: BarDataType;
 }
 
 /** Rust `market_list_stock_universe` 的一行（camelCase 序列化）。 */
@@ -113,6 +120,8 @@ function toDailyBar(value: MarketBar): DailyBar {
     adjustment: value.adjustment,
     provider: value.provider,
     fetchedAt: value.fetchedAt,
+    // 缺省视为 kline，保证既有 fixture 与已落盘缓存继续有效。
+    dataType: value.dataType ?? "kline",
   };
 }
 

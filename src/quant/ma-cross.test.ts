@@ -1,21 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import { buildMovingAverageCrossSignals } from "./ma-cross";
 import type { DailyBar } from "./types";
 
-function barsFromCloses(closes: number[]): DailyBar[] {
-  return closes.map((close, index) => ({
-    instrumentId: "CN:TEST",
-    tradeDate: "2026-07-" + String(index + 1).padStart(2, "0"),
-    open: close,
-    high: close + 0.1,
-    low: close - 0.1,
-    close,
-    volume: 1_000_000,
-    adjustment: "forward",
-    provider: "fixture",
-    fetchedAt: "2026-08-10T15:30:00+08:00",
-  }));
-}
+const barsFromCloses = (closes: number[]): DailyBar[] =>
+  sharedBars(closes, {
+    high: (close) => close + 0.1,
+    low: (close) => close - 0.1,
+  });
 
 describe("buildMovingAverageCrossSignals", () => {
   it("detects a golden cross after a downtrend turns up", () => {

@@ -1,4 +1,4 @@
-import type { DailyBar } from "@/quant/types";
+import type { BarQualityIssueCode, DailyBar } from "@/quant/types";
 
 /**
  * Persisted bookkeeping for one instrument's cached daily bars.
@@ -44,6 +44,18 @@ export interface CacheConfig {
   /** Bars fetched from the live provider on a refresh (tail of history). */
   refreshLimit: number;
   /**
+   * Tail size used when the cached history is already current (R29). Small
+   * by design: the newest bar may still be revised, but the history behind it
+   * is not re-downloaded.
+   */
+  incrementalLimit: number;
+  /**
+   * Minimum history a cache entry needs before it can be analysed (R29).
+   * Below this the refresh pulls the full window instead of a tail, because a
+   * short cache plus a short tail would leave the history shorter than this.
+   */
+  minBarsPerInstrument: number;
+  /**
    * Session-aware refresh budget in minutes (R18). While the exchange session
    * is open, a cache entry written longer ago than this budget is refreshed
    * even though its trading-day lag is zero.
@@ -55,6 +67,8 @@ export const DEFAULT_CACHE_CONFIG: CacheConfig = {
   maxStaleDays: 2,
   maxBarsPerInstrument: 500,
   refreshLimit: 30,
+  incrementalLimit: 3,
+  minBarsPerInstrument: 21,
   intradayRefreshMinutes: 5,
 };
 
@@ -96,6 +110,20 @@ export interface InstrumentRefreshResult {
  */
 export type ServedFrom = "cache" | "live";
 
+/**
+ * One instrument that could not be served with usable data (R29).
+ *
+ * A failure is *not* an exception: the rest of the watchlist keeps loading
+ * and the reason is reported so the monitoring console can show it.
+ */
+export interface MarketDataFailure {
+  instrumentId: string;
+  /** 具体原因，直接展示。 */
+  reason: string;
+  /** 触发的质量问题码。 */
+  codes: BarQualityIssueCode[];
+}
+
 export interface CacheLoadMeta {
   servedFrom: ServedFrom;
   /** Per-instrument freshness after the refresh attempt. */
@@ -104,5 +132,7 @@ export interface CacheLoadMeta {
   anyStale: boolean;
   /** Non-fatal refresh errors (live fetch failed but cache was usable). */
   refreshErrors: string[];
+  /** Instruments whose data failed the quality gate (R29). */
+  failures: MarketDataFailure[];
   refreshedAt: string;
 }

@@ -1,4 +1,5 @@
 import type { MarketDataProvider } from "./market-data-provider";
+import { validateBars } from "./bar-quality";
 import { buildRecommendation } from "@/quant/recommendation";
 import type { Recommendation } from "@/quant/types";
 
@@ -15,6 +16,7 @@ export interface TolerantLoadResult {
 export async function loadRecommendationsTolerant(
   provider: MarketDataProvider,
   instrumentIds?: string[],
+  now: () => Date = () => new Date(),
 ): Promise<TolerantLoadResult> {
   const catalog = await provider.listInstruments();
   const allowed = instrumentIds ? new Set(instrumentIds) : null;
@@ -27,7 +29,13 @@ export async function loadRecommendationsTolerant(
     instruments.map(async (instrument) => {
       try {
         const bars = await provider.getDailyBars(instrument.id, 30);
-        recommendations.push(buildRecommendation(instrument, bars));
+        // 数据质量报告随推荐一起返回（R29）：买入信号引擎据此判定
+        // DATA_INVALID，研究推荐本身仍然照常产出。
+        const quality = validateBars(bars, {
+          exchange: instrument.exchange,
+          now: now(),
+        });
+        recommendations.push(buildRecommendation(instrument, bars, { quality }));
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause);
         errors.push(instrument.id + ": " + message);
