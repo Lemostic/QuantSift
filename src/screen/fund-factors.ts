@@ -1,3 +1,11 @@
+import {
+  annualizedVolatilityPct,
+  closesAreUsable,
+  drawdownFromHighPct,
+  maxDrawdownPct,
+  sortedCloses,
+  trailingReturnPct,
+} from "@/quant/series";
 import type { DailyBar } from "@/quant/types";
 
 /**
@@ -15,9 +23,6 @@ export const FUND_RETURN_WINDOWS = {
   threeMonths: 63,
   sixMonths: 126,
 } as const;
-
-/** 年化交易日数（A 股口径，波动率年化用）。 */
-const TRADING_DAYS_PER_YEAR = 244;
 
 export interface FundScreenFactors {
   /** 近 1 个月区间收益 %（bar 不足窗口时为 null）。 */
@@ -43,13 +48,6 @@ export type FundScreenFactorsResult =
       requiredBars: number;
     };
 
-/** 区间收益 %：基点为倒数第 `window + 1` 根收盘（净值）。 */
-function trailingReturnPct(closes: number[], window: number): number | null {
-  const baseIndex = closes.length - 1 - window;
-  if (baseIndex < 0) return null;
-  return (closes[closes.length - 1] / closes[baseIndex] - 1) * 100;
-}
-
 /**
  * 净值/收盘序列 → 基金因子。输入顺序无关（内部按 tradeDate 排序）；
  * 非有限或非正的收盘视为坏数据，走显式 insufficient（绝不产生 NaN）。
@@ -57,43 +55,17 @@ function trailingReturnPct(closes: number[], window: number): number | null {
 export function buildFundScreenFactors(
   bars: DailyBar[],
 ): FundScreenFactorsResult {
-  const sorted = [...bars].sort((a, b) =>
-    a.tradeDate.localeCompare(b.tradeDate),
-  );
+  const closes = sortedCloses(bars);
   const insufficient = (): FundScreenFactorsResult => ({
     status: "insufficient",
-    barCount: sorted.length,
+    barCount: closes.length,
     requiredBars: MIN_FUND_FACTOR_BARS,
   });
-  if (sorted.length < MIN_FUND_FACTOR_BARS) return insufficient();
-  const closes = sorted.map((bar) => bar.close);
-  if (closes.some((close) => !Number.isFinite(close) || close <= 0)) {
-    return insufficient();
-  }
+  if (closes.length < MIN_FUND_FACTOR_BARS) return insufficient();
+  if (!closesAreUsable(closes)) return insufficient();
 
-  // 日收益 → 年化波动率（总体标准差；bar 数 ≥ 21 保证分母非零）。
-  const dailyReturns: number[] = [];
-  for (let index = 1; index < closes.length; index += 1) {
-    dailyReturns.push(closes[index] / closes[index - 1] - 1);
-  }
-  const mean =
-    dailyReturns.reduce((sum, value) => sum + value, 0) / dailyReturns.length;
-  const variance =
-    dailyReturns.reduce(
-      (sum, value) => sum + (value - mean) * (value - mean),
-      0,
-    ) / dailyReturns.length;
-  const annualVolatilityPct =
-    Math.sqrt(variance) * Math.sqrt(TRADING_DAYS_PER_YEAR) * 100;
-
-  // 滚动前高 → 最大回撤与最新距前高距离。
-  let peak = closes[0];
-  let maxDrawdown = 0;
-  for (const close of closes) {
-    peak = Math.max(peak, close);
-    maxDrawdown = Math.min(maxDrawdown, close / peak - 1);
-  }
-  const drawdownFromHighPct = (closes[closes.length - 1] / peak - 1) * 100;
+  // 整段历史的波动率 / 回撤：窗口取满即可复用公共序列函数（R30）。
+  const wholeWindow = closes.length;
 
   return {
     status: "ok",
@@ -101,9 +73,9 @@ export function buildFundScreenFactors(
       return1m: trailingReturnPct(closes, FUND_RETURN_WINDOWS.oneMonth),
       return3m: trailingReturnPct(closes, FUND_RETURN_WINDOWS.threeMonths),
       return6m: trailingReturnPct(closes, FUND_RETURN_WINDOWS.sixMonths),
-      annualVolatilityPct,
-      maxDrawdownPct: maxDrawdown * 100,
-      drawdownFromHighPct,
+      annualVolatilityPct: annualizedVolatilityPct(closes, wholeWindow - 1) ?? 0,
+      maxDrawdownPct: maxDrawdownPct(closes, wholeWindow) ?? 0,
+      drawdownFromHighPct: drawdownFromHighPct(closes, wholeWindow) ?? 0,
     },
   };
 }
