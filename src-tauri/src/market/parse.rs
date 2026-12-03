@@ -25,7 +25,11 @@ pub struct KlineRow {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavRow {
     pub trade_date: String,
+    /// 单位净值 (DWJZ).
     pub nav: f64,
+    /// 累计净值 (LJJZ) — the NAV plus every distribution paid out so far.
+    /// `None` when the source does not publish it.
+    pub cumulative_nav: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -258,6 +262,9 @@ struct FundNavRowJson {
     fsrq: Option<String>,
     #[serde(rename = "DWJZ")]
     dwjz: Option<String>,
+    /// 累计净值 — present in the real response, dropped by the old parser.
+    #[serde(rename = "LJJZ")]
+    ljjz: Option<String>,
 }
 
 /// Parses an `api.fund.eastmoney.com/f10/lsjz` body (unit NAV history).
@@ -277,7 +284,12 @@ pub fn parse_fund_nav_response(body: &str) -> Result<Vec<NavRow>, String> {
                 return None;
             }
             let nav = parse_f64(row.dwjz.as_deref()?)?;
-            Some(NavRow { trade_date, nav })
+            let cumulative_nav = row.ljjz.as_deref().and_then(parse_f64);
+            Some(NavRow {
+                trade_date,
+                nav,
+                cumulative_nav,
+            })
         })
         .collect();
     Ok(rows)
@@ -304,7 +316,12 @@ pub fn parse_fund_mob_nav_response(body: &str) -> Result<Vec<NavRow>, String> {
                 return None;
             }
             let nav = parse_f64(row.dwjz.as_deref()?)?;
-            Some(NavRow { trade_date, nav })
+            let cumulative_nav = row.ljjz.as_deref().and_then(parse_f64);
+            Some(NavRow {
+                trade_date,
+                nav,
+                cumulative_nav,
+            })
         })
         .collect();
     Ok(rows)

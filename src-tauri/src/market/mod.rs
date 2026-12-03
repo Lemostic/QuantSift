@@ -9,7 +9,9 @@
 pub mod catalog;
 pub mod client;
 pub mod context;
+pub mod fund_profile;
 pub mod fund_universe;
+pub mod index_catalog;
 pub mod parse;
 pub mod quote;
 pub mod screener;
@@ -86,6 +88,27 @@ impl MarketBar {
             provider,
             fetched_at: shanghai_iso_now(),
             data_type: "kline",
+        }
+    }
+
+    /// 指数日线：与 K 线同形，但数据类型是 `index_bar`，不会与标的行情混淆。
+    fn from_index_bar(
+        instrument_id: String,
+        row: KlineRow,
+        provider: &'static str,
+    ) -> Self {
+        MarketBar {
+            instrument_id,
+            trade_date: row.trade_date,
+            open: row.open,
+            high: row.high,
+            low: row.low,
+            close: row.close,
+            volume: row.volume,
+            adjustment: "none",
+            provider,
+            fetched_at: shanghai_iso_now(),
+            data_type: "index_bar",
         }
     }
 
@@ -292,6 +315,116 @@ pub async fn eastmoney_get_daily_bars(
             .map(|row| MarketBar::from_kline(instrument_id_owned.clone(), row, provider))
             .collect())
     }
+}
+
+// ---------------------------------------------------------------------------
+// Fund profile and tracking index
+// ---------------------------------------------------------------------------
+
+/// 跟踪标的解析结果。
+///
+/// `available === false` 表示这只基金跟踪的指数不在可取行情的目录里 ——
+/// 这时必须如实报告「关联数据不足」，而不是猜一个指数来算环境。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackingIndexInfo {
+    pub fund_code: String,
+    /// F10 页面公布的跟踪标的名称。
+    pub tracking_index: Option<String>,
+    /// 目录内的指数 id（可取日线时才有）。
+    pub index_id: Option<String>,
+    pub index_name: Option<String>,
+    /// 是否可以取到该指数的日线。
+    pub available: bool,
+    /// 不可用时的原因，直接展示。
+    pub reason: Option<String>,
+}
+
+/// 去掉 `CN:` 前缀，得到 6 位基金代码。
+fn fund_code_of(instrument_id: &str) -> String {
+    instrument_id
+        .strip_prefix("CN:")
+        .unwrap_or(instrument_id)
+        .trim()
+        .to_string()
+}
+
+/// 基金概况（F10 基本概况）：跟踪标的、费率、规模。
+#[tauri::command]
+pub async fn market_get_fund_profile(
+    instrument_id: String,
+) -> Result<fund_profile::FundProfile, String> {
+    let code = fund_code_of(&instrument_id);
+    if code.len() != 6 || !code.chars().all(|ch| ch.is_ascii_digit()) {
+        return Err(format!("{instrument_id} 不是有效的基金代码"));
+    }
+    let client = http_client()?;
+    let body = client::fetch_fund_profile_body(client, &code).await?;
+    fund_profile::parse_fund_profile(&body, &code)
+}
+
+/// 基金跟踪的指数，以及它是否可取行情。
+#[tauri::command]
+pub async fn market_get_tracking_index(
+    instrument_id: String,
+) -> Result<TrackingIndexInfo, String> {
+    let code = fund_code_of(&instrument_id);
+    if code.len() != 6 || !code.chars().all(|ch| ch.is_ascii_digit()) {
+        return Err(format!("{instrument_id} 不是有效的基金代码"));
+    }
+    let client = http_client()?;
+    let body = client::fetch_fund_profile_body(client, &code).await?;
+    let profile = fund_profile::parse_fund_profile(&body, &code)?;
+
+    let tracking = profile.tracking_index.clone();
+    let matched = tracking
+        .as_deref()
+        .and_then(index_catalog::find_index_by_tracking_name);
+
+    Ok(match matched {
+        Some(entry) => TrackingIndexInfo {
+            fund_code: code,
+            tracking_index: tracking,
+            index_id: Some(entry.id.to_string()),
+            index_name: Some(entry.name.to_string()),
+            available: true,
+            reason: None,
+        },
+        None => {
+            let reason = match tracking.as_deref() {
+                Some(name) => format!("跟踪标的「{name}」不在可取行情的指数目录中，关联数据不足"),
+                None => "该基金没有公布跟踪标的，关联数据不足".to_string(),
+            };
+            TrackingIndexInfo {
+                fund_code: code,
+                tracking_index: tracking,
+                index_id: None,
+                index_name: None,
+                available: false,
+                reason: Some(reason),
+            }
+        }
+    })
+}
+
+/// 指数日线。指数不在目录内直接报错，不做模糊匹配。
+#[tauri::command]
+pub async fn market_get_index_daily_bars(
+    index_id: String,
+    limit: u32,
+) -> Result<Vec<MarketBar>, String> {
+    let limit = limit.clamp(1, 500);
+    let entry = index_catalog::find_index_by_id(&index_id)
+        .ok_or_else(|| format!("未知指数：{index_id}"))?;
+    let client = http_client()?;
+    let today = shanghai_today();
+    let target = entry.kline_target();
+    let (rows, provider) =
+        client::fetch_kline_with_source(client, &target, limit, &today, "auto").await?;
+    Ok(tail(rows, limit)
+        .into_iter()
+        .map(|row| MarketBar::from_index_bar(index_id.clone(), row, provider))
+        .collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -840,6 +973,32 @@ async fn check_quote_source(
     }
 }
 
+/// 基金概况页的探针：跟踪标的 / 费率 / 规模的来源。
+async fn check_fund_profile_source(
+    id: &'static str,
+    label: &'static str,
+    fetcher: Fetcher,
+) -> SourceCheck {
+    let outcome = match tokio::time::timeout(std::time::Duration::from_secs(10), fetcher).await {
+        Ok(Ok(body)) => match fund_profile::parse_fund_profile(&body, "012734") {
+            Ok(profile) => Ok(match profile.tracking_index {
+                Some(name) => format!("OK，跟踪标的 {name}"),
+                None => "OK，未公布跟踪标的".to_string(),
+            }),
+            Err(err) => Err(format!("数据解析失败：{err}")),
+        },
+        Ok(Err(err)) => Err(err),
+        Err(_) => Err("超时（10s）".to_string()),
+    };
+    SourceCheck {
+        id,
+        label,
+        kind: "profile",
+        ok: outcome.is_ok(),
+        detail: outcome.unwrap_or_else(|err| err),
+    }
+}
+
 /// 全市场类接口的探针：只请求第一页，验证真实在线数据链路，
 /// 不在体检时拉取全市场数万行。
 async fn check_universe_source(
@@ -1040,6 +1199,13 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     ])
     .await;
 
+    let profile_check = check_fund_profile_source(
+        "fund_profile",
+        "基金概况（跟踪标的/费率）",
+        async move { client::fetch_fund_profile_body(client, "012734").await }.boxed(),
+    )
+    .await;
+
     let today_context = today.clone();
     let context_check = check_context_source(
         async move { context::fetch_market_context(client, &today_context).await }.boxed(),
@@ -1068,6 +1234,7 @@ async fn run_source_checks() -> Vec<SourceCheck> {
     checks.extend(quote_checks);
     checks.extend(nav_checks);
     checks.extend(universe_checks);
+    checks.push(profile_check);
     checks.push(context_check);
     checks.push(search_check);
     checks
@@ -1364,10 +1531,14 @@ fn source_status_summary(checks: &[SourceCheck]) -> String {
     let (quote_ok, quote_total) = count("quote");
     let (universe_ok, universe_total) = count("universe");
     let (context_ok, context_total) = count("context");
+    let (profile_ok, profile_total) = count("profile");
     let mut groups = vec![
         format!("K 线源 {kline_ok}/{kline_total}"),
         format!("快照源 {quote_ok}/{quote_total}"),
     ];
+    if profile_total > 0 {
+        groups.push(format!("基金概况 {profile_ok}/{profile_total}"));
+    }
     if universe_total > 0 {
         groups.push(format!("全市场 {universe_ok}/{universe_total}"));
     }

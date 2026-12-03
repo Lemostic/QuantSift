@@ -1,4 +1,5 @@
 import type { DailyBar, Instrument, ScreenerInstrument } from "@/quant/types";
+import type { FundProfile, TrackingIndexInfo } from "./fund-profile";
 import type { Quote } from "./quotes";
 import type { UniverseSnapshot } from "@/screen/types";
 
@@ -27,4 +28,18 @@ export interface MarketDataProvider {
    * （无需逐标的请求 K 线）。未实现的 provider 调用方应回退或跳过。
    */
   listScreenerUniverse?(): Promise<ScreenerInstrument[]>;
+  /**
+   * 可选：基金概况（跟踪标的、费率、规模）。缺省表示该 provider 不提供
+   * 基金档案，调用方据此显示「资料不足」而不是报错。
+   */
+  getFundProfile?(instrumentId: string): Promise<FundProfile>;
+  /**
+   * 可选：基金跟踪的指数。`available === false` 表示跟踪的指数不在可取
+   * 行情的目录里，调用方必须显示「关联数据不足」，不得改用别的指数。
+   */
+  getTrackingIndex?(instrumentId: string): Promise<TrackingIndexInfo>;
+  /**
+   * 可选：指数日线。指数 id 来自 `getTrackingIndex`。
+   */
+  getIndexDailyBars?(indexId: string, limit: number): Promise<DailyBar[]>;
 }

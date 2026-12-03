@@ -495,6 +495,76 @@ export async function installTauriMock(
             }
             return fundUniverse;
           }
+          // 基金概况 / 跟踪标的 / 指数日线（R29 数据补全）。
+          if (cmd === "market_get_fund_profile") {
+            const instrumentId = String(args?.instrumentId ?? "");
+            return {
+              fundCode: instrumentId.replace(/^CN:/, ""),
+              fullName: "易方达中证人工智能主题交易型开放式指数证券投资基金联接基金",
+              shortName: "易方达中证人工智能主题ETF联接C",
+              fundType: "指数型-股票",
+              issueDate: "2021年11月26日",
+              inceptionDate: "2022年03月01日",
+              inceptionScale: "2.289亿份",
+              netAssetsYi: 60.91,
+              netAssetsText: "60.91亿元（截止至：2026年09月30日）",
+              shareScaleText: "31.9268亿份（截止至：2026年09月30日）",
+              managerCompany: "易方达基金",
+              custodian: "工商银行",
+              managerName: "张湛",
+              managementFeeRate: 0.15,
+              custodyFeeRate: 0.05,
+              serviceFeeRate: 0.1,
+              maxSubscriptionFeeRate: 0,
+              maxPurchaseFeeRate: 0,
+              maxRedemptionFeeRate: 1.5,
+              benchmark: "中证人工智能主题指数收益率*95%+活期存款利率(税后)*5%",
+              trackingIndex: "中证人工智能主题指数",
+            };
+          }
+          if (cmd === "market_get_tracking_index") {
+            const instrumentId = String(args?.instrumentId ?? "");
+            // mock 覆盖两种结果：目录内的指数（可用）与目录外的指数（不足）。
+            const available = instrumentId.endsWith("012734")
+              ? true
+              : instrumentId.endsWith("510300");
+            if (available) {
+              return {
+                fundCode: instrumentId.replace(/^CN:/, ""),
+                trackingIndex: "沪深300指数",
+                indexId: "sh000300",
+                indexName: "沪深300",
+                available: true,
+                reason: null,
+              };
+            }
+            return {
+              fundCode: instrumentId.replace(/^CN:/, ""),
+              trackingIndex: "中证人工智能主题指数",
+              indexId: null,
+              indexName: null,
+              available: false,
+              reason: "跟踪标的「中证人工智能主题指数」不在可取行情的指数目录中，关联数据不足",
+            };
+          }
+          if (cmd === "market_get_index_daily_bars") {
+            const indexId = String(args?.indexId ?? "");
+            const limit = Number(args?.limit ?? 60);
+            const rows = makeUniverseBars(indexId);
+            return rows.slice(-limit).map((row) => ({
+              instrumentId: indexId,
+              tradeDate: row.tradeDate,
+              open: row.open,
+              high: row.high,
+              low: row.low,
+              close: row.close,
+              volume: row.volume,
+              adjustment: "none",
+              provider: "recorded",
+              fetchedAt: "2026-09-18T15:00:00+08:00",
+              dataType: "index_bar",
+            }));
+          }
           if (cmd === "llm_chat_completion") {
             const provider = (args?.provider ?? {}) as { id?: string };
             const messages = (args?.messages ?? []) as Array<{

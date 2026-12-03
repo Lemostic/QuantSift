@@ -302,6 +302,64 @@ describe("eastMoneyMarketDataProvider.listUniverse", () => {
   });
 });
 
+describe("eastMoneyMarketDataProvider fund data", () => {
+  it("maps the fund profile from the native command", async () => {
+    const provider = fakeProvider(async (cmd) => {
+      expect(cmd).toBe("market_get_fund_profile");
+      return { fundCode: "012734", trackingIndex: "中证人工智能主题指数" };
+    });
+
+    const profile = await provider.getFundProfile?.("CN:012734");
+    expect(profile?.fundCode).toBe("012734");
+    expect(profile?.trackingIndex).toBe("中证人工智能主题指数");
+  });
+
+  it("reports an unavailable tracking index instead of substituting one", async () => {
+    const provider = fakeProvider(async (cmd) => {
+      expect(cmd).toBe("market_get_tracking_index");
+      return {
+        fundCode: "012734",
+        trackingIndex: "中证人工智能主题指数",
+        indexId: null,
+        indexName: null,
+        available: false,
+        reason: "关联数据不足",
+      };
+    });
+
+    const info = await provider.getTrackingIndex?.("CN:012734");
+    expect(info?.available).toBe(false);
+    expect(info?.indexId).toBeNull();
+    expect(info?.reason).toBe("关联数据不足");
+  });
+
+  it("maps index bars with the index data type", async () => {
+    const provider = fakeProvider(async (cmd, args) => {
+      expect(cmd).toBe("market_get_index_daily_bars");
+      expect((args as { indexId?: string }).indexId).toBe("sh000300");
+      return [
+        {
+          instrumentId: "sh000300",
+          tradeDate: "2026-12-02",
+          open: 1,
+          high: 2,
+          low: 0.5,
+          close: 1.5,
+          volume: 100,
+          adjustment: "none",
+          provider: "sina",
+          fetchedAt: "2026-12-02T15:30:00+08:00",
+          dataType: "index_bar",
+        },
+      ];
+    });
+
+    const bars = await provider.getIndexDailyBars?.("sh000300", 60);
+    expect(bars).toHaveLength(1);
+    expect(bars?.[0].dataType).toBe("index_bar");
+  });
+});
+
 describe("ProviderRegistry", () => {
   it("defaults to the live and recorded providers", () => {
     const reg = new ProviderRegistry();

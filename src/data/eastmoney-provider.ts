@@ -11,6 +11,13 @@ import type {
   Instrument,
   ScreenerInstrument,
 } from "@/quant/types";
+import {
+  toFundProfile,
+  toIndexBars,
+  toTrackingIndexInfo,
+  type FundProfile,
+  type TrackingIndexInfo,
+} from "./fund-profile";
 
 /**
  * The Tauri invoke bridge is injected so tests can substitute a fake without
@@ -312,6 +319,43 @@ export function createEastMoneyMarketDataProvider(
         }
         const payload = (await invokeFn("market_list_stock_universe", {})) as UniverseSnapshotPayload;
         return normalizeUniversePayload(payload, providerId, kind);
+      } catch (cause) {
+        throw normalizeError(cause);
+      }
+    },
+
+    /**
+     * 基金概况（F10 基本概况）：跟踪标的、费率、规模。
+     */
+    async getFundProfile(instrumentId: string): Promise<FundProfile> {
+      try {
+        const values = await invokeFn("market_get_fund_profile", { instrumentId });
+        return toFundProfile(values);
+      } catch (cause) {
+        throw normalizeError(cause);
+      }
+    },
+
+    /**
+     * 基金跟踪的指数。`available === false` 表示跟踪的指数不在可取行情
+     * 的目录里，调用方必须如实显示「关联数据不足」。
+     */
+    async getTrackingIndex(instrumentId: string): Promise<TrackingIndexInfo> {
+      try {
+        const values = await invokeFn("market_get_tracking_index", { instrumentId });
+        return toTrackingIndexInfo(values);
+      } catch (cause) {
+        throw normalizeError(cause);
+      }
+    },
+
+    /**
+     * 指数日线（关联指数分析用）。
+     */
+    async getIndexDailyBars(indexId: string, limit: number): Promise<DailyBar[]> {
+      try {
+        const values = await invokeFn("market_get_index_daily_bars", { indexId, limit });
+        return toIndexBars(values);
       } catch (cause) {
         throw normalizeError(cause);
       }

@@ -10,33 +10,34 @@
 use serde::Serialize;
 
 use super::client;
+use super::index_catalog::{self, IndexMeta};
 use super::parse::KlineRow;
 
-/// One index known to the market-context service.
-pub struct IndexMeta {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub region: &'static str,
-    pub em_secid: &'static str,
-    pub sina_symbol: Option<&'static str>,
-    pub tencent_symbol: Option<&'static str>,
-}
-
-/// Domestic + global index set. All addresses point to free public
-/// endpoints; global indices use the EastMoney secid scheme (100.*) with
-/// Tencent fallback where the symbol is known.
-pub const INDEX_CATALOG: &[IndexMeta] = &[
-    IndexMeta { id: "sh000001", name: "上证指数", region: "domestic", em_secid: "1.000001", sina_symbol: Some("sh000001"), tencent_symbol: Some("sh000001") },
-    IndexMeta { id: "sz399001", name: "深证成指", region: "domestic", em_secid: "0.399001", sina_symbol: Some("sz399001"), tencent_symbol: Some("sz399001") },
-    IndexMeta { id: "sz399006", name: "创业板指", region: "domestic", em_secid: "0.399006", sina_symbol: Some("sz399006"), tencent_symbol: Some("sz399006") },
-    IndexMeta { id: "sh000300", name: "沪深300", region: "domestic", em_secid: "1.000300", sina_symbol: Some("sh000300"), tencent_symbol: Some("sh000300") },
-    IndexMeta { id: "sh000905", name: "中证500", region: "domestic", em_secid: "1.000905", sina_symbol: Some("sh000905"), tencent_symbol: Some("sh000905") },
-    IndexMeta { id: "hkHSI", name: "恒生指数", region: "global", em_secid: "100.HSI", sina_symbol: None, tencent_symbol: Some("hkHSI") },
-    IndexMeta { id: "usDJI", name: "道琼斯", region: "global", em_secid: "100.DJIA", sina_symbol: None, tencent_symbol: Some("usDJI") },
-    IndexMeta { id: "usSPX", name: "标普500", region: "global", em_secid: "100.SPX", sina_symbol: None, tencent_symbol: Some("usINX") },
-    IndexMeta { id: "usNDX", name: "纳斯达克100", region: "global", em_secid: "100.NDX", sina_symbol: None, tencent_symbol: Some("usNDX") },
-    IndexMeta { id: "jpN225", name: "日经225", region: "global", em_secid: "100.N225", sina_symbol: None, tencent_symbol: None },
+/// 市场环境使用的指数集合。
+///
+/// 指数**全集**在 `index_catalog`（含基金跟踪标的会用到的那批）；这里只固定
+/// 市场环境那 10 个，避免每次 AI 分析都去拉 24 个指数 —— 网络成本是这条链路
+/// 的主要开销。
+pub const MARKET_ENVIRONMENT_INDEX_IDS: &[&str] = &[
+    "sh000001",
+    "sz399001",
+    "sz399006",
+    "sh000300",
+    "sh000905",
+    "hkHSI",
+    "usDJI",
+    "usSPX",
+    "usNDX",
+    "jpN225",
 ];
+
+/// The market-environment indices, resolved from the shared catalogue.
+pub fn market_environment_indices() -> Vec<&'static IndexMeta> {
+    MARKET_ENVIRONMENT_INDEX_IDS
+        .iter()
+        .filter_map(|id| index_catalog::find_index_by_id(id))
+        .collect()
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -273,7 +274,7 @@ pub async fn fetch_market_context(
     client: &reqwest::Client,
     today: &str,
 ) -> Result<MarketContextPayload, String> {
-    let tasks = INDEX_CATALOG.iter().map(|meta| {
+    let tasks = market_environment_indices().into_iter().map(|meta| {
         // Indices have no Netease code; pass None so the fallback chain skips
         // the Netease leg (the for_index signature now takes 4 args).
         let target = client::KlineTarget::for_index(
@@ -336,7 +337,7 @@ mod tests {
     fn snapshot_detects_uptrend_and_stats() {
         // 80 days of steady uptrend: 100 -> 198
         let closes: Vec<f64> = (0..80).map(|i| 100.0 + i as f64 * 1.25).collect();
-        let meta = &INDEX_CATALOG[3]; // 沪深300
+        let meta = index_catalog::find_index_by_id("sh000300").expect("沪深300 in catalogue");
         let snap = build_index_snapshot(meta, &rows(&closes, "2026-05"), "eastmoney").expect("snapshot");
         assert_eq!(snap.id, "sh000300");
         assert_eq!(snap.region, "domestic");
@@ -351,7 +352,7 @@ mod tests {
     #[test]
     fn snapshot_detects_downtrend() {
         let closes: Vec<f64> = (0..80).map(|i| 200.0 - i as f64 * 1.0).collect();
-        let meta = &INDEX_CATALOG[0]; // 上证指数
+        let meta = index_catalog::find_index_by_id("sh000001").expect("上证指数 in catalogue");
         let snap = build_index_snapshot(meta, &rows(&closes, "2026-05"), "tencent").expect("snapshot");
         assert_eq!(snap.regime_label, "下行");
         assert!(!snap.above_ma20 && !snap.above_ma60);
@@ -362,7 +363,7 @@ mod tests {
     #[test]
     fn snapshot_degrades_gracefully_on_short_history() {
         let closes: Vec<f64> = (0..25).map(|i| 100.0 + i as f64).collect();
-        let meta = &INDEX_CATALOG[4];
+        let meta = index_catalog::find_index_by_id("sh000905").expect("中证500 in catalogue");
         let snap = build_index_snapshot(meta, &rows(&closes, "2026-07"), "sina").expect("snapshot");
         assert!(snap.above_ma20);
         assert!(!snap.above_ma60, "MA60 unavailable on short history");
@@ -373,7 +374,8 @@ mod tests {
     #[test]
     fn aggregates_risk_on_and_strong_domestic() {
         let mut snaps = Vec::new();
-        for (idx, meta) in INDEX_CATALOG.iter().enumerate() {
+        let environment = market_environment_indices();
+        for (idx, meta) in environment.iter().enumerate() {
             let rising = meta.region == "global" || idx < 5;
             let closes: Vec<f64> = (0..70)
                 .map(|i| if rising { 100.0 + i as f64 } else { 200.0 - i as f64 })
@@ -387,14 +389,14 @@ mod tests {
         assert_eq!(payload.domestic_regime, "strong");
         assert!(payload.summary.contains("全球风险偏好偏暖"));
         assert!(payload.summary.contains("沪深300"));
-        assert_eq!(payload.indices.len(), INDEX_CATALOG.len());
+        assert_eq!(payload.indices.len(), environment.len());
         assert_eq!(payload.as_of_date, "2026-05-70");
     }
 
     #[test]
     fn aggregates_risk_off_and_weak_domestic() {
         let mut snaps = Vec::new();
-        for meta in INDEX_CATALOG {
+        for meta in market_environment_indices() {
             let closes: Vec<f64> = (0..70).map(|i| 300.0 - i as f64).collect();
             snaps.push(
                 build_index_snapshot(meta, &rows(&closes, "2026-05"), "eastmoney").expect("snap"),
@@ -409,7 +411,7 @@ mod tests {
     #[test]
     fn flags_stale_index_dates() {
         let mut snaps = Vec::new();
-        for meta in &INDEX_CATALOG[..2] {
+        for meta in &market_environment_indices()[..2] {
             let closes: Vec<f64> = (0..70).map(|i| 100.0 + i as f64).collect();
             snaps.push(
                 build_index_snapshot(meta, &rows(&closes, "2026-05"), "eastmoney").expect("snap"),

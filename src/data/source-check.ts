@@ -7,6 +7,7 @@ export interface SourceCheck {
     | "kline"
     | "quote"
     | "nav"
+    | "profile"
     | "universe"
     | "context"
     | "search"
@@ -33,6 +34,7 @@ export const SOURCE_KIND_LABELS: Record<SourceCheck["kind"], string> = {
   kline: "K 线",
   quote: "实时快照",
   nav: "基金净值",
+  profile: "基金概况",
   universe: "全市场",
   context: "市场环境",
   search: "标的搜索",
@@ -57,10 +59,12 @@ export function summarizeSourceChecks(checks: SourceCheck[]): string {
   const quote = count("quote");
   const universe = count("universe");
   const context = count("context");
+  const profile = count("profile");
   const parts = [
     `K 线源 ${kline.ok}/${kline.total}`,
     `快照源 ${quote.ok}/${quote.total}`,
   ];
+  if (profile.total > 0) parts.push(`基金概况 ${profile.ok}/${profile.total}`);
   if (universe.total > 0) parts.push(`全市场 ${universe.ok}/${universe.total}`);
   if (context.total > 0) parts.push(`环境 ${context.ok}/${context.total}`);
   return `${available}/${checks.length} 在线数据可用（${parts.join("，")}）`;
