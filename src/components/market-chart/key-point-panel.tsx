@@ -12,7 +12,7 @@ import {
   keyPointSignalLabel,
   type KeyPoint,
 } from "@/quant/key-points";
-import { cn } from "@/lib/utils";
+import type { DirectionPalette } from "./chart-theme";
 import { useAppStore } from "@/store/app-store";
 import { createInvokeLlmClient } from "@/ai/llm";
 import { readTemplateState } from "@/ai/use-analysis-center";
@@ -26,11 +26,23 @@ import {
   pointAnalysisCacheKey,
 } from "@/ai/point-analysis-cache";
 
-const SIGNAL_STYLE: Record<KeyPoint["signal"], string> = {
-  bullish: "text-accent-emerald border-accent-emerald/40 bg-accent-emerald/[0.06]",
-  bearish: "text-accent-rose border-accent-rose/40 bg-accent-rose/[0.06]",
-  neutral: "text-accent-amber border-accent-amber/40 bg-accent-amber/[0.06]",
-};
+/** 信号配色与图表卡片一致：看多=红、看空=绿、中性=琥珀。 */
+function signalStyle(
+  signal: KeyPoint["signal"],
+  direction: DirectionPalette,
+): React.CSSProperties {
+  if (signal === "bullish") {
+    return { color: direction.up, borderColor: direction.up, backgroundColor: direction.upTint };
+  }
+  if (signal === "bearish") {
+    return { color: direction.down, borderColor: direction.down, backgroundColor: direction.downTint };
+  }
+  return {
+    color: "var(--accent-amber)",
+    borderColor: "color-mix(in oklab, var(--accent-amber) 40%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--accent-amber) 6%, transparent)",
+  };
+}
 
 function IndicatorRow({
   label,
@@ -66,11 +78,14 @@ export function KeyPointPanel({
   point,
   instrument,
   aiDeepEnabled,
+  direction,
   onClose,
 }: {
   point: KeyPoint;
   instrument: Instrument;
   aiDeepEnabled: boolean;
+  /** 图表卡片的涨跌配色（红涨绿跌）。 */
+  direction: DirectionPalette;
   onClose: () => void;
 }) {
   const providers = useAppStore((s) => s.aiProviders);
@@ -135,10 +150,8 @@ export function KeyPointPanel({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span
-            className={cn(
-              "rounded-full border px-1.5 py-px text-[8px]",
-              SIGNAL_STYLE[point.signal],
-            )}
+            className="rounded-full border px-1.5 py-px text-[8px]"
+            style={signalStyle(point.signal, direction)}
           >
             {keyPointSignalLabel(point.signal)}
           </span>
@@ -173,10 +186,15 @@ export function KeyPointPanel({
             收 <strong className="text-foreground">{point.close}</strong>
           </span>
           <span
-            className={cn(
-              "font-semibold",
-              point.changePct >= 0 ? "text-accent-emerald" : "text-accent-rose",
-            )}
+            className="font-semibold"
+            style={{
+              color:
+                point.changePct > 0
+                  ? direction.up
+                  : point.changePct < 0
+                    ? direction.down
+                    : direction.flat,
+            }}
           >
             {point.changePct >= 0 ? "+" : ""}
             {point.changePct}%

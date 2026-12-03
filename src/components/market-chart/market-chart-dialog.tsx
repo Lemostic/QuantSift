@@ -225,7 +225,7 @@ export function MarketChartDialog({
                 keyPoints={keyPoints}
                 instrument={instrument}
                 aiDeepEnabled={keyPointSetting.aiDeep}
-                height={460}
+                height={520}
               />
 
               <div className="grid border-t border-border/70 xl:grid-cols-[1.05fr_0.75fr_0.75fr]">
@@ -351,7 +351,7 @@ function ChartSkeleton() {
   return (
     <div className="p-5" aria-label="正在加载 K 线">
       <div className="h-9 border-b border-border bg-muted shimmer" />
-      <div className="h-[460px] bg-muted/60 shimmer" />
+      <div className="h-[520px] bg-muted/60 shimmer" />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="h-24 rounded-md bg-muted shimmer" />
         <div className="h-24 rounded-md bg-muted shimmer" />

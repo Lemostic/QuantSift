@@ -105,19 +105,89 @@ test("legend indicators expose interactive hover triggers with focus", async ({
   );
 });
 
-test("crosshair readout stays outside the plot and can collapse", async ({
+test("crosshair readout follows the pointer and resets on leave", async ({
   page,
 }) => {
   await openApp(page, "/");
   await expect(page.getByText("信号排名")).toBeVisible();
 
-  await expect(page.getByText("十字光标读数").first()).toBeVisible();
-  const readoutButton = page.getByText("十字光标读数").first().locator("..");
-  await expect(readoutButton.getByText(/展开|收起/)).toBeVisible();
+  // 读数与图例合并在图表头部，默认显示最新一根。
+  const readout = page.getByTestId("chart-readout");
+  const date = page.getByTestId("chart-readout-date");
+  await expect(readout).toContainText("十字光标读数");
+  await expect(date).toHaveText("2026-07-30");
 
-  await readoutButton.click();
-  await expect(readoutButton).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText(/开\s+\d+\.\d+/).first()).not.toBeVisible();
+  const candle = page.locator("canvas").first();
+  await candle.scrollIntoViewIfNeeded();
+  const box = (await candle.boundingBox())!;
+  // 移到最左侧：那是窗口里最早的 K 线，读数必须离开最新交易日。
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.mouse.move(box.x + 14, box.y + box.height / 2);
+  await expect(date).not.toHaveText("2026-07-30");
+  await expect(readout).toContainText(/开\s+\d+\.\d+/);
+
+  // 指针离开图表后回到最新一根。
+  await page.mouse.move(4, 4);
+  await expect(date).toHaveText("2026-07-30");
+});
+
+test("chart card uses A-share red for up and green for down", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const channel = (color: string) => {
+    const [r, g, b] = (color.match(/\d+/g) ?? []).map(Number);
+    return { r, g, b };
+  };
+  const change = page.getByTestId("chart-readout-change");
+  const deathCross = page.getByText("死叉 · 关注卖出").first();
+  const readColors = async () => ({
+    up: channel(await change.evaluate((el) => getComputedStyle(el).color)),
+    down: channel(await deathCross.evaluate((el) => getComputedStyle(el).color)),
+  });
+
+  await expect(change).toHaveText("+0.90%");
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate(
+      (next) =>
+        document.documentElement.classList.toggle("dark", next === "dark"),
+      theme,
+    );
+    await expect
+      .poll(async () => {
+        const { up, down } = await readColors();
+        return up.r > up.g + 60 && down.g > down.r + 40;
+      }, `${theme} 模式下涨红跌绿`)
+      .toBe(true);
+  }
+});
+
+test("sub-pane toggles hand their height back to the candle pane", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const candleHeight = async () =>
+    Math.round((await page.locator("canvas").first().boundingBox())!.height);
+  const canvasCount = () => page.locator("canvas").count();
+  const before = await canvasCount();
+  const heightBefore = await candleHeight();
+
+  const kdj = page.getByRole("button", { name: "KDJ", exact: true });
+  await expect(kdj).toHaveAttribute("aria-pressed", "true");
+  await kdj.click();
+  await expect(kdj).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(canvasCount).toBeLessThan(before);
+  // 隐藏的副图把高度让给主图，而不是把剩下的副图拉高。
+  expect(await candleHeight()).toBeGreaterThan(heightBefore);
+
+  await kdj.click();
+  await expect(kdj).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(canvasCount).toBe(before);
+  await expect.poll(candleHeight).toBe(heightBefore);
 });
 
 test("chart exposes explicit golden and death cross guidance", async ({

@@ -1174,11 +1174,11 @@ function ChartWorkspace({
           keyPoints={keyPoints}
           instrument={recommendation.instrument}
           aiDeepEnabled={aiDeepEnabled}
-          height={460}
+          height={520}
           className="[&>div:last-child]:max-sm:!h-[320px]"
         />
       ) : (
-        <div className="grid h-[320px] place-items-center text-xs text-foreground-muted sm:h-[460px]">
+        <div className="grid h-[320px] place-items-center text-xs text-foreground-muted sm:h-[520px]">
           暂无可用日线行情
         </div>
       )}
