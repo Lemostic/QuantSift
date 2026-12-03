@@ -708,16 +708,36 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 实机再跑：「沪深300ETF」显示「沪深300 · 站上 MA20」，而主动基金
 「易方达蓝筹精选混合A」如实显示「关联数据不足」。
 
-**安装包（2026-12-03 晚，本机 Linux）**：
+**安装包（2026-12-03 晚，版本升到 1.4.0）**：
 
 | 产物 | 路径 | 大小 |
 |---|---|---|
-| AppImage | `src-tauri/target/release/bundle/appimage/QuantSift_1.3.5_amd64.AppImage` | 88.24 MiB |
-| deb | `src-tauri/target/release/bundle/deb/QuantSift_1.3.5_amd64.deb` | 7.01 MiB |
+| Windows 安装包（NSIS） | `src-tauri/target/release/bundle/nsis/QuantSift_1.4.0_x64-setup.exe` | 4.58 MiB |
+| Windows 便携版 | `src-tauri/target/release/quantsift.exe` | 16.76 MiB |
+| Linux AppImage | `src-tauri/target/release/bundle/appimage/QuantSift_1.4.0_amd64.AppImage` | 88.24 MiB |
+| Linux deb | `src-tauri/target/release/bundle/deb/QuantSift_1.4.0_amd64.deb` | 7.01 MiB |
 
-两者都已实机运行验证：装好的 AppImage 启动后打开 `/monitor`，拉真实行情跑出
-信号列表（沪深300ETF 51 分「不操作」+ 关联指数「沪深300 · 站上 MA20」，
+Windows 产物是在这台 Linux 机器上**交叉编译**出来的，三段工具链：
+
+1. `cargo-xwin` + `x86_64-pc-windows-msvc` 目标 —— 它下载 MSVC CRT 与
+   Windows SDK，并提供 `clang-cl`，`rusqlite` 的 bundled SQLite 因此能在
+   Windows 目标上编译；
+2. `cargo build --features tauri/custom-protocol` —— 不带这个特性，Tauri
+   会走 `devUrl` 而不是内嵌前端（踩过一次：应用窗口里显示的是占用
+   1420 端口的**另一个项目**的页面）；
+3. NSIS 编译器走 wine —— Linux 版 `makensis` 会忽略 `-OUTPUTCHARSET UTF8`，
+   中文安装界面会变成乱码，所以让 `makensis` 调用 wine 下的 Windows 版
+   NSIS，并把脚本里的 Linux 绝对路径翻译成盘符路径。
+
+安装包做过实机验证：wine 下静默安装成功，装出
+`AppData\Local\QuantSift\quantsift.exe` 与开始菜单快捷方式。
+
+AppImage 也实机跑过：启动后打开 `/monitor`，拉真实行情跑出信号列表
+（沪深300ETF 51 分「不操作」+ 关联指数「沪深300 · 站上 MA20」，
 易方达蓝筹精选混合A 43 分「风险警告」）。
+
+**MSI 仍然没有**：WiX 只在 Windows 上跑得起来，Linux 上无法交叉出 msi。
+Windows 工作站执行 `build-windows.cmd` 会同时产出 msi 与 nsis。
 
 **一处需求与数据源的实情**：场外基金的**盘中估值**没有可用来源了 ——
 东财的 `fundgz` 端点现在返回 404 页面，`fundmobapi` 也被拒。场外基金本身
