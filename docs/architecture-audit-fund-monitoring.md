@@ -670,7 +670,40 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 | 校正文档 | ✅ README 版本号 1.0.0 → 1.3.5、补齐 v1.1/v1.2/v1.3 能力清单、术语手册 70+ → 52 条、目录树补全；DEVELOPMENT_PLAN 修正 Slice 17-24 / 25-26 状态、删除空的 `## Later Slices`、补 v1.3 与后续规划 Slice；AGENTS.md 修正"pre-commit 钩子已配置"的**错误陈述**（改为给出 grep 兜底命令）、补 v1.3 公共接缝、删除重复的 Trellis 块 |
 | `.trellis/spec/` | 见 §10.4 |
 
-### 10.4 `.trellis/spec/` 补齐情况
+### 10.4 交付状态（2026-12-03）
+
+全部九个阶段已按推荐路线交付，提交如下：
+
+| 阶段 | 提交 | 内容 |
+|------|------|------|
+| Phase 0 | `4e427fc` 之前的四个提交 | 修红色用例、整理在途改动、校正文档、补齐 `.trellis/spec/` |
+| Phase 1 | `6b11b41` | 数据质量闸门 `validateBars`、`DailyBar.dataType`、失败清单、增量拉取、共享夹具 |
+| Phase 2 | `43a9314` | 基金概况（F10）、累计净值、跟踪指数目录、指数日线 |
+| Phase 2.5 | `659303c` | SQLite 九张表 + 迁移链 + 语义化命令 + 一次性导入 |
+| Phase 3 | `d26facd` | 趋势/动量/位置/风险因子引擎、可配置评分、指数环境 |
+| Phase 4 | `24b040d` | 独立买入信号引擎：六档状态 + 可配置硬门槛 + 决策快照 |
+| Phase 5 | `0fe361d` | 交易所交易日历、`ScanScheduler` 类、重启恢复与防重 |
+| Phase 6 | `8bf24e6` | Bark 重试退避与幂等、冷却期、三套模板、深链 |
+| Phase 7 | `094e504` | `/monitor` 监控台、编排层、信号列表与记录 |
+| Phase 8 | `b756a8b` | 前瞻收益分析、样本外切分、分批买入与基金费率分档 |
+
+验证状态：`pnpm test` 95 文件 / 818 用例全绿；`pnpm lint` 通过；`pnpm build` 通过；
+`cargo test --lib` 108 用例全绿；`pnpm test:e2e` 70 条全绿。
+
+**两处未交付（需要本机之外的动作）**：
+
+1. **Windows 安装包** —— 本机是 Linux，`pnpm tauri build` 的 Windows 产物需要
+   在 Windows 工作站上执行 `build-windows.cmd`。AGENTS.md 的「每次交付必须有
+   安装包」这条要求因此尚未闭环。
+2. **LICENSE 的 Velora 归属** —— 仍需确认上游的准确措辞后再改法律文本。
+
+**一处需求与数据源的实情**：场外基金的**盘中估值**没有可用来源了 ——
+东财的 `fundgz` 端点现在返回 404 页面，`fundmobapi` 也被拒。场外基金本身
+没有盘中交易价格，那个估值从来都是数据商按持仓推算的估算值。因此
+`estimated_nav` 类型保留但不使用，系统按「仅正式净值口径」工作，而不是
+拿一个没有来源的数字充数。
+
+### 10.5 `.trellis/spec/` 补齐情况
 
 `.trellis/spec/frontend/` 原本六个文件全是 Trellis 初始化模板（"To be filled"），Rust 层**完全没有** spec。现已全部按仓库真实代码填实，并新增 backend 层：
 
@@ -694,7 +727,7 @@ TypeError: Cannot read properties of undefined (reading 'setItem')
 `.trellis/tasks/00-bootstrap-guidelines` 已勾选完成并归档（`archive/2026-12/`）。
 注意 `.trellis/` 在 `.gitignore` 里，**这些 spec 只存在于本机，不会进 Git**。
 
-### 10.5 Phase 0 验证结果
+### 10.6 Phase 0 验证结果
 
 | 命令 | 结果 |
 |------|------|
