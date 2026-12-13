@@ -299,6 +299,12 @@ export async function installTauriMock(
     barsByInstrument[instrumentId] = makeFundNavBars(instrumentId);
   }
   const contextProvider = createOfflineMarketContextProvider();
+  // 指数日线也必须在 Node 侧算好再注入：init script 运行在浏览器上下文里，
+  // 拿不到本文件的辅助函数（`market_get_index_daily_bars` 分支曾经因此直接抛错）。
+  const indexBarsPayload: Record<string, unknown[]> = {
+    sh000300: makeUniverseBars("sh000300"),
+    sh000001: makeUniverseBars("sh000001"),
+  };
 
   // 应用本身自选从空开始（无内置种子）；e2e 需要确定性数据，
   // 这里预置与旧版一致的 4 个自选（不含 000001，spec 会搜索添加它）
@@ -367,7 +373,7 @@ export async function installTauriMock(
   await page.addInitScript(
     ({
       instruments, bars, contextProvider, watchlistSeed, appStateKey, appState,
-      universe, fundUniverse, mockLlm,
+      universe, fundUniverse, mockLlm, indexBars,
     }) => {
       localStorage.setItem("quantsift.watchlist.v1", JSON.stringify(watchlistSeed));
       localStorage.setItem(
@@ -386,6 +392,7 @@ export async function installTauriMock(
               pushSettings?: unknown;
               fontScale?: unknown;
               sidebarCollapsed?: unknown;
+              chartIndicators?: unknown;
             };
           };
           if (parsed?.state?.pushSettings) {
@@ -395,6 +402,11 @@ export async function installTauriMock(
           if (parsed?.state?.fontScale) {
             (appState.state as Record<string, unknown>).fontScale =
               parsed.state.fontScale;
+          }
+          if (parsed?.state?.chartIndicators) {
+            // K 线指标配置同样是「跨刷新必须保留」的本地偏好。
+            (appState.state as Record<string, unknown>).chartIndicators =
+              parsed.state.chartIndicators;
           }
           if (typeof parsed?.state?.sidebarCollapsed === "boolean") {
             (appState.state as Record<string, unknown>).sidebarCollapsed =
@@ -550,7 +562,7 @@ export async function installTauriMock(
           if (cmd === "market_get_index_daily_bars") {
             const indexId = String(args?.indexId ?? "");
             const limit = Number(args?.limit ?? 60);
-            const rows = makeUniverseBars(indexId);
+            const rows = (indexBars as Record<string, unknown[]>)[indexId] ?? [];
             return rows.slice(-limit).map((row) => ({
               instrumentId: indexId,
               tradeDate: row.tradeDate,
@@ -730,6 +742,7 @@ export async function installTauriMock(
       universe: universePayload,
       fundUniverse: fundUniversePayload,
       mockLlm: mockLlmFixture,
+      indexBars: indexBarsPayload,
     },
   );
 }

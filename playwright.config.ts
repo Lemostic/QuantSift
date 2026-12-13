@@ -19,6 +19,12 @@ export default defineConfig({
     baseURL: "http://localhost:1420",
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
+    // 本机没装 Playwright 自带浏览器时，可用系统浏览器：
+    // PLAYWRIGHT_CHANNEL=msedge（Windows 自带 Edge）/ chrome。
+    channel: process.env.PLAYWRIGHT_CHANNEL as
+      | "msedge"
+      | "chrome"
+      | undefined,
   },
   webServer: {
     command: "pnpm dev",

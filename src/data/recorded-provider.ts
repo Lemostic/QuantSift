@@ -42,6 +42,39 @@ function tradingDatesEndingOn(lastDate: string, count: number): string[] {
 
 const fund012734TradeDates = tradingDatesEndingOn("2026-08-10", 30);
 
+/**
+ * 指数日线夹具（沪深300 等）。
+ *
+ * 基准对比功能需要一条与标的**同一批交易日**的指数序列，
+ * 否则共同区间为空、对比结果无法计算。这里固定写死一份确定性序列，
+ * 与 `tradeDates` 对齐（2026-06-19 → 2026-07-30）。
+ */
+const indexCloseSeries: Record<string, number[]> = {
+  sh000300: [
+    3900, 3912, 3898, 3925, 3940, 3932, 3955, 3968, 3951, 3976,
+    3988, 4005, 3996, 4012, 4024, 4031, 4018, 4042, 4055, 4046,
+    4063, 4078, 4069, 4092, 4101, 4088, 4106, 4119, 4107, 4124,
+  ],
+};
+
+function makeIndexBars(indexId: string): DailyBar[] {
+  const closes = indexCloseSeries[indexId];
+  if (!closes) throw new Error(`未找到指数 ${indexId} 的离线行情`);
+  return closes.map((close, index) => ({
+    instrumentId: `INDEX:${indexId}`,
+    tradeDate: tradeDates[index],
+    open: Number((close * (index % 2 === 0 ? 0.998 : 1.002)).toFixed(3)),
+    high: Number((close * 1.008).toFixed(3)),
+    low: Number((close * 0.992).toFixed(3)),
+    close,
+    volume: 120_000_000 + index * 1_500_000,
+    adjustment: "none",
+    provider: "recorded-fixture",
+    fetchedAt: "2026-08-10T15:30:00+08:00",
+    dataType: "index_bar",
+  }));
+}
+
 function makeBars(instrumentId: string): DailyBar[] {
   const closes = closeSeries[instrumentId];
   if (!closes) throw new Error(`未找到 ${instrumentId} 的离线行情`);
@@ -180,6 +213,9 @@ export const recordedMarketDataProvider: MarketDataProvider = {
   },
   async getQuotes(instrumentIds) {
     return instrumentIds.map(recordedQuote);
+  },
+  async getIndexDailyBars(indexId: string, limit: number) {
+    return makeIndexBars(indexId).slice(-limit);
   },
   async listScreenerUniverse(): Promise<ScreenerInstrument[]> {
     // Offline fixture：复用内置标的，套上合理的 F10 摘要，

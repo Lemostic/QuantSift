@@ -131,7 +131,7 @@ export function IntelligencePage() {
             AI / ANALYSIS WORKBENCH
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">智能分析</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">智能分析</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               多模型并行研判 · 网络研究 · 随机因子 · 会话留存
             </p>
@@ -241,7 +241,7 @@ export function IntelligencePage() {
         </div>
       ) : (
         <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(280px,0.62fr)_minmax(0,2fr)]">
-          <aside className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+          <aside className="min-w-0 overflow-hidden panel">
             <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
               <h2 className="text-sm font-semibold">分析会话</h2>
               <span className="font-mono text-[9px] text-foreground-subtle">
@@ -349,7 +349,7 @@ function SessionDetail({
       key={session.id}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55"
+      className="min-w-0 overflow-hidden panel"
     >
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>

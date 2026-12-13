@@ -31,6 +31,21 @@ export interface AmplitudeGuide extends IndicatorGuide {
 }
 
 export const INDICATOR_GUIDES: Record<string, IndicatorGuide> = {
+  /**
+   * 通用均线条目：均线周期现在可由用户配置（MA5/MA10/MA20…），
+   * 因此图例用这一条通用说明，标题里的周期由调用方拼进去。
+   */
+  ma: {
+    legendLabel: "MA",
+    displayName: "均线 · N 日收盘均价",
+    summary: "最近 N 个交易日收盘价的平均值，反映区间内的平均成本。",
+    focusPoints: [
+      "价格在均线上方 = 相对强势",
+      "均线上翘 = 动能改善",
+      "均线走平 = 趋势钝化",
+    ],
+    glossaryId: "ma",
+  },
   ma5: {
     legendLabel: "MA5",
     displayName: "MA5 · 5 日均线",

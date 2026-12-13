@@ -1,9 +1,16 @@
 import type { DailyBar } from "./types";
+import {
+  DEFAULT_CHART_INDICATOR_CONFIG,
+  type ChartIndicatorConfig,
+} from "./chart-indicators";
 
 /**
  * 图表图例用指标计算：与 klinecharts 指标保持同一公式与参数
  * （MA5/MA20、BOLL(20,2)、MACD(12,26,9)、KDJ(9,3,3)、RSI(14)），
  * 全部为确定性纯函数，便于测试与审计。
+ *
+ * 参数来自 `ChartIndicatorConfig`：用户在设置面板改了周期，这里的读数跟着变，
+ * 保证「图上画的」与「图例写的」永远是同一套参数。
  */
 
 export interface LegendStats {
@@ -16,18 +23,16 @@ export interface LegendStats {
   /** 相对前收盘的涨跌额。 */
   changeAmount: number;
   changePct: number;
-  ma5: number | null;
-  ma20: number | null;
-  bollUpper: number | null;
-  bollMid: number | null;
-  bollLower: number | null;
+  /** 均线值，与 `config.maPeriods` 一一对应（数据不足时为 null）。 */
+  ma: (number | null)[];
+  /** 布林带上下轨与中轨。 */
+  boll: { upper: number; mid: number; lower: number } | null;
+  /** MACD 快慢线与柱状值。 */
+  macd: { dif: number; dea: number; hist: number } | null;
+  /** KDJ 三条线。 */
+  kdj: { k: number; d: number; j: number } | null;
+  /** RSI 相对强弱。 */
   rsi: number | null;
-  kdjK: number | null;
-  kdjD: number | null;
-  kdjJ: number | null;
-  macdDif: number | null;
-  macdDea: number | null;
-  macdHist: number | null;
 }
 
 export function sma(values: number[], period: number, index: number): number | null {
@@ -64,8 +69,10 @@ export function kdj(
   bars: DailyBar[],
   period: number,
   index: number,
+  smoothing: readonly [number, number] = [3, 3],
 ): { k: number; d: number; j: number } | null {
   if (index + 1 < period) return null;
+  const [m1, m2] = smoothing;
   let k = 50;
   let d = 50;
   for (let i = 0; i <= index; i += 1) {
@@ -73,8 +80,8 @@ export function kdj(
     const highest = Math.max(...window.map((bar) => bar.high));
     const lowest = Math.min(...window.map((bar) => bar.low));
     const rsv = highest === lowest ? 50 : ((bars[i].close - lowest) / (highest - lowest)) * 100;
-    k = (2 / 3) * k + (1 / 3) * rsv;
-    d = (2 / 3) * d + (1 / 3) * k;
+    k = ((m1 - 1) / m1) * k + (1 / m1) * rsv;
+    d = ((m2 - 1) / m2) * d + (1 / m2) * k;
   }
   return { k, d, j: 3 * k - 2 * d };
 }
@@ -82,15 +89,17 @@ export function kdj(
 export function macd(
   closes: number[],
   index: number,
+  params: readonly [number, number, number] = [12, 26, 9],
 ): { dif: number; dea: number; hist: number } | null {
-  if (index + 1 < 26) return null;
-  // DIF 从第 26 根开始才有定义；DEA 为 DIF 序列的 9 日 EMA（与主流软件一致）。
+  const [fastPeriod, slowPeriod, signalPeriod] = params;
+  // DIF 从第 slowPeriod 根开始才有定义；DEA 为 DIF 序列的 signalPeriod 日 EMA。
+  if (index + 1 < slowPeriod) return null;
   const difs: number[] = [];
-  for (let i = 25; i <= index; i += 1) {
-    difs.push(ema(closes, 12, i) - ema(closes, 26, i));
+  for (let i = slowPeriod - 1; i <= index; i += 1) {
+    difs.push(ema(closes, fastPeriod, i) - ema(closes, slowPeriod, i));
   }
   const dif = difs.at(-1)!;
-  const dea = ema(difs, 9, difs.length - 1);
+  const dea = ema(difs, signalPeriod, difs.length - 1);
   return { dif, dea, hist: (dif - dea) * 2 };
 }
 
@@ -119,8 +128,14 @@ function round(value: number, digits = 2): number {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 
-/** 计算最新一根 K 线的图例统计（含全部指标当前值）。 */
-export function computeLegendStats(bars: DailyBar[]): LegendStats | null {
+/**
+ * 计算最新一根 K 线的图例统计（含全部指标当前值）。
+ * `config` 省略时用默认参数（MA5/MA20、BOLL(20,2)、MACD(12,26,9)、KDJ(9,3,3)、RSI(14)）。
+ */
+export function computeLegendStats(
+  bars: DailyBar[],
+  config: ChartIndicatorConfig = DEFAULT_CHART_INDICATOR_CONFIG,
+): LegendStats | null {
   const sorted = [...bars].sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
   if (sorted.length < 2) return null;
   const latest = sorted.at(-1)!;
@@ -128,12 +143,13 @@ export function computeLegendStats(bars: DailyBar[]): LegendStats | null {
   const closes = sorted.map((bar) => bar.close);
   const lastIndex = sorted.length - 1;
 
-  const ma5 = sma(closes, 5, lastIndex);
-  const ma20 = sma(closes, 20, lastIndex);
-  const bollValue = boll(closes, 20, 2, lastIndex);
-  const rsiValue = rsi(closes, 14, lastIndex);
-  const kdjValue = kdj(sorted, 9, lastIndex);
-  const macdValue = macd(closes, lastIndex);
+  const ma = config.maPeriods.map((period) => sma(closes, period, lastIndex));
+  const bollValue = config.boll
+    ? boll(closes, config.boll.period, config.boll.multiplier, lastIndex)
+    : null;
+  const rsiValue = rsi(closes, config.rsi, lastIndex);
+  const kdjValue = kdj(sorted, config.kdj[0], lastIndex, [config.kdj[1], config.kdj[2]]);
+  const macdValue = macd(closes, lastIndex, config.macd);
 
   const changeAmount = latest.close - previous.close;
 
@@ -146,18 +162,25 @@ export function computeLegendStats(bars: DailyBar[]): LegendStats | null {
     volume: latest.volume,
     changeAmount,
     changePct: previous.close === 0 ? 0 : (changeAmount / previous.close) * 100,
-    ma5: ma5 === null ? null : round(ma5),
-    ma20: ma20 === null ? null : round(ma20),
-    bollUpper: bollValue === null ? null : round(bollValue.upper),
-    bollMid: bollValue === null ? null : round(bollValue.mid),
-    bollLower: bollValue === null ? null : round(bollValue.lower),
+    ma,
+    boll: bollValue
+      ? {
+          upper: round(bollValue.upper),
+          mid: round(bollValue.mid),
+          lower: round(bollValue.lower),
+        }
+      : null,
     rsi: rsiValue === null ? null : round(rsiValue),
-    kdjK: kdjValue === null ? null : round(kdjValue.k),
-    kdjD: kdjValue === null ? null : round(kdjValue.d),
-    kdjJ: kdjValue === null ? null : round(kdjValue.j),
-    macdDif: macdValue === null ? null : round(macdValue.dif),
-    macdDea: macdValue === null ? null : round(macdValue.dea),
-    macdHist: macdValue === null ? null : round(macdValue.hist),
+    kdj: kdjValue
+      ? { k: round(kdjValue.k), d: round(kdjValue.d), j: round(kdjValue.j) }
+      : null,
+    macd: macdValue
+      ? {
+          dif: round(macdValue.dif, 4),
+          dea: round(macdValue.dea, 4),
+          hist: round(macdValue.hist, 4),
+        }
+      : null,
   };
 }
 
@@ -165,12 +188,13 @@ export function computeLegendStats(bars: DailyBar[]): LegendStats | null {
 export function computeBarStats(
   bars: DailyBar[],
   tradeDate: string,
+  config: ChartIndicatorConfig = DEFAULT_CHART_INDICATOR_CONFIG,
 ): LegendStats | null {
   const sorted = [...bars].sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
   const index = sorted.findIndex((bar) => bar.tradeDate === tradeDate);
   if (index < 0) return null;
   const slice = sorted.slice(0, index + 1);
-  return computeLegendStats(slice);
+  return computeLegendStats(slice, config);
 }
 
 /**

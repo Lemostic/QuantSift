@@ -52,9 +52,9 @@ export interface BeginnerSignalCardProps {
 }
 
 /**
- * 一句话告诉新手"该不该操作"。固定在 K 线弹窗头部下方，避免新手
- * 在 MA/MACD/KDJ 里迷路。配色严格沿用既有语义色（emerald / primary
- * / amber / rose），不引入新视觉调性。
+ * 一句话告诉新手"该不该操作"。紧跟在 K 线弹窗的图表之后、决策 HUD 之前，
+ * 让新手看完走势就知道该不该操作，而不是在 MA/MACD/KDJ 里迷路。
+ * 配色严格沿用既有语义色（emerald / primary / amber / rose），不引入新视觉调性。
  */
 export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
   const tone = TONE_STYLES[signal.tone];

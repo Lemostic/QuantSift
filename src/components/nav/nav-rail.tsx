@@ -235,7 +235,7 @@ function RailLink({
           ? "h-[var(--rail-item)] w-[var(--rail-item)] justify-center"
           : "h-[var(--rail-item-expanded)] gap-2.5 px-2.5 text-[12px] font-medium",
         isActive
-          ? "bg-primary/[0.09] text-primary"
+          ? "nav-active text-primary"
           : "text-foreground-muted hover:bg-accent hover:text-foreground",
       )}
     >
@@ -244,7 +244,9 @@ function RailLink({
         className={cn(
           "absolute top-1/2 h-3.5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity",
           collapsed ? "-left-3" : "-left-2.5",
-          isActive ? "opacity-100" : "opacity-0",
+          isActive
+            ? "opacity-100 shadow-[0_0_10px_-1px_var(--primary-glow)]"
+            : "opacity-0",
         )}
       />
       <IconComponent

@@ -245,7 +245,7 @@ export function PreferencesPage() {
           SYSTEM / PREFERENCES
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold sm:text-2xl">偏好设置</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">偏好设置</h1>
           <p className="text-[11px] text-foreground-muted sm:text-xs">
             调整研究界面的密度、主题与本地显示习惯
           </p>

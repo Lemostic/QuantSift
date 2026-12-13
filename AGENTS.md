@@ -104,6 +104,18 @@ v1.3 additions:
 - `createSafeJsonStorage` (zustand persist storage that degrades safely when
   `localStorage` is unavailable)
 
+v1.4 additions (K 线研究增强):
+
+- `normalizeChartIndicatorConfig`, `normalizeMaPeriods`, `diffIndicatorConfig`,
+  `describeIndicatorConfig`, `paneIds` and the indicator-key helpers
+  (`maIndicatorKey` / `bollIndicatorKey` / `macdIndicatorKey` / …)
+- `computeLegendStats(bars, config?)` / `computeBarStats(bars, date, config?)`
+  — 指标周期参数化，图例读数与图上线条同源
+- `computeRangeStats` and `computeBenchmarkComparison`
+- `buildChartExportName`
+- `MarketChartHandle` (`focusDate` / `exportImage` / `resetViewport`) exposed
+  by `ProfessionalMarketChart`
+
 Tests should describe behavior at these seams and use deterministic fixtures.
 Do not depend on live financial endpoints in the test suite.
 

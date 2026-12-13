@@ -35,6 +35,11 @@ import {
   normalizeFontScale,
   type FontScaleSettings,
 } from "@/lib/font-scale";
+import {
+  DEFAULT_CHART_INDICATOR_CONFIG,
+  normalizeChartIndicatorConfig,
+  type ChartIndicatorConfig,
+} from "@/quant/chart-indicators";
 
 interface AppState {
   // UI state
@@ -91,6 +96,12 @@ interface AppState {
    */
   fontScale: FontScaleSettings;
 
+  /**
+   * K 线图指标配置（persist v20）：主图均线周期、BOLL、MACD/KDJ/RSI 参数
+   * 与副图开关。纯本地偏好，不含任何凭据。
+   */
+  chartIndicators: ChartIndicatorConfig;
+
   // Actions
   toggleSidebar: () => void;
   setActiveCategory: (cat: ModuleCategory | "all") => void;
@@ -114,6 +125,7 @@ interface AppState {
   }) => void;
   setPushSettings: (next: PushSettings) => void;
   setFontScale: (next: FontScaleSettings) => void;
+  setChartIndicators: (next: ChartIndicatorConfig) => void;
 }
 
 export const DEFAULT_CHART_KEY_POINT_ANALYSIS = {
@@ -561,6 +573,11 @@ export function migrateAppState(
   // 转为 Cron，标签、工作日语义以及原有模型刷新策略保持不变。
   p.pushSettings = normalizePushSettings(p.pushSettings);
 
+  // ---- v20 ----
+  // K 线图指标配置。旧文档没有这个字段，补默认参数即可；
+  // 归一化兜底防止手工改坏的偏好文档把图表搞崩。
+  p.chartIndicators = normalizeChartIndicatorConfig(p.chartIndicators);
+
   return p;
 }
 
@@ -587,6 +604,7 @@ export const useAppStore = create<AppState>()(
       chartKeyPointAnalysis: { ...DEFAULT_CHART_KEY_POINT_ANALYSIS },
       pushSettings: normalizePushSettings(undefined),
       fontScale: { ...DEFAULT_FONT_SCALE },
+      chartIndicators: normalizeChartIndicatorConfig(DEFAULT_CHART_INDICATOR_CONFIG),
 
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -636,11 +654,13 @@ export const useAppStore = create<AppState>()(
         set({ chartKeyPointAnalysis }),
       setPushSettings: (pushSettings) => set({ pushSettings }),
       setFontScale: (fontScale) => set({ fontScale }),
+      setChartIndicators: (chartIndicators) =>
+        set({ chartIndicators: normalizeChartIndicatorConfig(chartIndicators) }),
     }),
     {
       name: "quantsift.app-state.v1",
       storage: createSafeJsonStorage(),
-      version: 19,
+      version: 20,
       partialize: (s) => ({
         theme: s.theme,
         recentModules: s.recentModules,
@@ -659,6 +679,7 @@ export const useAppStore = create<AppState>()(
         chartKeyPointAnalysis: s.chartKeyPointAnalysis,
         pushSettings: s.pushSettings,
         fontScale: s.fontScale,
+        chartIndicators: s.chartIndicators,
       }),
       migrate: migrateAppState,
     },

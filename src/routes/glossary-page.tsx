@@ -60,7 +60,7 @@ export function GlossaryPage() {
             REFERENCE / GLOSSARY
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">投资术语手册</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">投资术语手册</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               炒股与基金专有名词速查 · 界面任意虚线下划线词语均可悬停查看
             </p>
@@ -103,7 +103,7 @@ export function GlossaryPage() {
         <div aria-label="正在加载术语手册" className="h-72 bg-muted/50 shimmer" />
       ) : (
         <section className="grid shrink-0 gap-4 xl:grid-cols-[minmax(280px,0.62fr)_minmax(0,2fr)]">
-          <aside className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+          <aside className="min-w-0 overflow-hidden panel">
             <div className="border-b border-border p-3 sm:px-4">
               <div className="relative">
                 <MagnifyingGlass
@@ -181,7 +181,7 @@ export function GlossaryPage() {
               key={selected.id}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55"
+              className="min-w-0 overflow-hidden panel"
             >
               <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>

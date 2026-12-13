@@ -41,7 +41,7 @@ export function ScansPage() {
             AUTOMATION / SCAN ENGINE
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">扫描调度</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">扫描调度</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               在应用运行期间自动刷新研究信号
             </p>
@@ -64,7 +64,7 @@ export function ScansPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-4">
         <ScanMetric
           label="引擎状态"
           value={scans.running ? "运行中" : "就绪"}
@@ -94,7 +94,7 @@ export function ScansPage() {
       </section>
 
       <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
-        <div className="max-h-full self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+        <div className="max-h-full self-start overflow-auto panel">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">执行计划</h2>
@@ -139,7 +139,7 @@ export function ScansPage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden panel">
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">运行时间线</h2>
@@ -210,7 +210,7 @@ function ScanMetric({
         {active && <span className="h-1.5 w-1.5 rounded-full bg-primary pulse-ring" />}
         {label}
       </div>
-      <div className="mt-1 truncate font-mono text-lg font-semibold sm:text-xl">{value}</div>
+      <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
       <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
     </div>
   );

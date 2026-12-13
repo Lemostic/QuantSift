@@ -54,6 +54,26 @@ test("expanded K-line dialog is vertically centered with legend", async ({
 });
 
 
+test("the expanded K-line dialog shows the chart without scrolling at 1280x720", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+  await page.getByRole("button", { name: "全屏查看 K 线" }).click();
+
+  const dialog = page.locator('[role="dialog"]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".chart-canvas").first()).toBeVisible();
+
+  const box = await dialog.locator(".chart-canvas").first().boundingBox();
+  expect(box).not.toBeNull();
+  // 打开「全屏查看 K 线」就该先看到 K 线，而不是先撞上一大块决策卡片。
+  expect(box!.y).toBeLessThan(720);
+  // 首屏内可见的画布高度要够用（至少 300px）。
+  expect(Math.min(box!.y + box!.height, 720) - box!.y).toBeGreaterThan(300);
+});
+
 test("expanded K-line dialog exposes the trading-decision HUD", async ({
   page,
 }) => {
@@ -204,4 +224,192 @@ test("chart exposes explicit golden and death cross guidance", async ({
   await expect(
     page.getByText("检查支撑是否失守，再考虑减仓或退出。").first(),
   ).toBeVisible();
+});
+
+test("chart shows range statistics for the visible window", async ({ page }) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const stats = page.getByTestId("chart-range-stats");
+  await expect(stats).toBeVisible();
+  await expect(stats).toContainText("区间");
+  await expect(stats).toContainText("振幅");
+  await expect(stats).toContainText(/涨\s*\d+\s*跌/);
+  // 基准对比默认关闭，点开后给出沪深300 同期与超额收益（或明确的不可用降级文案）。
+  const benchmarkToggle = page.getByRole("button", { name: /对比沪深300/ });
+  await expect(benchmarkToggle).toHaveAttribute("aria-pressed", "false");
+  await benchmarkToggle.click();
+  await expect(benchmarkToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("chart-benchmark")).toBeVisible();
+});
+
+test("indicator settings change the moving-average periods on the chart", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  await page.getByRole("button", { name: "指标设置" }).click();
+  const panel = page.getByTestId("chart-indicator-settings");
+  await expect(panel).toBeVisible();
+
+  // MA5 → MA10：图例读数必须跟着配置走。
+  await panel.getByRole("button", { name: "MA5", exact: true }).click();
+  await panel.getByRole("button", { name: "MA10", exact: true }).click();
+
+  const legend = page.getByTestId("chart-legend");
+  await expect(legend.getByText("MA10").first()).toBeVisible();
+  await expect(legend.getByText("MA5").first()).toBeHidden();
+
+  // 设置写入本机偏好：重新加载后仍然是 MA10 + MA20。
+  await page.reload();
+  await expect(page.getByText("信号排名")).toBeVisible();
+  const reloadedLegend = page.getByTestId("chart-legend");
+  await expect(reloadedLegend.getByText("MA10").first()).toBeVisible();
+  await expect(reloadedLegend.getByText("MA20").first()).toBeVisible();
+});
+
+test("chart toolbar exposes zoom, reset and export actions", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const toolbar = page.getByTestId("chart-toolbar");
+  await expect(toolbar).toBeVisible();
+  for (const label of ["指标设置", "放大", "缩小", "复位视口", "导出 PNG"]) {
+    await expect(toolbar.getByRole("button", { name: label })).toBeVisible();
+  }
+
+  // 放大后可见的 K 线变少；复位后回到自动铺满（可见区间复原）。
+  const canvas = page.locator(".chart-canvas");
+  const visibleRange = () =>
+    canvas.first().getAttribute("data-visible-range") ?? "";
+
+  const before = await visibleRange();
+  expect(before).toMatch(/^\d+-\d+$/);
+  const visibleBarsBefore = Number(before.split("-")[1]) - Number(before.split("-")[0]);
+
+  await toolbar.getByRole("button", { name: "放大" }).click();
+  await expect
+    .poll(async () => {
+      const range = await visibleRange();
+      const [from, to] = range.split("-").map(Number);
+      return to - from;
+    })
+    .toBeLessThan(visibleBarsBefore);
+
+  await toolbar.getByRole("button", { name: "复位视口" }).click();
+  await expect.poll(async () => visibleRange()).toBe(before);
+});
+
+test("the chart toolbar stays reachable at 1280x720 and fits a compact width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const toolbar = page.getByTestId("chart-toolbar");
+  await expect(toolbar).toBeVisible();
+  const box = await toolbar.boundingBox();
+  expect(box).not.toBeNull();
+  // 控件必须落在首屏内：缩放 / 导出 / 指标设置不该藏在图表底部。
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(720);
+
+  // 紧凑宽度下工具条不能横向溢出。
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.waitForTimeout(400);
+  const compact = await toolbar.boundingBox();
+  expect(compact).not.toBeNull();
+  expect(compact!.x).toBeGreaterThanOrEqual(0);
+  expect(compact!.x + compact!.width).toBeLessThanOrEqual(390);
+});
+
+test("a zoomed viewport survives a window resize", async ({ page }) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const canvas = page.locator(".chart-canvas");
+  const visibleRange = async () => {
+    const range = (await canvas.first().getAttribute("data-visible-range")) ?? "";
+    const [from, to] = range.split("-").map(Number);
+    return { from, to, bars: to - from };
+  };
+
+  // 自动铺满：整段 30 根全部可见，右边缘落在最后一根。
+  const autoFit = await visibleRange();
+  expect(autoFit.to).toBe(30);
+
+  await page.getByTestId("chart-toolbar").getByRole("button", { name: "放大" }).click();
+  await expect.poll(async () => (await visibleRange()).bars).toBeLessThan(autoFit.bars);
+  const zoomed = await visibleRange();
+
+  // 改窗口宽度会触发 ResizeObserver：用户的视口不能被「自动铺满」冲回去。
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.waitForTimeout(600);
+  const afterResize = await visibleRange();
+
+  // 缩放锚点（右边缘）保持不变，且仍然不是自动铺满的状态。
+  // 可见根数本身允许变化：barSpace 被保留，画布变宽就会多容纳几根。
+  expect(afterResize.to).toBe(zoomed.to);
+  expect(afterResize.to).not.toBe(autoFit.to);
+  expect(afterResize.bars).toBeLessThan(autoFit.bars);
+});
+
+test("the chart exports a PNG snapshot", async ({ page }) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  // 文件名里的日期取自读数行，不写死夹具日期：夹具更新时用例不会假红。
+  const readoutDate = (
+    await page.getByTestId("chart-readout-date").textContent()
+  )?.trim();
+  expect(readoutDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByTestId("chart-toolbar").getByRole("button", { name: "导出 PNG" }).click();
+  const download = await downloadPromise;
+  // 文件名规则：{代码}_{名称}_{最后交易日}.png（默认标的为沪深300ETF）
+  expect(download.suggestedFilename()).toMatch(/^510300_.+\.png$/);
+  expect(download.suggestedFilename()).toContain(readoutDate!);
+  await expect(page.getByText("PNG 已导出")).toBeVisible();
+});
+
+test("removing a moving average redraws the chart canvas", async ({ page }) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  const canvas = page.locator(".chart-canvas canvas").first();
+  const before = await canvas.screenshot();
+
+  await page.getByRole("button", { name: "指标设置" }).click();
+  const panel = page.getByTestId("chart-indicator-settings");
+  await panel.getByRole("button", { name: "MA5", exact: true }).click();
+  await page.waitForTimeout(600);
+
+  const after = await canvas.screenshot();
+  // 少画一条均线，画布像素必须变化：图例与图上线条不能各说各话。
+  expect(Buffer.compare(before, after)).not.toBe(0);
+});
+
+test("clicking a signal entry moves the chart to that trading day", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+
+  // 默认标的（沪深300ETF）的录制夹具是单调上涨，买点/卖点规则都不触发；
+  // 切到创业板ETF（夹具含突破与回踩形态）才会有历史信号条目。
+  await page.locator("aside").getByText("创业板ETF").first().click();
+
+  const signal = page.locator('button[title^="定位到"]').first();
+  await expect(signal).toBeVisible();
+  const title = (await signal.getAttribute("title")) ?? "";
+  const date = title.match(/(\d{4}-\d{2}-\d{2})/)?.[1];
+  expect(date).toBeTruthy();
+
+  await signal.click();
+  await expect(page.getByTestId("chart-readout-date")).toHaveText(date!);
 });

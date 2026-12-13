@@ -281,13 +281,13 @@ describe("app store onboarding (R23 / persist v15)", () => {
         false,
       );
 
-      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 19。
+      // partialize 是持久化白名单：onboarding 必须在里面，version 必须是 20。
       const options = useAppStore.persist.getOptions();
       const partialized = options.partialize?.(
         useAppStore.getState(),
       ) as Record<string, unknown>;
       expect(partialized.onboarding).toEqual(next);
-      expect(options.version).toBe(19);
+      expect(options.version).toBe(20);
     } finally {
       useAppStore.getState().setOnboarding(previous);
     }
@@ -321,11 +321,11 @@ describe("app store onboarding (R23 / persist v15)", () => {
       expect(state.recentRoutes).toEqual(["/scans", "/watchlist"]);
       expect(state.marketDataSource).toBe("recorded");
       expect(state.allowOfflineFallback).toBe(false);
-      // 迁移结果被写回 storage，且版本升到 19。
+      // 迁移结果被写回 storage，且版本升到 20。
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number };
-      expect(written.version).toBe(19);
+      expect(written.version).toBe(20);
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();
@@ -361,7 +361,7 @@ describe("app store onboarding (R23 / persist v15)", () => {
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number };
-      expect(written.version).toBe(19);
+      expect(written.version).toBe(20);
     } finally {
       memoryStorage.clear();
       await useAppStore.persist.rehydrate();
@@ -431,7 +431,7 @@ describe("app store onboarding (R23 / persist v15)", () => {
       const written = JSON.parse(
         memoryStorage.getItem(APP_STATE_STORAGE_KEY) as string,
       ) as { version: number; state: { fontScale: unknown } };
-      expect(written.version).toBe(19);
+      expect(written.version).toBe(20);
       expect(written.state.fontScale).toEqual(state.fontScale);
     } finally {
       memoryStorage.clear();
@@ -496,7 +496,7 @@ describe("app store onboarding (R23 / persist v15)", () => {
           contentPadding: { vertical: number; horizontal: number };
         };
       };
-      expect(written.version).toBe(19);
+      expect(written.version).toBe(20);
       expect(written.state.sidebarCollapsed).toBe(true);
       expect(written.state.contentPadding).toEqual({
         vertical: 20,

@@ -24,6 +24,7 @@ import {
   XCircle,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { EmptyState as EmptyStateView } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,7 @@ export function ScreenerPage() {
             AUTOMATION / STOCK SCREENER
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">选股筛选</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">选股筛选</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               全 A 股 F10 + 量价因子，每日自动跑 / 手动跑
             </p>
@@ -144,7 +145,7 @@ export function ScreenerPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-4">
         <Metric
           label="扫描状态"
           value={screener.running ? "运行中" : latest?.status === "failed" ? "失败" : "就绪"}
@@ -180,7 +181,7 @@ export function ScreenerPage() {
       </section>
 
       <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(320px,0.66fr)_minmax(0,1.34fr)]">
-        <div className="max-h-full self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+        <div className="max-h-full self-start overflow-auto panel">
           <button
             type="button"
             className="flex w-full items-center justify-between border-b border-border px-4 py-3 text-left"
@@ -242,7 +243,7 @@ export function ScreenerPage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden panel">
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">命中明细</h2>
@@ -270,7 +271,7 @@ export function ScreenerPage() {
         </div>
       </section>
 
-      <section className="flex h-[156px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+      <section className="flex h-[156px] shrink-0 flex-col overflow-hidden panel">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">扫描历史</h2>
@@ -714,7 +715,7 @@ function Metric({
         {active && <span className="h-1.5 w-1.5 rounded-full bg-primary pulse-ring" />}
         {label}
       </div>
-      <div className="mt-1 truncate font-mono text-lg font-semibold sm:text-xl">{value}</div>
+      <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
       <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
     </div>
   );
@@ -774,19 +775,16 @@ function ScheduleToggle({
 
 function EmptyState({ hasHistory }: { hasHistory: boolean }) {
   return (
-    <div className="grid min-h-72 place-items-center p-6 text-center">
-      <div>
-        <Timer size={26} className="mx-auto text-foreground-subtle" />
-        <h3 className="mt-3 text-sm font-semibold">
-          {hasHistory ? "最近一次扫描无命中" : "尚无扫描结果"}
-        </h3>
-        <p className="mt-1.5 text-xs text-foreground-muted">
-          {hasHistory
-            ? "可放宽阈值或调整权重后再次运行；当前 universe 已记录在历史中。"
-            : "点击「立即运行」开始第一次扫描；首次会从东方财富拉取全市场列表。"}
-        </p>
-      </div>
-    </div>
+    <EmptyStateView
+      size="tall"
+      icon={<Timer size={20} weight="duotone" />}
+      title={hasHistory ? "最近一次扫描无命中" : "尚无扫描结果"}
+      description={
+        hasHistory
+          ? "可放宽阈值或调整权重后再次运行；当前 universe 已记录在历史中。"
+          : "点击「立即运行」开始第一次扫描；首次会从东方财富拉取全市场列表。"
+      }
+    />
   );
 }
 

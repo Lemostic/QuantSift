@@ -55,16 +55,16 @@ export function TopBar({ appInfo, error }: TopBarProps) {
           onClick={() =>
             window.dispatchEvent(new Event("quantsift:open-command-palette"))
           }
-          className="hidden h-9 items-center gap-2 rounded-md border border-border bg-background-elevated/60 px-3 text-xs text-foreground-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.98] sm:flex"
+          className="hidden h-9 items-center gap-2 rounded-md border border-border/80 surface-inset px-3 text-xs text-foreground-muted transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.99] sm:flex"
         >
           <MagnifyingGlass size={15} />
           <span>搜索或跳转</span>
-          <kbd className="ml-3 flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
+          <kbd className="ml-3 flex items-center gap-0.5 rounded border border-border/80 bg-surface-panel px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
             <Command size={10} /> K
           </kbd>
         </button>
 
-        <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-background-elevated/60 px-2.5 sm:px-3">
+        <div className="flex h-9 items-center gap-2 rounded-md border border-border/80 bg-surface-panel px-2.5 shadow-[inset_0_1px_0_var(--hairline-top)] sm:px-3">
           <span className="relative flex h-2 w-2">
             {online && (
               <motion.span

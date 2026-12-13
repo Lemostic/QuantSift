@@ -145,7 +145,7 @@ export function BacktestPage() {
             RESEARCH / BACKTEST ENGINE
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">回测研究</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">回测研究</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               用历史日线验证研究信号的退出与成本边界
             </p>
@@ -169,7 +169,7 @@ export function BacktestPage() {
       )}
 
       {metrics ? (
-        <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.9fr_0.9fr_0.9fr_0.8fr_0.8fr_0.8fr]">
+        <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-[0.9fr_0.9fr_0.9fr_0.8fr_0.8fr_0.8fr]">
           <BacktestMetric
             icon={ArrowUpRight}
             label="累计收益"
@@ -222,7 +222,7 @@ export function BacktestPage() {
           />
         </section>
       ) : (
-        <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-6">
+        <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
@@ -236,7 +236,7 @@ export function BacktestPage() {
       )}
 
       <section className="grid min-h-0 flex-1 gap-4 overflow-y-auto xl:grid-cols-[minmax(320px,0.62fr)_minmax(0,1.38fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-visible">
-        <div className="max-h-full min-h-0 self-start overflow-auto rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+        <div className="max-h-full min-h-0 self-start overflow-auto panel">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">回测参数</h2>
@@ -347,7 +347,7 @@ export function BacktestPage() {
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-col gap-4">
-          <div className="flex min-h-[130px] shrink-0 basis-[38%] flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="flex min-h-[130px] shrink-0 basis-[38%] flex-col overflow-hidden panel">
             <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold">权益曲线</h2>
@@ -385,7 +385,7 @@ export function BacktestPage() {
             </div>
           </div>
 
-          <div className="flex min-h-[150px] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="flex min-h-[150px] flex-1 flex-col overflow-hidden panel">
             <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold">交易明细</h2>

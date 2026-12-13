@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -413,21 +414,22 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       )}
 
       {enabledCount === 0 && (
-        <div className="grid min-h-0 shrink place-items-center overflow-auto border border-border p-6 text-center">
-          <div className="max-w-md">
-            <Binoculars size={30} weight="duotone" className="mx-auto text-foreground-subtle" />
-            <h2 className="mt-3 text-base font-semibold">尚未启用任何 AI 模型</h2>
-            <p className="mt-2 text-sm leading-6 text-foreground-muted">
-              {profile.noModelBody}
-            </p>
-            <Button asChild variant="outline" className="mt-4 gap-2">
+        <EmptyState
+          size="tall"
+          tone="primary"
+          className="panel min-h-0 shrink overflow-auto"
+          icon={<Binoculars size={20} weight="duotone" />}
+          title="尚未启用任何 AI 模型"
+          description={profile.noModelBody}
+          action={
+            <Button asChild variant="outline" className="gap-2">
               <Link to="/modules/preferences?section=ai-providers">
                 <Robot size={14} className="text-primary" />
                 去配置模型
               </Link>
             </Button>
-          </div>
-        </div>
+          }
+        />
       )}
 
       {/* ---- 共识结果 ---- */}
@@ -435,17 +437,17 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
         <div aria-label="正在加载筛选会话" className="h-40 bg-muted/50 shimmer" />
       ) : !activeSession ? (
         universeError ? null : (
-          <div className="grid min-h-40 shrink place-items-center overflow-auto border border-border p-6 text-center">
-            <div className="max-w-md">
-              <Binoculars size={26} weight="duotone" className="mx-auto text-foreground-subtle" />
-              <h2 className="mt-3 text-sm font-semibold">还没有筛选会话</h2>
-              <p className="mt-2 text-xs leading-5 text-foreground-muted">
-                {universe
-                  ? profile.emptyReady(universe.snapshot.rows.length)
-                  : profile.emptyPending}
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            size="compact"
+            className="panel min-h-40 shrink overflow-auto"
+            icon={<Binoculars size={20} weight="duotone" />}
+            title="还没有筛选会话"
+            description={
+              universe
+                ? profile.emptyReady(universe.snapshot.rows.length)
+                : profile.emptyPending
+            }
+          />
         )
       ) : (
         <section aria-label="共识结果" className="flex min-h-0 flex-1 flex-col gap-3">

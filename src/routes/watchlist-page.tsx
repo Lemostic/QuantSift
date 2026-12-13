@@ -201,7 +201,7 @@ export function WatchlistPage() {
             WATCHLIST / SIGNAL MONITOR
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">监控中心</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">监控中心</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               管理观察范围并校准每个标的的研究上下文
             </p>
@@ -220,7 +220,7 @@ export function WatchlistPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
         <Metric label="已启用" value={String(activeCount)} detail="参与每日扫描" />
         <Metric label="买入观察" value={String(buyWatchCount)} detail="等待人工复核" bordered />
         <Metric label="基金占比" value={`${fundCount}/${watchlist.entries.length}`} detail="股票与公募基金" bordered topOnMobile />
@@ -228,7 +228,7 @@ export function WatchlistPage() {
       </section>
 
       <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.55fr)]">
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden panel">
           <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
             <div>
               <h2 className="text-sm font-semibold">监控队列</h2>
@@ -330,7 +330,7 @@ export function WatchlistPage() {
             </div>
           )}
 
-          <div className="overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="overflow-hidden panel">
             <div className="border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold">资产目录</h2>
               <div className="relative mt-2.5">
@@ -418,7 +418,7 @@ function Metric({
       )}
     >
       <div className="text-[9px] text-foreground-muted sm:text-[10px]">{label}</div>
-      <div className="mt-1 truncate font-mono text-lg font-semibold sm:text-xl">{value}</div>
+      <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
       <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
     </div>
   );
@@ -654,7 +654,7 @@ function MonitorInspector({
       initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: "spring", stiffness: 120, damping: 20 }}
-      className="overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm"
+      className="overflow-hidden panel"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">

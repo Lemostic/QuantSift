@@ -166,7 +166,7 @@ export function WelcomePage() {
             SYSTEM / GETTING STARTED
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">首次启动引导</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">首次启动引导</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               五步走完数据源、自选与扫描的初始化，随时可以跳过
             </p>

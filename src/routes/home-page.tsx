@@ -64,7 +64,10 @@ import { Badge } from "@/components/ui/badge";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
-import { ProfessionalMarketChart } from "@/components/market-chart/professional-market-chart";
+import {
+  ProfessionalMarketChart,
+  type MarketChartHandle,
+} from "@/components/market-chart/professional-market-chart";
 import { buildKeyPoints } from "@/quant/key-points";
 import { useAppStore } from "@/store/app-store";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -736,7 +739,7 @@ function DashboardHeader({
           </Link>
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold sm:text-2xl">市场研究台</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">市场研究台</h1>
           <p className="text-[11px] text-foreground-muted sm:text-xs">
             排名、因子与买点轨迹同步联动
           </p>
@@ -1008,7 +1011,7 @@ function MetricStrip({
         hidden: {},
         visible: { transition: { staggerChildren: 0.06 } },
       }}
-      className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
+      className="grid grid-cols-2 surface-inset lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
     >
       {items.map((item, index) => {
         const Icon = item.icon;
@@ -1030,12 +1033,17 @@ function MetricStrip({
           >
             <div className="flex items-center justify-between gap-3">
               <GlossaryText text={item.label} className="text-[10px] text-foreground-muted sm:text-[11px]" />
-              <Icon size={15} className="text-primary" />
+              <Icon
+                size={14}
+                weight="duotone"
+                className="text-foreground-subtle/70"
+                aria-hidden
+              />
             </div>
-            <div className="mt-1.5 truncate font-mono text-xl font-semibold sm:text-2xl">
+            <div className="numeric mt-2 truncate text-xl font-semibold leading-none sm:text-2xl">
               {item.value}
             </div>
-            <div className="mt-0.5 truncate text-[9px] text-foreground-subtle sm:text-[10px]">
+            <div className="mt-1.5 truncate text-[9px] text-foreground-subtle sm:text-[10px]">
               {item.detail}
             </div>
           </motion.div>
@@ -1070,6 +1078,8 @@ function ChartWorkspace({
 }) {
   const meta = signalMeta[recommendation.signal];
   const positive = recommendation.dailyChangePct >= 0;
+  /** 图表句柄：信号条目点击后把图定位到那一天。 */
+  const chartRef = useRef<MarketChartHandle>(null);
   // 口径文案（R19）：与 HUD / 推荐卡 / AI 会话共用同一份实现。
   const basis = resolvePriceBasis({
     priceBasis: recommendation.priceBasis,
@@ -1085,7 +1095,7 @@ function ChartWorkspace({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 115, damping: 20 }}
-      className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55 shadow-diffusion-sm"
+      className="min-w-0 overflow-hidden panel"
     >
       <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -1168,6 +1178,7 @@ function ChartWorkspace({
         <div className="h-[320px] bg-muted/55 shimmer sm:h-[390px]" aria-label="正在加载 K 线" />
       ) : bars.length > 0 ? (
         <ProfessionalMarketChart
+          ref={chartRef}
           bars={bars}
           markers={markers}
           sellMarkers={sellMarkers}
@@ -1175,7 +1186,7 @@ function ChartWorkspace({
           instrument={recommendation.instrument}
           aiDeepEnabled={aiDeepEnabled}
           height={520}
-          className="[&>div:last-child]:max-sm:!h-[320px]"
+          className="[&_.chart-canvas]:max-sm:!h-[320px]"
         />
       ) : (
         <div className="grid h-[320px] place-items-center text-xs text-foreground-muted sm:h-[520px]">
@@ -1211,13 +1222,16 @@ function ChartWorkspace({
                 .map((marker) => {
                   const isSell = marker.side === "sell";
                   return (
-                    <div
+                    <button
                       key={`${marker.side}-${marker.tradeDate}`}
+                      type="button"
+                      title={`定位到 ${marker.tradeDate} 的 K 线`}
+                      onClick={() => chartRef.current?.focusDate(marker.tradeDate)}
                       className={cn(
-                        "min-w-[210px] flex-1 border-l-2 px-2.5 py-2",
+                        "min-w-[210px] flex-1 border-l-2 px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSell
-                          ? "border-accent-rose bg-accent-rose/[0.04]"
-                          : "border-accent-emerald bg-accent-emerald/[0.035]",
+                          ? "border-accent-rose bg-accent-rose/[0.04] hover:bg-accent-rose/[0.09]"
+                          : "border-accent-emerald bg-accent-emerald/[0.035] hover:bg-accent-emerald/[0.08]",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1237,7 +1251,7 @@ function ChartWorkspace({
                       <p className="mt-1 truncate text-[10px] text-foreground-muted">
                         {marker.detail}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
             </div>
@@ -1272,7 +1286,7 @@ function RecommendationQueue({
   onSelect: (id: string) => void;
 }) {
   return (
-    <aside className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+    <aside className="min-w-0 overflow-hidden panel">
       <div className="flex items-end justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
         <div>
           <h2 className="text-sm font-semibold">信号排名</h2>
@@ -1386,7 +1400,7 @@ function ResearchInspector({
   cacheAsOf: string | null;
 }) {
   return (
-    <section className="grid overflow-hidden rounded-lg border border-border bg-background-elevated/40 md:grid-cols-2 xl:grid-cols-[1fr_0.92fr_0.92fr_0.78fr]">
+    <section className="grid overflow-hidden panel md:grid-cols-2 xl:grid-cols-[1fr_0.92fr_0.92fr_0.78fr]">
       <div className="border-b border-border px-4 py-4 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold">

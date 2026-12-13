@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { barsFromCloses as sharedBars } from "@/data/fixtures";
 import type { DailyBar } from "./types";
+import { normalizeChartIndicatorConfig } from "./chart-indicators";
 import {
   boll,
   computeBarStats,
@@ -73,15 +74,45 @@ describe("computeLegendStats", () => {
     expect(stats.close).toBeCloseTo(10 + 29 * 0.4, 6);
     expect(stats.changeAmount).toBeCloseTo(0.4, 6);
     expect(stats.changePct).toBeCloseTo((0.4 / (10 + 28 * 0.4)) * 100, 6);
-    expect(stats.ma5).not.toBeNull();
-    expect(stats.ma20).not.toBeNull();
-    expect(stats.bollUpper! > stats.bollMid!).toBe(true);
-    expect(stats.bollLower! < stats.bollMid!).toBe(true);
+    expect(stats.ma).toHaveLength(2);
+    expect(stats.ma[0]).not.toBeNull();
+    expect(stats.ma[1]).not.toBeNull();
+    expect(stats.boll!.upper > stats.boll!.mid).toBe(true);
+    expect(stats.boll!.lower < stats.boll!.mid).toBe(true);
     expect(stats.rsi).not.toBeNull();
-    expect(stats.kdjK).not.toBeNull();
-    expect(stats.macdDif).not.toBeNull();
-    expect(stats.macdDea).not.toBeNull();
-    expect(stats.macdHist).not.toBeNull();
+    expect(stats.kdj!.k).not.toBeNull();
+    expect(stats.macd!.dif).not.toBeNull();
+    expect(stats.macd!.dea).not.toBeNull();
+    expect(stats.macd!.hist).not.toBeNull();
+  });
+
+  it("follows the configured indicator parameters", () => {
+    // 有涨有跌的序列：RSI 才不会在任意周期下都等于 100。
+    const closes = Array.from({ length: 30 }, (_, i) =>
+      10 + Math.sin(i / 2) * 2 + i * 0.05,
+    );
+    const config = normalizeChartIndicatorConfig({
+      maPeriods: [10],
+      boll: { period: 20, multiplier: 2 },
+      rsi: 6,
+      macd: [10, 20, 5],
+    });
+    const stats = computeLegendStats(barsFromCloses(closes), config)!;
+    expect(stats.ma).toHaveLength(1);
+    expect(stats.ma[0]).toBeCloseTo(
+      closes.slice(-10).reduce((a, b) => a + b, 0) / 10,
+      6,
+    );
+    // RSI(6) 与 RSI(14) 不是同一个值：读数必须跟着配置走。
+    const defaultStats = computeLegendStats(barsFromCloses(closes))!;
+    expect(stats.rsi).not.toBeCloseTo(defaultStats.rsi!, 6);
+  });
+
+  it("drops the BOLL reading when BOLL is turned off", () => {
+    const closes = Array.from({ length: 30 }, (_, i) => 10 + i);
+    const config = normalizeChartIndicatorConfig({ boll: null });
+    const stats = computeLegendStats(barsFromCloses(closes), config)!;
+    expect(stats.boll).toBeNull();
   });
 
   it("returns null for too-short series", () => {
@@ -95,7 +126,7 @@ describe("computeLegendStats", () => {
     const prefixCloses = bars
       .slice(0, 10)
       .map((bar) => bar.close);
-    expect(stats.ma5).toBeCloseTo(
+    expect(stats.ma[0]).toBeCloseTo(
       prefixCloses.slice(-5).reduce((a, b) => a + b, 0) / 5,
       6,
     );

@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState as EmptyStateView } from "@/components/ui/empty-state";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
 import { BUY_SIGNAL_LABELS, type BuySignalType } from "@/signals/buy-signal";
@@ -93,7 +94,7 @@ export function MonitorPage() {
             AUTOMATION / PROACTIVE MONITOR
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">主动监控</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">主动监控</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               每个交易日自动校验行情、判定买入候选并推送提醒
             </p>
@@ -116,7 +117,7 @@ export function MonitorPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-4">
         <MonitorMetric
           label="监控状态"
           value={monitor.settings.enabled ? "已启用" : "未启用"}
@@ -157,7 +158,7 @@ export function MonitorPage() {
         </div>
 
         <div
-          className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-background-elevated/50"
+          className="min-h-0 flex-1 overflow-auto panel"
           data-scroll-region="table"
         >
           {sorted.length === 0 ? (
@@ -210,7 +211,7 @@ export function MonitorPage() {
         />
       </section>
 
-      <section className="shrink-0 rounded-lg border border-border bg-background-elevated/50 px-4 py-3">
+      <section className="shrink-0 panel px-4 py-3">
         <div className="flex items-center gap-2">
           <ShieldWarning size={16} weight="duotone" className="text-primary" />
           <h2 className="text-sm font-semibold">监控设置</h2>
@@ -287,8 +288,8 @@ function MonitorMetric({
       <div className="font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
         {label}
       </div>
-      <div className="mt-1 font-mono text-lg text-foreground">{value}</div>
-      <div className="mt-0.5 text-[10px] text-foreground-muted">{detail}</div>
+      <div className="numeric mt-1.5 text-lg font-semibold leading-none text-foreground">{value}</div>
+      <div className="mt-1.5 text-[10px] text-foreground-muted">{detail}</div>
     </div>
   );
 }
@@ -362,15 +363,11 @@ function SignalRow({ row }: { row: MonitorFundResult }) {
 
 function EmptyState({ ready }: { ready: boolean }) {
   return (
-    <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <ChartLineUp size={26} weight="duotone" className="text-foreground-subtle" />
-      <p className="text-sm text-foreground-muted">
-        {ready ? "还没有监控结果" : "正在读取监控状态"}
-      </p>
-      <p className="max-w-[420px] text-[11px] text-foreground-subtle">
-        在自选列表里启用标的后运行一次监控，这里会列出每只基金的评分、信号与主要风险。
-      </p>
-    </div>
+    <EmptyStateView
+      icon={<ChartLineUp size={20} weight="duotone" />}
+      title={ready ? "还没有监控结果" : "正在读取监控状态"}
+      description="在自选列表里启用标的后运行一次监控，这里会列出每只基金的评分、信号与主要风险。"
+    />
   );
 }
 
@@ -386,7 +383,7 @@ function HistoryPanel({
   emptyText: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-background-elevated/50">
+    <div className="panel">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
           {icon}
@@ -395,9 +392,9 @@ function HistoryPanel({
         <Badge variant="outline">{rows.length}</Badge>
       </div>
       {rows.length === 0 ? (
-        <p className="px-4 py-6 text-center text-[11px] text-foreground-subtle">
-          {emptyText}
-        </p>
+        <div className="ambient-halo grid min-h-[92px] place-items-center px-4 py-5 text-center">
+          <p className="text-[11px] text-foreground-subtle">{emptyText}</p>
+        </div>
       ) : (
         <ul className="divide-y divide-border/60" data-scroll-region="list">
           {rows.slice(0, 8).map((row) => (

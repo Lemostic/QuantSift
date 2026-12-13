@@ -29,6 +29,17 @@
   --background-overlay:  oklch(1     0     0);   /* modal / popover */
   --surface-hero:        oklch(0.99  0.004 250);
 
+  /* R36 — panel language. The canvas is tinted, the panels are pure
+     white: depth comes from that contrast plus one hairline of light
+     along the top edge, not from a heavy drop shadow. */
+  --surface-panel:       oklch(1     0     0);
+  --surface-inset:       oklch(0.966 0.004 250);
+  --hairline-top:        oklch(1     0     0 / 0.9);
+  --panel-shadow:
+    0 1px 1px 0 oklch(0.26 0.02 250 / 0.035),
+    0 10px 24px -16px oklch(0.26 0.02 250 / 0.10),
+    0 32px 64px -44px oklch(0.26 0.02 250 / 0.16);
+
   --foreground:          oklch(0.18  0.015 250);
   --foreground-muted:    oklch(0.42  0.012 250);
   --foreground-subtle:   oklch(0.52  0.012 250);
@@ -73,6 +84,13 @@
   --background-overlay:  oklch(0.205 0.016 255);
   --surface-hero:        oklch(0.145 0.013 255);
 
+  --surface-panel:       oklch(0.178 0.014 255);
+  --surface-inset:       oklch(0.152 0.012 255);
+  --hairline-top:        oklch(1     0     0 / 0.055);
+  --panel-shadow:
+    0 1px 2px 0 oklch(0     0     0 / 0.45),
+    0 18px 44px -28px oklch(0 0 0 / 0.72);
+
   --foreground:          oklch(0.97  0.005 250);
   --foreground-muted:    oklch(0.72  0.012 250);
   --foreground-subtle:   oklch(0.55  0.012 250);
@@ -115,6 +133,8 @@
   --color-background-elevated: var(--background-elevated);
   --color-background-overlay:  var(--background-overlay);
   --color-surface-hero:        var(--surface-hero);
+  --color-surface-panel:       var(--surface-panel);
+  --color-surface-inset:       var(--surface-inset);
   --color-foreground:          var(--foreground);
   --color-foreground-muted:    var(--foreground-muted);
   --color-foreground-subtle:   var(--foreground-subtle);
@@ -188,6 +208,13 @@
     overscroll-behavior: none;
     text-rendering: optimizeLegibility;
     background-image:
+      /* Light from above: the top of the window is a shade brighter so
+         flat panels sitting on the canvas still read as lifted. */
+      linear-gradient(
+        180deg,
+        oklch(1 0 0 / 0.55) 0,
+        oklch(1 0 0 / 0) 240px
+      ),
       radial-gradient(
         900px 420px at 100% -10%,
         var(--ambient-blue),
@@ -272,21 +299,25 @@
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in oklab, var(--border-strong) 72%, transparent);
+    background: color-mix(in oklab, var(--border-strong) 55%, transparent);
     border-radius: 999px;
-    border: 2px solid transparent;
+    border: 3px solid transparent;
     background-clip: padding-box;
+    transition: background-color 160ms ease;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--border-strong);
+    background: color-mix(in oklab, var(--border-strong) 85%, transparent);
     background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }
 
@@ -478,6 +509,123 @@
   box-shadow:
     inset 0 1px 0 0 oklch(1 0 0 / 0.12),
     inset 0 -1px 0 0 oklch(0 0 0 / 0.08);
+}
+
+/* ============================================================
+   Panel language (R36) — one surface recipe for every bordered
+   region so cards, tables and inspectors read as the same
+   material instead of ten near-identical greys.
+
+   `panel` = lifted surface (canvas tint + 1px hairline of light on
+   the top edge + a layered, very quiet shadow).
+   `panel-flat` = same material without the lift, for nested strips.
+   ============================================================ */
+@utility panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-panel);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--panel-shadow);
+}
+
+@utility panel-flat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-panel);
+  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+}
+
+/* Sunken field: search inputs, code boxes, timeline wells. */
+@utility surface-inset {
+  background-color: var(--surface-inset);
+  box-shadow:
+    inset 0 1px 2px 0 oklch(0.26 0.02 250 / 0.06),
+    inset 0 0 0 1px oklch(0.26 0.02 250 / 0.02);
+}
+.dark .surface-inset,
+.dark [class*="surface-inset"] {
+  box-shadow:
+    inset 0 1px 2px 0 oklch(0 0 0 / 0.5),
+    inset 0 0 0 1px oklch(1 0 0 / 0.03);
+}
+
+/* Display numerals: tabular + tight tracking so 04 / 89 / 4.470 line
+   up in a column and read as drawn figures, not terminal output. */
+@utility numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "ss01", "cv01", "tnum";
+  letter-spacing: -0.02em;
+}
+
+/* Fading rule: separators that dissolve at both ends instead of
+   running edge to edge. Used under page headers and above footers. */
+@utility rule-fade {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    var(--border-strong),
+    transparent
+  );
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size: 100% 1px;
+}
+
+/* Icon plate for empty states / headers: a small machined square
+   that catches the light on its top edge. */
+@utility icon-plate {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background-color: var(--surface-panel);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    0 10px 24px -18px oklch(0.26 0.02 250 / 0.55);
+}
+.dark .icon-plate,
+.dark [class*="icon-plate"] {
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    0 12px 28px -18px oklch(0 0 0 / 0.8);
+}
+
+/* Ambient halo: a quiet wash behind empty-state content so the
+   panel does not read as a blank rectangle. */
+@utility ambient-halo {
+  background-image: radial-gradient(
+    520px 220px at 50% -10%,
+    color-mix(in oklab, var(--primary) 6%, transparent),
+    transparent 72%
+  );
+}
+.dark .ambient-halo,
+.dark [class*="ambient-halo"] {
+  background-image: radial-gradient(
+    520px 220px at 50% -10%,
+    color-mix(in oklab, var(--primary) 12%, transparent),
+    transparent 74%
+  );
+}
+
+/* Selected navigation item: a directional wash (strong at the edge
+   that meets the indicator, fading out) plus one hairline of light,
+   so the current page reads as a lit slot rather than a grey block. */
+@utility nav-active {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--primary) 14%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 3%, transparent) 100%
+  );
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.35);
+}
+.dark .nav-active,
+.dark [class*="nav-active"] {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--primary) 18%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 4%, transparent) 100%
+  );
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.05);
 }
 
 /* Hero ambient surface: a multi-stop radial mesh that's heavily

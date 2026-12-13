@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, ChartLineUp, Crosshair, Info, TrendUp } from "@phosphor-icons/react";
 import { configuredProvider } from "@/data/provider-registry";
 import { buildRecommendation } from "@/quant/recommendation";
 import { buildBuyTimingMarkers, buildSellTimingMarkers } from "@/quant/buy-timing";
 import { buildSignalIntelligence } from "@/intelligence/signal-intelligence";
 import type { DailyBar, Instrument, RecommendationSignal } from "@/quant/types";
-import { ProfessionalMarketChart } from "./professional-market-chart";
+import {
+  ProfessionalMarketChart,
+  type MarketChartHandle,
+} from "./professional-market-chart";
 import { sourceLabel } from "@/data/source-labels";
 import { buildKeyPoints } from "@/quant/key-points";
 import { buildBeginnerSignal } from "@/quant/beginner-signal";
@@ -54,6 +57,8 @@ export function MarketChartDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keyPointSetting = useAppStore((state) => state.chartKeyPointAnalysis);
+  /** 图表句柄：买点条目点击后把图定位到那一天。 */
+  const chartRef = useRef<MarketChartHandle>(null);
 
   useEffect(() => {
     if (!open || !instrument) return;
@@ -212,13 +217,11 @@ export function MarketChartDialog({
             </div>
           ) : visibleBars.length > 0 ? (
             <>
-              {tradingHeader && (
-                <TradingHeaderCard view={tradingHeader} />
-              )}
-              {beginnerSignal && (
-                <BeginnerSignalCard signal={beginnerSignal} />
-              )}
+              {/* 弹窗的主角是 K 线：图表排在最前，决策卡片紧随其后。
+                  否则 1280×720 下用户打开「全屏查看 K 线」先看到的是 HUD，
+                  要滚动很久才看得到图表本身。 */}
               <ProfessionalMarketChart
+                ref={chartRef}
                 bars={visibleBars}
                 markers={visibleMarkers}
                 sellMarkers={visibleSellMarkers}
@@ -227,6 +230,13 @@ export function MarketChartDialog({
                 aiDeepEnabled={keyPointSetting.aiDeep}
                 height={520}
               />
+
+              {tradingHeader && (
+                <TradingHeaderCard view={tradingHeader} />
+              )}
+              {beginnerSignal && (
+                <BeginnerSignalCard signal={beginnerSignal} />
+              )}
 
               <div className="grid border-t border-border/70 xl:grid-cols-[1.05fr_0.75fr_0.75fr]">
                 <section className="border-b border-border/70 px-5 py-4 xl:border-b-0 xl:border-r xl:px-6">
@@ -245,9 +255,12 @@ export function MarketChartDialog({
                         .slice(-4)
                         .reverse()
                         .map((marker) => (
-                          <div
+                          <button
                             key={marker.tradeDate}
-                            className="bg-background-elevated px-3 py-3"
+                            type="button"
+                            title={`定位到 ${marker.tradeDate} 的 K 线`}
+                            onClick={() => chartRef.current?.focusDate(marker.tradeDate)}
+                            className="bg-background-elevated px-3 py-3 text-left transition-colors hover:bg-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <div className="flex items-center justify-between gap-3">
                               <span className="font-mono text-[10px] text-foreground-muted">
@@ -260,7 +273,7 @@ export function MarketChartDialog({
                             <p className="mt-1.5 text-[11px] leading-4 text-foreground-subtle">
                               {marker.detail}
                             </p>
-                          </div>
+                          </button>
                         ))}
                     </div>
                   ) : (

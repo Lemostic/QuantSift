@@ -26,6 +26,7 @@ import type { PushJob } from "@/push/types";
 import { isValidBarkServer } from "@/push/types";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { cn } from "@/lib/utils";
@@ -103,7 +104,7 @@ export function AlertsPage() {
             DELIVERY / ALERT CENTER
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">提醒中心</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">提醒中心</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               管理扫描后的提醒策略、Bark 推送和本地发件箱
             </p>
@@ -144,7 +145,7 @@ export function AlertsPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-1 border-y border-border bg-background-elevated/35 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid shrink-0 grid-cols-1 surface-inset sm:grid-cols-2 xl:grid-cols-4">
         <StatusMetric
           icon={BellRinging}
           label="提醒策略"
@@ -176,7 +177,7 @@ export function AlertsPage() {
       </section>
 
       <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(340px,0.8fr)_minmax(0,1.2fr)]">
-        <div className="max-h-full self-start overflow-auto rounded-lg border border-border bg-background-elevated/55">
+        <div className="max-h-full self-start overflow-auto panel">
           <SectionHeader
             title="策略、Bark 与调度"
             detail="提醒设置与调度均只保存在当前设备"
@@ -316,7 +317,7 @@ export function AlertsPage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+        <div className="flex min-h-0 flex-col overflow-hidden panel">
           <SectionHeader
             title="Bark 发件箱"
             detail={`最近 ${alerts.jobs.length} 条 · 最多保留 100 条`}
@@ -325,15 +326,12 @@ export function AlertsPage() {
             {!alerts.ready ? (
               <div className="h-64 shimmer" aria-label="正在加载 Bark 发件箱" />
             ) : alerts.jobs.length === 0 ? (
-              <div className="grid min-h-80 place-items-center p-6 text-center">
-                <div>
-                  <PaperPlaneTilt className="mx-auto h-7 w-7 text-foreground-subtle" />
-                  <h3 className="mt-3 text-sm font-semibold">发件箱为空</h3>
-                  <p className="mt-1.5 text-xs text-foreground-muted">
-                    完成 Bark 配置并启用提醒后，等待下一次定时扫描。
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                size="tall"
+                icon={<PaperPlaneTilt size={20} weight="duotone" />}
+                title="发件箱为空"
+                description="完成 Bark 配置并启用提醒后，等待下一次定时扫描。"
+              />
             ) : (
               <div className="divide-y divide-border/70">
                 {alerts.jobs.map((job) => (
@@ -363,7 +361,7 @@ function PushLogSection() {
   const failed = pushes.jobs.filter((job) => job.status === "failed").length;
 
   return (
-    <section className="flex h-[196px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/55">
+    <section className="flex h-[196px] shrink-0 flex-col overflow-hidden panel">
       <SectionHeader
         title="每日推送记录"
         detail={`Bark 推送 · ${sent} 已发送 / ${failed} 失败 · 最近 ${pushes.jobs.length} 条`}
@@ -402,15 +400,12 @@ function PushLogSection() {
         {!pushes.ready ? (
           <div className="h-40 shimmer" aria-label="正在加载推送记录" />
         ) : pushes.jobs.length === 0 ? (
-          <div className="grid h-full min-h-40 place-items-center p-6 text-center">
-            <div>
-              <PaperPlaneTilt className="mx-auto h-7 w-7 text-foreground-subtle" />
-              <h3 className="mt-3 text-sm font-semibold">还没有推送记录</h3>
-              <p className="mt-1.5 text-xs text-foreground-muted">
-                在上方配置 Bark 设备密钥与 Cron 调度后，到点自动推送。
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            icon={<PaperPlaneTilt size={20} weight="duotone" />}
+            title="还没有推送记录"
+            description="在上方配置 Bark 设备密钥与 Cron 调度后，到点自动推送。"
+            className="h-full"
+          />
         ) : (
           <div className="divide-y divide-border/70">
             {pushes.jobs.map((job) => {

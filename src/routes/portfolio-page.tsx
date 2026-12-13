@@ -37,6 +37,7 @@ import type {
   PositionSnapshot,
 } from "@/portfolio/types";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
@@ -254,7 +255,7 @@ export function PortfolioPage() {
             PORTFOLIO / RISK REVIEW
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">持仓研究</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">持仓研究</h1>
             <p className="text-[11px] text-foreground-muted sm:text-xs">
               记录成本并将退出风险与每日研究信号联动
             </p>
@@ -273,7 +274,7 @@ export function PortfolioPage() {
         </div>
       )}
 
-      <section className="grid shrink-0 grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[1.1fr_1fr_1fr_0.85fr]">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-[1.1fr_1fr_1fr_0.85fr]">
         <PortfolioMetric
           icon={Wallet}
           label="持仓市值"
@@ -350,7 +351,7 @@ export function PortfolioPage() {
       />
 
       <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.6fr)]">
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden panel">
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">持仓清单</h2>
@@ -380,23 +381,22 @@ export function PortfolioPage() {
                 ))}
               </div>
             ) : portfolio.positions.length === 0 ? (
-              <div className="grid min-h-72 place-items-center p-6 text-center">
-                <div className="max-w-sm">
-                  <Briefcase size={28} weight="duotone" className="mx-auto text-foreground-subtle" />
-                  <h3 className="mt-3 text-sm font-semibold">尚未记录持仓</h3>
-                  <p className="mt-1.5 text-xs leading-5 text-foreground-muted">
-                    添加真实成本和数量后，系统会根据最新研究信号计算盈亏与风险复核项。
-                  </p>
+              <EmptyState
+                size="tall"
+                icon={<Briefcase size={20} weight="duotone" />}
+                title="尚未记录持仓"
+                description="添加真实成本和数量后，系统会根据最新研究信号计算盈亏与风险复核项。"
+                action={
                   <Button
                     variant="outline"
                     onClick={beginCreate}
-                    className="mt-4 gap-2"
+                    className="gap-2"
                   >
                     <Plus size={14} />
                     添加第一笔持仓
                   </Button>
-                </div>
-              </div>
+                }
+              />
             ) : (
               <motion.div
                 initial="hidden"
@@ -458,12 +458,12 @@ export function PortfolioPage() {
               onSave={(draft) => void savePosition(draft)}
             />
           ) : (
-            <div className="rounded-lg border border-border bg-background-elevated/50 px-5 py-10 text-center">
-              <Calculator size={26} className="mx-auto text-foreground-subtle" />
-              <p className="mt-3 text-xs text-foreground-muted">
-                选择一笔持仓查看参数和风险边界
-              </p>
-            </div>
+            <EmptyState
+              size="compact"
+              icon={<Calculator size={20} weight="duotone" />}
+              title="选择一笔持仓查看参数"
+              description="右侧会展示这笔持仓的成本、风险边界与压力测试结果。"
+            />
           )}
         </aside>
       </section>
@@ -516,7 +516,7 @@ function PortfolioDecisionCenter({
   };
   return (
     <section className="grid shrink-0 gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
-      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+      <div className="panel p-4">
         <div className="flex items-center justify-between">
           <div><div className="font-mono text-[8px] font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
           <Gauge size={18} className="text-primary" />
@@ -537,7 +537,7 @@ function PortfolioDecisionCenter({
         </div>
         {overview.missingCount > 0 && <p className="mt-2 text-[9px] text-accent-amber">{overview.missingCount} 个持仓暂无行情，风险摘要未假设其价值。</p>}
       </div>
-      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+      <div className="panel p-4">
         <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">STRESS LAB</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {(["market_drawdown", "volatility_spike", "single_gap"] as const).map((kind) => <button key={kind} type="button" onClick={() => onStressKindChange(kind)} className={cn("rounded border px-2 py-1 text-[9px]", stressKind === kind ? "border-primary/50 bg-primary/[0.08] text-primary" : "border-border/60 text-foreground-muted")}>{kind === "market_drawdown" ? "市场回撤" : kind === "volatility_spike" ? "波动放大" : "单标的跳空"}</button>)}
@@ -545,7 +545,7 @@ function PortfolioDecisionCenter({
         <label className="mt-3 block text-[9px] text-foreground-muted">冲击幅度 {shockPct}%<input aria-label="压力测试冲击幅度" type="range" min={1} max={30} value={shockPct} onChange={(event) => onShockChange(Number(event.target.value))} className="mt-1 w-full accent-primary" /></label>
         {stress ? <div className="mt-3 border-l-2 border-accent-rose px-2"><div className="text-[9px] text-foreground-muted">预计组合影响</div><div className="mt-0.5 font-mono text-lg font-semibold text-accent-rose">{formatMoney(stress.totalImpact)} <span className="text-xs">({stress.impactPct.toFixed(1)}%)</span></div><div className="mt-1 text-[9px]">风险等级：<span className="font-medium">{stress.riskLevel === "high" ? "高" : stress.riskLevel === "medium" ? "中" : "低"}</span></div></div> : <p className="mt-4 text-[9px] text-foreground-muted">添加持仓后可运行压力测试。</p>}
       </div>
-      <div className="rounded-lg border border-border bg-background-elevated/50 p-4">
+      <div className="panel p-4">
         <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">RESEARCH SNAPSHOTS</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
         <p className="mt-2 text-[9px] leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
         <div className="mt-3 flex gap-1.5"><Button size="sm" onClick={onSaveSnapshot} disabled={!stress || snapshots.length === 0}>保存快照</Button><Button size="sm" variant="outline" onClick={() => void copySnapshot()} disabled={!selectedSnapshot}><Copy size={13} />复制 Markdown</Button></div>
@@ -589,11 +589,11 @@ function PortfolioMetric({
         <span>
           <GlossaryText text={label} />
         </span>
-        <Icon size={14} className="text-primary" />
+        <Icon size={14} weight="duotone" className="text-foreground-subtle/70" />
       </div>
       <div
         className={cn(
-          "mt-1 truncate font-mono text-base font-semibold sm:text-xl",
+          "numeric mt-1.5 truncate text-base font-semibold leading-none sm:text-xl",
           tone === "positive" && "text-accent-emerald",
           tone === "negative" && "text-accent-rose",
           tone === "warning" && "text-accent-amber",
@@ -601,7 +601,7 @@ function PortfolioMetric({
       >
         {value}
       </div>
-      <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">
+      <div className="mt-1.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">
         {detail}
       </div>
     </div>
@@ -856,7 +856,7 @@ function PositionEditor({
       initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: "spring", stiffness: 120, damping: 20 }}
-      className="overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm"
+      className="overflow-hidden panel"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div>
