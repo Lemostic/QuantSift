@@ -197,17 +197,17 @@ export function WatchlistPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             WATCHLIST / SIGNAL MONITOR
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">监控中心</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               管理观察范围并校准每个标的的研究上下文
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span className="h-1.5 w-1.5 rounded-full bg-accent-emerald" />
           {activeCount} ACTIVE / {watchlist.entries.length} TOTAL
         </div>
@@ -232,7 +232,7 @@ export function WatchlistPage() {
           <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
             <div>
               <h2 className="text-sm font-semibold">监控队列</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 实时报价位、涨跌、评分与扫描状态
               </p>
             </div>
@@ -245,12 +245,12 @@ export function WatchlistPage() {
                 value={monitorQuery}
                 onChange={(event) => setMonitorQuery(event.target.value)}
                 placeholder="筛选名称、代码或标签"
-                className="h-8 w-full border border-input bg-background pl-8 pr-3 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-8 w-full border border-input bg-background pl-8 pr-3 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
           </div>
 
-          <div className="hidden shrink-0 grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
+          <div className="hidden shrink-0 grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-caption text-foreground-subtle lg:grid">
             <span>ASSET</span>
             <span className="text-right">PRICE</span>
             <span>SIGNAL</span>
@@ -342,17 +342,17 @@ export function WatchlistPage() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="搜索全市场：代码或名称"
-                  className="h-8 w-full border border-input bg-background pl-8 pr-3 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  className="h-8 w-full border border-input bg-background pl-8 pr-3 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
             </div>
             <div className="max-h-56 divide-y divide-border/70 overflow-y-auto">
               {searchLoading ? (
-                <div className="px-4 py-7 text-center text-[11px] text-foreground-muted">
+                <div className="px-4 py-7 text-center text-caption text-foreground-muted">
                   正在搜索全市场…
                 </div>
               ) : candidates.length === 0 ? (
-                <div className="px-4 py-7 text-center text-[11px] text-foreground-muted">
+                <div className="px-4 py-7 text-center text-caption text-foreground-muted">
                   {query.trim()
                     ? "没有找到匹配的标的，试试输入代码（如 600519）或名称"
                     : "输入代码或名称搜索全市场（A 股 / ETF / 场外基金）"}
@@ -365,7 +365,7 @@ export function WatchlistPage() {
                   >
                     <div className="min-w-0">
                       <div className="truncate text-xs font-medium">{instrument.name}</div>
-                      <div className="mt-0.5 font-mono text-[9px] text-foreground-subtle">
+                      <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
                         {instrument.symbol} · {instrument.kind === "fund" ? "基金" : "A 股"}
                       </div>
                     </div>
@@ -417,9 +417,9 @@ function Metric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="text-[9px] text-foreground-muted sm:text-[10px]">{label}</div>
+      <div className="text-caption text-foreground-muted">{label}</div>
       <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
-      <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
+      <div className="mt-0.5 truncate text-caption text-foreground-subtle">{detail}</div>
     </div>
   );
 }
@@ -468,11 +468,11 @@ function WatchlistRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate text-xs font-semibold sm:text-sm">{instrument.name}</span>
-          <Badge variant="outline" className="h-5 px-1.5 text-[8px]">
+          <Badge variant="outline" className="h-5 px-1.5 text-caption">
             {instrument.kind === "fund" ? "基金" : "A 股"}
           </Badge>
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span>{instrument.symbol}</span>
           <span>{instrument.exchange}</span>
           {entry.tags.slice(0, 2).map((tag) => (
@@ -482,7 +482,7 @@ function WatchlistRow({
       </div>
 
       <div className="flex items-end justify-between lg:block lg:text-right">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">最新价</span>
+        <span className="text-caption text-foreground-subtle lg:hidden">最新价</span>
         <div>
           <div className="font-mono text-xs font-medium">
             {recommendation
@@ -492,7 +492,7 @@ function WatchlistRow({
           {recommendation && (
             <div
               className={cn(
-                "mt-0.5 flex items-center justify-end font-mono text-[9px]",
+                "mt-0.5 flex items-center justify-end font-mono text-caption",
                 positive ? "text-accent-emerald" : "text-accent-rose",
               )}
             >
@@ -504,13 +504,13 @@ function WatchlistRow({
       </div>
 
       <div className="flex items-center justify-between lg:block">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">研究信号</span>
+        <span className="text-caption text-foreground-subtle lg:hidden">研究信号</span>
         {meta ? (
-          <Badge variant="outline" className={cn("text-[8px]", meta.className)}>
+          <Badge variant="outline" className={cn("text-caption", meta.className)}>
             {meta.label}
           </Badge>
         ) : (
-          <span className="font-mono text-[9px] text-foreground-subtle">计算中</span>
+          <span className="font-mono text-caption text-foreground-subtle">计算中</span>
         )}
       </div>
 
@@ -533,7 +533,7 @@ function WatchlistRow({
             label={entry.enabled ? "暂停扫描" : "恢复扫描"}
             onClick={() => onUpdate({ enabled: !entry.enabled })}
           />
-          <span className="text-[9px] text-foreground-muted">
+          <span className="text-caption text-foreground-muted">
             {entry.enabled ? "扫描已启用" : "扫描已暂停"}
           </span>
         </div>
@@ -658,9 +658,9 @@ function MonitorInspector({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <div className="font-mono text-[9px] text-primary">SELECTED MONITOR</div>
+          <div className="font-mono text-caption text-primary">SELECTED MONITOR</div>
           <h2 className="mt-1 truncate text-sm font-semibold">{instrument.name}</h2>
-          <div className="mt-0.5 font-mono text-[9px] text-foreground-subtle">
+          <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
             {instrument.symbol} · {instrument.exchange}
           </div>
         </div>
@@ -681,11 +681,11 @@ function MonitorInspector({
           <div>
             <Badge
               variant="outline"
-              className={cn("text-[8px]", signalMeta[recommendation.signal].className)}
+              className={cn("text-caption", signalMeta[recommendation.signal].className)}
             >
               {signalMeta[recommendation.signal].label}
             </Badge>
-            <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-foreground-muted">
+            <p className="mt-2 line-clamp-2 text-caption leading-4 text-foreground-muted">
               {recommendation.reasons[0]}
             </p>
           </div>
@@ -693,14 +693,14 @@ function MonitorInspector({
             <div className="font-mono text-2xl font-semibold text-primary">
               {recommendation.score}
             </div>
-            <div className="text-[8px] text-foreground-subtle">综合评分</div>
+            <div className="text-caption text-foreground-subtle">综合评分</div>
           </div>
         </div>
       )}
 
       <div className="space-y-3 px-4 py-4">
         <label className="block">
-          <span className="flex items-center gap-2 text-[10px] font-medium">
+          <span className="flex items-center gap-2 text-caption font-medium">
             <NotePencil size={13} className="text-primary" />
             观察备注
           </span>
@@ -710,11 +710,11 @@ function MonitorInspector({
             onBlur={() => note !== entry.note && onUpdate({ note })}
             placeholder="记录关注逻辑、等待条件或风险边界"
             rows={3}
-            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-[11px] leading-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-caption leading-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </label>
         <label className="block">
-          <span className="flex items-center gap-2 text-[10px] font-medium">
+          <span className="flex items-center gap-2 text-caption font-medium">
             <Tag size={13} className="text-primary" />
             研究标签
           </span>
@@ -726,10 +726,10 @@ function MonitorInspector({
               if (next.join(",") !== entry.tags.join(",")) onUpdate({ tags: next });
             }}
             placeholder="重点监控，AI主题"
-            className="mt-1.5 h-8 w-full border border-input bg-background px-2.5 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="mt-1.5 h-8 w-full border border-input bg-background px-2.5 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </label>
-        <div className="flex items-center gap-2 border-t border-border/70 pt-3 text-[9px] text-foreground-subtle">
+        <div className="flex items-center gap-2 border-t border-border/70 pt-3 text-caption text-foreground-subtle">
           {entry.enabled ? (
             <CheckCircle size={13} weight="fill" className="text-accent-emerald" />
           ) : (

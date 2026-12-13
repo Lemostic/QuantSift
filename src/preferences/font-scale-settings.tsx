@@ -35,7 +35,7 @@ export function FontScaleSettings() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-xl text-[11px] leading-relaxed text-foreground-subtle">
+        <p className="max-w-xl text-caption leading-relaxed text-foreground-subtle">
           界面密度偏高时，优先放大「表格与数据」和「正文与说明」；想整体更清爽就用「整体放大」。
           设置立即生效并保存在本机。
         </p>
@@ -43,7 +43,7 @@ export function FontScaleSettings() {
           <button
             type="button"
             onClick={enlargeAll}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-[11px] text-foreground transition-colors hover:border-primary/50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-caption text-foreground transition-colors hover:border-primary/50"
           >
             <TextT className="h-3.5 w-3.5" />
             整体放大
@@ -51,7 +51,7 @@ export function FontScaleSettings() {
           <button
             type="button"
             onClick={() => setFontScale({ ...DEFAULT_FONT_SCALE })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-[11px] text-foreground transition-colors hover:border-primary/50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-caption text-foreground transition-colors hover:border-primary/50"
           >
             <ArrowCounterClockwise className="h-3.5 w-3.5" />
             恢复默认
@@ -70,11 +70,11 @@ export function FontScaleSettings() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs font-medium">{area.title}</div>
-                  <div className="mt-0.5 text-[10px] text-foreground-subtle">
+                  <div className="mt-0.5 text-caption text-foreground-subtle">
                     {area.description}
                   </div>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] text-primary">
+                <span className="shrink-0 font-mono text-caption text-primary">
                   {fontScaleLabel(current)}
                 </span>
               </div>
@@ -89,7 +89,7 @@ export function FontScaleSettings() {
                       aria-pressed={active}
                       onClick={() => patch(area.key, option.value)}
                       className={cn(
-                        "h-7 rounded-md border text-[10px] transition-colors",
+                        "h-7 rounded-md border text-caption transition-colors",
                         active
                           ? "border-primary/60 bg-primary/10 text-foreground"
                           : "border-border/60 text-foreground-muted hover:border-border-strong hover:text-foreground",
@@ -106,39 +106,39 @@ export function FontScaleSettings() {
       </div>
 
       <div className="rounded-lg border border-border/60 bg-background/40 p-3.5">
-        <div className="mb-2.5 text-[10px] font-medium text-foreground-subtle">
+        <div className="mb-2.5 text-caption font-medium text-foreground-subtle">
           预览
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline gap-2">
-            <span className="text-[9px] text-foreground-subtle">标题指标</span>
+            <span className="text-caption text-foreground-subtle">标题指标</span>
             <span className="font-mono text-xl font-semibold">买入观察 88 分</span>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-[9px] text-foreground-subtle">正文说明</span>
-            <span className="text-[11px] text-foreground-muted">
+            <span className="text-caption text-foreground-subtle">正文说明</span>
+            <span className="text-caption text-foreground-muted">
               同一交易日同一结论只提醒一次；错过时间不会补发。
             </span>
           </div>
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-border/60">
-                <th className="py-1 pr-3 text-[9px] font-medium text-foreground-subtle">
+                <th className="py-1 pr-3 text-footnote font-medium text-foreground-subtle">
                   标的
                 </th>
-                <th className="py-1 pr-3 text-[9px] font-medium text-foreground-subtle">
+                <th className="py-1 pr-3 text-footnote font-medium text-foreground-subtle">
                   评分
                 </th>
-                <th className="py-1 text-[9px] font-medium text-foreground-subtle">
+                <th className="py-1 text-footnote font-medium text-foreground-subtle">
                   信号
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-b border-border/40">
-                <td className="py-1 pr-3 text-[10px]">示例科技</td>
-                <td className="py-1 pr-3 font-mono text-[10px]">88</td>
-                <td className="py-1 text-[10px] text-accent-emerald">买入观察</td>
+                <td className="py-1 pr-3 text-footnote">示例科技</td>
+                <td className="py-1 pr-3 font-mono text-footnote">88</td>
+                <td className="py-1 text-footnote text-accent-emerald">买入观察</td>
               </tr>
             </tbody>
           </table>

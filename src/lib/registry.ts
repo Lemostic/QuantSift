@@ -4,30 +4,29 @@
 // 这份静态表是降级方案：后端拉不到时用这个保证 NavRail / Cmd+K 仍有骨架。
 
 import {
-  ArrowLeftRight,
+  ArrowsLeftRight as ArrowLeftRight,
+  Asterisk as Regex,
   Binary,
-  Braces,
+  BracketsCurly as Braces,
+  ChartBarHorizontal as GanttChartSquare,
   Clock,
   Cpu,
-  Diff,
-  type LucideIcon,
-  FileArchive,
-  FileSpreadsheet,
   FileText,
-  FolderTree,
-  GanttChartSquare,
+  FileXls as FileSpreadsheet,
+  FileZip as FileArchive,
+  Gear as Settings,
+  GitDiff as Diff,
   Hash,
-  KeyRound,
+  Key as KeyRound,
+  MagnifyingGlass as Search,
   Palette,
   QrCode,
-  Regex,
   Repeat,
-  ScrollText,
-  Search,
-  Settings,
+  Scroll as ScrollText,
   ShieldCheck,
-} from "lucide-react";
-
+  TreeStructure as FolderTree,
+  type Icon,
+} from "@phosphor-icons/react";
 /**
  * ModuleId 是模块路由段的 TS 字面量联合。
  * 新增模块时：
@@ -75,12 +74,12 @@ export interface ModuleMeta {
   /** 标签：阶段、特性、依赖等 */
   tags?: string[];
   category: ModuleCategory;
-  icon: LucideIcon;
+  icon: Icon;
   path: string;
   status: "ready" | "wip" | "planned";
 }
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, Icon> = {
   QrCode,
   FileSpreadsheet,
   Repeat,
@@ -340,8 +339,8 @@ export function getModule(id: ModuleId): ModuleMeta | undefined {
   return MODULE_REGISTRY.find((m) => m.id === id);
 }
 
-/** 把后端返回的字符串 icon 名映射到 lucide 图标组件（仅作为降级） */
-export function iconFromName(name: string): LucideIcon {
+/** 把后端返回的字符串 icon 名映射到 Phosphor 图标组件（仅作为降级） */
+export function iconFromName(name: string): Icon {
   return ICON_MAP[name] ?? Settings;
 }
 

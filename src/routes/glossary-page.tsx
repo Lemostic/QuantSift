@@ -56,18 +56,18 @@ export function GlossaryPage() {
     >
       <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             REFERENCE / GLOSSARY
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">投资术语手册</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               炒股与基金专有名词速查 · 界面任意虚线下划线词语均可悬停查看
             </p>
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="font-mono text-[9px] text-foreground-subtle sm:text-right">
+          <div className="font-mono text-caption text-foreground-subtle sm:text-right">
             <div>{glossary.terms.length} TERMS</div>
             <div className="mt-0.5 text-foreground-muted">
               {glossary.updatedAt
@@ -93,7 +93,7 @@ export function GlossaryPage() {
       {glossary.error && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             {glossary.error}（内置手册仍可用；可稍后重试或检查网络）
           </p>
         </div>
@@ -126,7 +126,7 @@ export function GlossaryPage() {
                     aria-pressed={category === item}
                     onClick={() => setCategory(item)}
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-[9px] transition-colors",
+                      "rounded-full border px-2 py-0.5 text-caption transition-colors",
                       category === item
                         ? "border-primary/40 bg-primary/[0.08] text-primary"
                         : "border-border/60 text-foreground-muted hover:border-border",
@@ -139,7 +139,7 @@ export function GlossaryPage() {
             </div>
             <div className="max-h-[64vh] divide-y divide-border/70 overflow-y-auto">
               {results.length === 0 ? (
-                <p className="px-4 py-8 text-center text-[11px] text-foreground-muted">
+                <p className="px-4 py-8 text-center text-caption text-foreground-muted">
                   没有匹配的术语
                 </p>
               ) : (
@@ -159,12 +159,12 @@ export function GlossaryPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold">{term.term}</span>
                       {term.source === "web" && (
-                        <Badge variant="outline" className="shrink-0 text-[8px] text-primary">
+                        <Badge variant="outline" className="shrink-0 text-caption text-primary">
                           WEB
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 font-mono text-[8px] text-foreground-subtle">
+                    <div className="mt-0.5 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
                       <span>{term.category}</span>
                       {term.aliases && term.aliases.length > 0 && (
                         <span>别名 {term.aliases.join(" / ")}</span>
@@ -187,40 +187,40 @@ export function GlossaryPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-semibold">{selected.term}</h2>
-                    <Badge variant="outline" className="text-[8px] text-primary">
+                    <Badge variant="outline" className="text-caption text-primary">
                       {selected.category}
                     </Badge>
                     {selected.source === "web" && (
-                      <Badge variant="outline" className="text-[8px] text-primary">
+                      <Badge variant="outline" className="text-caption text-primary">
                         网络更新
                       </Badge>
                     )}
                   </div>
                   {selected.aliases && selected.aliases.length > 0 && (
-                    <div className="mt-1 font-mono text-[9px] text-foreground-subtle">
+                    <div className="mt-1 font-mono text-caption text-foreground-subtle">
                       别名：{selected.aliases.join("、")}
                     </div>
                   )}
                 </div>
                 {selected.updatedAt && (
-                  <span className="font-mono text-[9px] text-foreground-subtle">
+                  <span className="font-mono text-caption text-foreground-subtle">
                     更新于 {new Date(selected.updatedAt).toLocaleDateString("zh-CN")}
                   </span>
                 )}
               </div>
               <div className="space-y-4 p-4">
                 <div className="rounded-md border border-primary/20 bg-primary/[0.05] px-3 py-2.5">
-                  <div className="flex items-center gap-2 text-[10px] font-semibold">
+                  <div className="flex items-center gap-2 text-caption font-semibold">
                     <BookOpenText size={13} className="text-primary" />
                     一句话理解
                   </div>
                   <p className="mt-1 text-xs leading-5">{selected.summary}</p>
                 </div>
                 <div>
-                  <div className="text-[10px] font-semibold text-foreground-muted">
+                  <div className="text-caption font-semibold text-foreground-muted">
                     详细解释
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-5 text-foreground-muted">
+                  <p className="mt-1.5 text-caption leading-5 text-foreground-muted">
                     <GlossaryText text={selected.detail} terms={glossary.terms} />
                   </p>
                 </div>

@@ -571,16 +571,16 @@ export function HomePage() {
                   weight="fill"
                   className="mt-0.5 shrink-0 text-accent-amber sm:mt-0"
                 />
-                <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+                <p className="text-caption leading-4 text-foreground-muted sm:text-footnote">
                   实时数据源暂不可用，已回退到离线样例行情。显示的数据用于验证研究流程，不构成交易依据。
                   {sourceDetail && (
-                    <span className="mt-0.5 block truncate font-mono text-[9px] text-foreground-subtle">
+                    <span className="mt-0.5 block truncate font-mono text-caption text-foreground-subtle">
                       {sourceDetail}
                     </span>
                   )}
                 </p>
               </div>
-              <Badge variant="outline" className="hidden shrink-0 font-mono text-[9px] sm:inline-flex">
+              <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
                 FALLBACK
               </Badge>
             </div>
@@ -594,15 +594,15 @@ export function HomePage() {
                   weight="fill"
                   className="mt-0.5 shrink-0 text-accent-amber sm:mt-0"
                 />
-                <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+                <p className="text-caption leading-4 text-foreground-muted sm:text-footnote">
                   部分实时数据源暂不可用，已回退到其他免费源或本地缓存
                   {cacheAsOf ? `（截至 ${cacheAsOf}）` : ""}。
-                  <span className="mt-0.5 block truncate font-mono text-[9px] text-foreground-subtle">
+                  <span className="mt-0.5 block truncate font-mono text-caption text-foreground-subtle">
                     {sourceDetail ?? cacheError}
                   </span>
                 </p>
               </div>
-              <Badge variant="outline" className="hidden shrink-0 font-mono text-[9px] sm:inline-flex">
+              <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
                 CACHE
               </Badge>
             </div>
@@ -616,11 +616,11 @@ export function HomePage() {
                   weight="fill"
                   className="mt-0.5 shrink-0 text-accent-amber sm:mt-0"
                 />
-                <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+                <p className="text-caption leading-4 text-foreground-muted sm:text-footnote">
                   当前使用录制行情，距今 {summary.freshness.daysOld} 天。信号用于验证研究流程，不构成交易依据。
                 </p>
               </div>
-              <Badge variant="outline" className="hidden shrink-0 font-mono text-[9px] sm:inline-flex">
+              <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
                 RECORDED
               </Badge>
             </div>
@@ -669,8 +669,8 @@ export function HomePage() {
 
       <DailyBriefingPanel />
 
-      <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
-        <ShieldWarning size={15} className="mt-0.5 shrink-0" />
+      <footer className="flex items-start gap-2 border-t border-border/70 pt-3 text-caption leading-4 text-foreground-subtle sm:text-footnote">
+        <ShieldWarning size={16} className="mt-0.5 shrink-0" />
         <span>个人研究工具 · 数据可能延迟或失真 · 投资决策需自行核验并承担风险</span>
       </footer>
 
@@ -708,9 +708,9 @@ function DashboardHeader({
     servedFromCache ? "CACHE" : fellBack ? "FIXTURE" : "LIVE"
   }`;
   return (
-    <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
+    <header className="flex flex-col gap-3 border-b border-material-hairline pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[9px] font-semibold text-primary">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-caption font-semibold text-primary">
 
           <span className="flex items-center gap-1.5">
             <span
@@ -726,7 +726,7 @@ function DashboardHeader({
           <span className="text-foreground-subtle">/</span>
           <Link
             to="#today-inbox"
-            className="inline-flex items-center gap-1 rounded-sm border border-border/70 px-1.5 py-0.5 font-mono text-[9px] text-foreground-muted transition-colors hover:border-primary/45 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-material-hairline px-2 font-mono text-caption text-foreground-muted transition-standard hover:border-primary/45 hover:text-primary"
             aria-label={`跳转至今日待办 · ${inboxCount} 项`}
           >
             <span
@@ -739,14 +739,14 @@ function DashboardHeader({
           </Link>
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">市场研究台</h1>
-          <p className="text-[11px] text-foreground-muted sm:text-xs">
+          <h1 className="text-title2 font-semibold tracking-[-0.02em] sm:text-title1">市场研究台</h1>
+          <p className="text-caption text-foreground-muted sm:text-footnote">
             排名、因子与买点轨迹同步联动
           </p>
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <div className="font-mono text-[9px] text-foreground-subtle sm:text-right">
+        <div className="font-mono text-caption text-foreground-subtle sm:text-right">
           <div>{latestRun ? "LAST SCAN" : "ENGINE READY"}</div>
           <div className="mt-0.5 text-foreground-muted">
             {latestRun
@@ -804,21 +804,21 @@ function TodayInboxPanel({
     <section
       id={id}
       aria-label="今日待办"
-      className="border border-border bg-background-elevated/35 scroll-mt-32"
+      className="panel-flat scroll-mt-32"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[8px] font-semibold text-primary">
+          <span className="font-mono text-caption font-semibold text-primary">
             TODAY INBOX
           </span>
-          <span className="text-xs font-medium">今日待办</span>
+          <span className="text-footnote font-medium">今日待办</span>
           {items.length > 0 && (
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {items.length} 项待复核
             </span>
           )}
         </div>
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {items.length > 0
             ? "严重度优先 · 点击直接跳到处理位置"
             : "按信号、持仓、数据与扫描状态自动汇总"}
@@ -831,13 +831,13 @@ function TodayInboxPanel({
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4">
-          <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+          <p className="text-caption leading-4 text-foreground-muted sm:text-footnote">
             {emptyHint?.text ?? "今天没有需要复核的待办"}
           </p>
           {emptyHint && (
             <Link
               to={emptyHint.route}
-              className="inline-flex h-8 shrink-0 items-center border border-primary/40 bg-primary/[0.1] px-3 text-[10px] font-medium text-primary hover:bg-primary/[0.16]"
+              className="inline-flex h-8 shrink-0 items-center border border-primary/40 bg-primary/[0.1] px-3 text-caption font-medium text-primary hover:bg-primary/[0.16]"
             >
               {emptyHint.route === "/watchlist" ? "去添加自选 →" : "去开扫描 →"}
             </Link>
@@ -856,11 +856,11 @@ function TodayInboxPanel({
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setExpanded((value) => !value)}
-                className="inline-flex items-center gap-1.5 text-[10px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[28px] items-center gap-1.5 text-caption font-medium text-primary hover:underline"
               >
                 <CaretDown
-                  size={12}
-                  className={cn("transition-transform", expanded && "rotate-180")}
+                  size={14}
+                  className={cn("transition-standard", expanded && "rotate-180")}
                 />
                 {expanded ? "收起" : `查看全部 ${items.length} 项`}
               </button>
@@ -886,16 +886,16 @@ function DailyBriefingPanel() {
     <section
       id="daily-briefing"
       aria-label="今日简报"
-      className="border border-border bg-background-elevated/35 scroll-mt-32"
+      className="panel-flat scroll-mt-32"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[8px] font-semibold text-primary">
+          <span className="font-mono text-caption font-semibold text-primary">
             DAILY BRIEFING
           </span>
-          <span className="text-xs font-medium">今日简报</span>
+          <span className="text-footnote font-medium">今日简报</span>
         </div>
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {latest
             ? `${latest.windowLabel} · ${latest.instrumentCount} 只标的 · 已推送到手机`
             : "按 Cron 调度自动生成并推送到手机"}
@@ -907,15 +907,15 @@ function DailyBriefingPanel() {
         </div>
       ) : !latest ? (
         <div className="px-3 py-3 sm:px-4">
-          <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+          <p className="text-caption leading-4 text-foreground-muted sm:text-footnote">
             还没有推送记录。在提醒中心配置 Bark 设备密钥与独立 Cron
             调度后，会按计划收到多模型共识简报。
           </p>
         </div>
       ) : (
         <div className="px-3 py-3 sm:px-4">
-          <div className="text-xs font-medium">{latest.title}</div>
-          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-[11px] leading-5 text-foreground-muted">
+          <div className="text-footnote font-medium">{latest.title}</div>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-caption leading-5 text-foreground-muted">
             {latest.body}
           </pre>
         </div>
@@ -940,28 +940,28 @@ function InboxRow({
         type="button"
         onClick={() => onOpen(item)}
         className={cn(
-          "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-l-2 px-3 py-2 text-left transition-colors hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.995] sm:px-4",
+          "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-l-2 px-3 py-2 text-left transition-standard hover:bg-accent/55 active:scale-[0.995] sm:px-4",
           severity.borderClassName,
         )}
       >
         <span className="min-w-0">
           <span className="flex items-center gap-2">
-            <Icon size={13} className={severity.textClassName} />
-            <span className="truncate text-xs font-semibold">{item.title}</span>
+            <Icon size={14} className={severity.textClassName} />
+            <span className="truncate text-footnote font-semibold">{item.title}</span>
           </span>
-          <span className="mt-0.5 block line-clamp-2 text-[10px] leading-4 text-foreground-muted">
+          <span className="mt-0.5 block line-clamp-2 text-caption leading-4 text-foreground-muted">
             {item.why}
           </span>
-          <span className="mt-0.5 block truncate font-mono text-[9px] text-foreground-subtle">
+          <span className="mt-0.5 block truncate font-mono text-caption text-foreground-subtle">
             {item.evidence}
           </span>
         </span>
-        <span className="mt-0.5 flex shrink-0 items-center gap-1.5 font-mono text-[9px] text-foreground-subtle">
+        <span className="mt-0.5 flex shrink-0 items-center gap-1.5 font-mono text-caption text-foreground-subtle">
           <span className={cn("h-1.5 w-1.5 rounded-full", severity.dotClassName)} />
           {severity.label}
           <ArrowUpRight
-            size={12}
-            className={cn("transition-colors", severity.textClassName)}
+            size={14}
+            className={cn("transition-standard", severity.textClassName)}
           />
         </span>
       </button>
@@ -1011,7 +1011,7 @@ function MetricStrip({
         hidden: {},
         visible: { transition: { staggerChildren: 0.06 } },
       }}
-      className="grid grid-cols-2 surface-inset lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
+      className="grid grid-cols-2 panel-flat lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
     >
       {items.map((item, index) => {
         const Icon = item.icon;
@@ -1032,7 +1032,7 @@ function MetricStrip({
             )}
           >
             <div className="flex items-center justify-between gap-3">
-              <GlossaryText text={item.label} className="text-[10px] text-foreground-muted sm:text-[11px]" />
+              <GlossaryText text={item.label} className="text-caption text-foreground-muted" />
               <Icon
                 size={14}
                 weight="duotone"
@@ -1040,10 +1040,10 @@ function MetricStrip({
                 aria-hidden
               />
             </div>
-            <div className="numeric mt-2 truncate text-xl font-semibold leading-none sm:text-2xl">
+            <div className="numeric mt-2 truncate text-title2 font-semibold leading-none sm:text-title1">
               {item.value}
             </div>
-            <div className="mt-1.5 truncate text-[9px] text-foreground-subtle sm:text-[10px]">
+            <div className="mt-1.5 truncate text-caption text-foreground-subtle">
               {item.detail}
             </div>
           </motion.div>
@@ -1100,18 +1100,18 @@ function ChartWorkspace({
       <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-primary/25 bg-primary/[0.08] text-primary">
-            <ChartLineUp size={19} weight="duotone" />
+            <ChartLineUp size={20} weight="duotone" />
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-sm font-semibold sm:text-base">
+              <h2 className="truncate text-body font-semibold sm:text-title3">
                 {recommendation.instrument.name}
               </h2>
-              <Badge variant="outline" className={cn("hidden text-[9px] sm:inline-flex", meta.className)}>
+              <Badge variant="outline" className={cn("hidden text-caption sm:inline-flex", meta.className)}>
                 {meta.label}
               </Badge>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[9px] text-foreground-subtle sm:text-[10px]">
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-caption text-foreground-subtle">
               <span>{recommendation.instrument.symbol}</span>
               <span>{recommendation.instrument.exchange}</span>
               <span>{recommendation.asOfDate}</span>
@@ -1129,14 +1129,14 @@ function ChartWorkspace({
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
           <div className="text-left sm:text-right">
-            <div className="font-mono text-base font-semibold sm:text-lg">
+            <div className="font-mono text-title3 font-semibold">
               {recommendation.price.toFixed(recommendation.price > 100 ? 2 : 3)}
             </div>
             <div
               className={cn(
-                "font-mono text-[10px]",
+                "font-mono text-caption",
                 positive ? "text-accent-emerald" : "text-accent-rose",
               )}
             >
@@ -1144,7 +1144,7 @@ function ChartWorkspace({
               {recommendation.dailyChangePct.toFixed(2)}%
             </div>
           </div>
-          <div className="flex items-center rounded-md border border-border bg-background p-0.5">
+          <div className="surface-inset flex items-center rounded-md border border-material-hairline p-0.5">
             {([7, 20, 30, 60, 120] as const).map((value) => (
               <button
                 key={value}
@@ -1152,7 +1152,7 @@ function ChartWorkspace({
                 onClick={() => onRangeChange(value)}
                 aria-pressed={range === value}
                 className={cn(
-                  "h-7 px-2.5 font-mono text-[9px] transition-colors active:scale-[0.97]",
+                  "h-7 px-2.5 font-mono text-caption transition-standard active:scale-[0.97]",
                   range === value
                     ? "bg-primary text-primary-foreground"
                     : "text-foreground-muted hover:text-foreground",
@@ -1167,7 +1167,7 @@ function ChartWorkspace({
             onClick={onExpand}
             aria-label="全屏查看 K 线"
             title="展开 K 线研究"
-            className="grid h-8 w-8 place-items-center text-foreground-subtle transition-colors hover:bg-accent hover:text-foreground active:scale-[0.96]"
+            className="grid h-8 w-8 place-items-center text-foreground-subtle transition-standard hover:bg-accent hover:text-foreground active:scale-[0.96]"
           >
             <ArrowsOut size={16} />
           </button>
@@ -1189,7 +1189,7 @@ function ChartWorkspace({
           className="[&_.chart-canvas]:max-sm:!h-[320px]"
         />
       ) : (
-        <div className="grid h-[320px] place-items-center text-xs text-foreground-muted sm:h-[520px]">
+        <div className="grid h-[320px] place-items-center text-footnote text-foreground-muted sm:h-[520px]">
           暂无可用日线行情
         </div>
       )}
@@ -1197,11 +1197,11 @@ function ChartWorkspace({
       <div className="grid border-t border-border lg:grid-cols-[minmax(0,1fr)_210px]">
         <div className="min-w-0 px-3 py-3 sm:px-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[11px] font-semibold">
-              <Crosshair size={14} className="text-primary" />
+            <div className="flex items-center gap-2 text-caption font-semibold">
+              <Crosshair size={16} className="text-primary" />
               动态买卖点轨迹
             </div>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {markers.length + sellMarkers.length} SIGNALS
             </span>
           </div>
@@ -1228,19 +1228,19 @@ function ChartWorkspace({
                       title={`定位到 ${marker.tradeDate} 的 K 线`}
                       onClick={() => chartRef.current?.focusDate(marker.tradeDate)}
                       className={cn(
-                        "min-w-[210px] flex-1 border-l-2 px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "min-w-[210px] flex-1 border-l-2 px-2.5 py-2 text-left transition-standard",
                         isSell
                           ? "border-accent-rose bg-accent-rose/[0.04] hover:bg-accent-rose/[0.09]"
                           : "border-accent-emerald bg-accent-emerald/[0.035] hover:bg-accent-emerald/[0.08]",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[9px] text-foreground-subtle">
+                        <span className="font-mono text-caption text-foreground-subtle">
                           {marker.tradeDate}
                         </span>
                         <span
                           className={cn(
-                            "text-[9px] font-medium",
+                            "text-caption font-medium",
                             isSell ? "text-accent-rose" : "text-accent-emerald",
                           )}
                         >
@@ -1248,7 +1248,7 @@ function ChartWorkspace({
                           {marker.label}
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-[10px] text-foreground-muted">
+                      <p className="mt-1 truncate text-caption text-foreground-muted">
                         {marker.detail}
                       </p>
                     </button>
@@ -1256,18 +1256,18 @@ function ChartWorkspace({
                 })}
             </div>
           ) : (
-            <p className="mt-2 text-[10px] leading-4 text-foreground-muted">
+            <p className="mt-2 text-caption leading-4 text-foreground-muted">
               当前窗口未出现满足趋势突破、回踩确认或破位规则的历史节点。
             </p>
           )}
         </div>
         <div className="flex items-center justify-between border-t border-border px-4 py-3 lg:block lg:border-l lg:border-t-0">
-          <div className="text-[10px] text-foreground-muted">综合评分</div>
-          <div className="font-mono text-2xl font-semibold text-primary lg:mt-1">
+          <div className="text-caption text-foreground-muted">综合评分</div>
+          <div className="font-mono text-title1 font-semibold text-primary lg:mt-1">
             {recommendation.score}
-            <span className="ml-1 text-[10px] font-normal text-foreground-subtle">/ 100</span>
+            <span className="ml-1 text-caption font-normal text-foreground-subtle">/ 100</span>
           </div>
-          <div className="hidden text-[9px] text-foreground-subtle lg:mt-1 lg:block">
+          <div className="hidden text-caption text-foreground-subtle lg:mt-1 lg:block">
             <GlossaryText text="趋势、动量、风险加权" />
           </div>
         </div>
@@ -1289,10 +1289,10 @@ function RecommendationQueue({
     <aside className="min-w-0 overflow-hidden panel">
       <div className="flex items-end justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
         <div>
-          <h2 className="text-sm font-semibold">信号排名</h2>
-          <p className="mt-0.5 text-[10px] text-foreground-muted">选择标的联动 K 线与因子</p>
+          <h2 className="text-body font-semibold">信号排名</h2>
+          <p className="mt-0.5 text-caption text-foreground-muted">选择标的联动 K 线与因子</p>
         </div>
-        <span className="font-mono text-[9px] text-foreground-subtle">
+        <span className="font-mono text-caption text-foreground-subtle">
           {recommendations.length} ASSETS
         </span>
       </div>
@@ -1341,7 +1341,7 @@ function RecommendationRow({
       transition={{ type: "spring", stiffness: 130, damping: 20 }}
       onClick={onSelect}
       className={cn(
-        "group relative grid w-full grid-cols-[24px_minmax(0,1fr)_54px] items-center gap-2.5 px-3 py-3 text-left transition-colors hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.99] sm:px-4",
+        "group relative grid w-full grid-cols-[24px_minmax(0,1fr)_54px] items-center gap-2.5 px-3 py-3 text-left transition-standard hover:bg-accent/55 active:scale-[0.99] sm:px-4",
         selected && "bg-primary/[0.075]",
       )}
     >
@@ -1352,17 +1352,17 @@ function RecommendationRow({
           transition={{ type: "spring", stiffness: 220, damping: 24 }}
         />
       )}
-      <span className="font-mono text-[10px] text-foreground-subtle">
+      <span className="font-mono text-caption text-foreground-subtle">
         {String(index + 1).padStart(2, "0")}
       </span>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="truncate text-xs font-semibold sm:text-sm">
+          <span className="truncate text-footnote font-semibold sm:text-body">
             {recommendation.instrument.name}
           </span>
           <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotClassName)} />
         </div>
-        <div className="mt-1 flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-1 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span>{recommendation.instrument.symbol}</span>
           <span>{recommendation.instrument.kind === "fund" ? "基金" : "A 股"}</span>
           <span
@@ -1371,16 +1371,16 @@ function RecommendationRow({
               positive ? "text-accent-emerald" : "text-accent-rose",
             )}
           >
-            {positive ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
+            {positive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
             {Math.abs(recommendation.dailyChangePct).toFixed(2)}%
           </span>
         </div>
       </div>
       <div className="text-right">
-        <div className="font-mono text-lg font-semibold text-primary">
+        <div className="font-mono text-title3 font-semibold text-primary">
           {recommendation.score}
         </div>
-        <div className="mt-0.5 truncate text-[8px] text-foreground-subtle">
+        <div className="mt-0.5 truncate text-caption text-foreground-subtle">
           {meta.label}
         </div>
       </div>
@@ -1403,16 +1403,16 @@ function ResearchInspector({
     <section className="grid overflow-hidden panel md:grid-cols-2 xl:grid-cols-[1fr_0.92fr_0.92fr_0.78fr]">
       <div className="border-b border-border px-4 py-4 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-xs font-semibold">
-            <TrendUp size={15} className="text-primary" />
+          <h2 className="flex items-center gap-2 text-footnote font-semibold">
+            <TrendUp size={16} className="text-primary" />
             因子结构
           </h2>
-          <span className="font-mono text-[9px] text-foreground-subtle">WEIGHTED</span>
+          <span className="font-mono text-caption text-foreground-subtle">WEIGHTED</span>
         </div>
         <div className="mt-3 space-y-3">
           {recommendation.factors.map((factor) => (
             <div key={factor.key}>
-              <div className="flex items-center justify-between gap-3 text-[10px]">
+              <div className="flex items-center justify-between gap-3 text-caption">
                 <GlossaryText text={factor.label} className="text-foreground-muted" />
                 <span className="font-mono font-semibold">{factor.score}</span>
               </div>
@@ -1425,7 +1425,7 @@ function ResearchInspector({
                   className="h-full origin-left rounded-full bg-primary"
                 />
               </div>
-              <div className="mt-1 truncate font-mono text-[8px] text-foreground-subtle">
+              <div className="mt-1 truncate font-mono text-caption text-foreground-subtle">
                 <GlossaryText text={factor.detail} /> · 权重 {Math.round(factor.weight * 100)}%
               </div>
             </div>
@@ -1440,11 +1440,11 @@ function ResearchInspector({
         tone="positive"
       />
       <div className="border-t border-border px-4 py-4 lg:border-l lg:border-t-0">
-        <h2 className="flex items-center gap-2 text-xs font-semibold">
-          <ClockCountdown size={15} className="text-primary" />
+        <h2 className="flex items-center gap-2 text-footnote font-semibold">
+          <ClockCountdown size={16} className="text-primary" />
           研究快照
         </h2>
-        <dl className="mt-3 space-y-2 text-[10px]">
+        <dl className="mt-3 space-y-2 text-caption">
           <SnapshotRow label="行情日期" value={recommendation.asOfDate} />
           <SnapshotRow label="数据来源" value={recommendation.provider} />
           <SnapshotRow
@@ -1463,8 +1463,8 @@ function ResearchInspector({
           />
         </dl>
         <div className="mt-3 border-t border-border/70 pt-3">
-          <div className="text-[9px] font-semibold text-accent-amber">风险提示</div>
-          <p className="mt-1 line-clamp-3 text-[10px] leading-4 text-foreground-muted">
+          <div className="text-caption font-semibold text-accent-amber">风险提示</div>
+          <p className="mt-1 line-clamp-3 text-caption leading-4 text-foreground-muted">
             {recommendation.risks.join("；")}
           </p>
         </div>
@@ -1495,23 +1495,23 @@ function IntelligencePanel({
   return (
     <div className="border-b border-border px-4 py-4 md:border-l xl:border-l-0 xl:border-r">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-xs font-semibold">
-          <Brain size={15} weight="duotone" className="text-primary" />
+        <h2 className="flex items-center gap-2 text-footnote font-semibold">
+          <Brain size={16} weight="duotone" className="text-primary" />
           智能研判
         </h2>
-        <Badge variant="outline" className="text-[8px] text-primary">
+        <Badge variant="outline" className="text-caption text-primary">
           {intelligence.regimeLabel}
         </Badge>
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
         <div>
-          <div className="font-mono text-2xl font-semibold text-primary">
+          <div className="font-mono text-title1 font-semibold text-primary">
             {intelligence.confidence}
-            <span className="ml-1 text-[9px] font-normal text-foreground-subtle">/100</span>
+            <span className="ml-1 text-caption font-normal text-foreground-subtle">/100</span>
           </div>
-          <div className="mt-0.5 text-[9px] text-foreground-muted">{confidenceLabel}</div>
+          <div className="mt-0.5 text-caption text-foreground-muted">{confidenceLabel}</div>
         </div>
-        <div className="text-right font-mono text-[8px] text-foreground-subtle">
+        <div className="text-right font-mono text-caption text-foreground-subtle">
           <div>
             <GlossaryText text="因子一致性" /> {intelligence.factorConsensus}
           </div>
@@ -1529,11 +1529,11 @@ function IntelligencePanel({
           className="h-full origin-left rounded-full bg-primary"
         />
       </div>
-      <div className="mt-3 text-[10px] font-semibold">{intelligence.actionTitle}</div>
-      <p className="mt-1 line-clamp-2 text-[9px] leading-4 text-foreground-muted">
+      <div className="mt-3 text-caption font-semibold">{intelligence.actionTitle}</div>
+      <p className="mt-1 line-clamp-2 text-caption leading-4 text-foreground-muted">
         {intelligence.actionSummary}
       </p>
-      <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2 font-mono text-[8px] text-foreground-subtle">
+      <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2 font-mono text-caption text-foreground-subtle">
         <span>
           <GlossaryText text="支撑位" /> {intelligence.support}
         </span>
@@ -1556,10 +1556,10 @@ function ReasonColumn({
 }) {
   return (
     <div className="border-b border-border px-4 py-4 lg:border-b-0">
-      <h2 className="text-xs font-semibold">{title}</h2>
+      <h2 className="text-footnote font-semibold">{title}</h2>
       <ul className="mt-3 space-y-2">
         {items.map((item) => (
-          <li key={item} className="flex gap-2 text-[10px] leading-4 text-foreground-muted">
+          <li key={item} className="flex gap-2 text-caption leading-4 text-foreground-muted">
             <span
               className={cn(
                 "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
@@ -1586,7 +1586,7 @@ function SnapshotRow({ label, value }: { label: string; value: string }) {
 function DashboardSkeleton() {
   return (
     <div aria-label="正在加载研究工作台" className="space-y-4">
-      <div className="grid grid-cols-2 border-y border-border lg:grid-cols-4">
+      <div className="panel-flat grid grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <div key={index} className="h-20 border-l border-border p-3 first:border-l-0 sm:h-24 sm:p-4">
             <div className="h-2.5 w-16 rounded bg-muted shimmer" />
@@ -1604,11 +1604,11 @@ function DashboardSkeleton() {
 
 function DashboardError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="grid min-h-72 place-items-center border border-accent-rose/30 bg-accent-rose/[0.04] p-6 text-center">
+    <div className="grid min-h-72 place-items-center rounded-lg border border-accent-rose/30 bg-accent-rose/[0.04] p-6 text-center">
       <div className="max-w-md">
-        <Warning size={28} weight="duotone" className="mx-auto text-accent-rose" />
-        <h2 className="mt-3 text-base font-semibold">扫描失败</h2>
-        <p className="mt-2 text-sm leading-6 text-foreground-muted">{message}</p>
+        <Warning size={20} weight="duotone" className="mx-auto text-accent-rose" />
+        <h2 className="mt-3 text-title3 font-semibold">扫描失败</h2>
+        <p className="mt-2 text-body leading-6 text-foreground-muted">{message}</p>
         <Button variant="outline" className="mt-4" onClick={onRetry}>
           重新扫描
         </Button>
@@ -1619,11 +1619,11 @@ function DashboardError({ message, onRetry }: { message: string; onRetry: () => 
 
 function DashboardEmpty() {
   return (
-    <div className="grid min-h-72 place-items-center border border-border p-6 text-center">
+    <div className="panel-flat grid min-h-72 place-items-center p-6 text-center">
       <div className="max-w-md">
-        <Tray size={28} className="mx-auto text-foreground-subtle" />
-        <h2 className="mt-3 text-base font-semibold">观察列表还是空的</h2>
-        <p className="mt-2 text-sm leading-6 text-foreground-muted">
+        <Tray size={20} className="mx-auto text-foreground-subtle" />
+        <h2 className="mt-3 text-title3 font-semibold">观察列表还是空的</h2>
+        <p className="mt-2 text-body leading-6 text-foreground-muted">
           添加股票或基金后，QuantSift 会在这里联动行情、评分、风险和扫描活动。
         </p>
       </div>

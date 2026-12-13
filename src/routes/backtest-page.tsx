@@ -141,12 +141,12 @@ export function BacktestPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             RESEARCH / BACKTEST ENGINE
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">回测研究</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               用历史日线验证研究信号的退出与成本边界
             </p>
           </div>
@@ -240,7 +240,7 @@ export function BacktestPage() {
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">回测参数</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 信号沿用研究引擎的因子判定
               </p>
             </div>
@@ -249,7 +249,7 @@ export function BacktestPage() {
 
           <div className="space-y-3 px-4 py-4">
             <label className="block">
-              <span className="text-[10px] font-medium">回测标的</span>
+              <span className="text-caption font-medium">回测标的</span>
               <select
                 value={selectedId}
                 onChange={(event) => setSelectedId(event.target.value)}
@@ -312,8 +312,8 @@ export function BacktestPage() {
 
             <label className="flex items-center justify-between gap-4 border-t border-border/70 pt-3">
               <span>
-                <span className="block text-[10px] font-medium">信号转弱退出</span>
-                <span className="mt-0.5 block text-[9px] text-foreground-subtle">
+                <span className="block text-caption font-medium">信号转弱退出</span>
+                <span className="mt-0.5 block text-caption text-foreground-subtle">
                   评分跌破观察线后次日开盘退出
                 </span>
               </span>
@@ -340,7 +340,7 @@ export function BacktestPage() {
               </button>
             </label>
 
-            <div className="rounded-md bg-muted/40 px-3 py-2.5 font-mono text-[9px] leading-4 text-foreground-subtle">
+            <div className="rounded-md bg-muted/40 px-3 py-2.5 font-mono text-caption leading-4 text-foreground-subtle">
               佣金 0.03%（最低 5 元）· 股票卖出印花税 0.05% · 数据长度不足时按现有窗口回测
             </div>
           </div>
@@ -351,14 +351,14 @@ export function BacktestPage() {
             <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold">权益曲线</h2>
-                <p className="mt-0.5 text-[10px] text-foreground-muted">
+                <p className="mt-0.5 text-caption text-foreground-muted">
                   {result
                     ? `${result.bars.length} 根日线 · ${result.points.length} 个结算日`
                     : "等待回测结果"}
                 </p>
               </div>
               {result && (
-                <Badge variant="outline" className="font-mono text-[9px]">
+                <Badge variant="outline" className="font-mono text-caption">
                   {result.instrument.symbol}
                 </Badge>
               )}
@@ -389,11 +389,11 @@ export function BacktestPage() {
             <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold">交易明细</h2>
-                <p className="mt-0.5 text-[10px] text-foreground-muted">
+                <p className="mt-0.5 text-caption text-foreground-muted">
                   每次买入与退出对应的日期、价格和原因
                 </p>
               </div>
-              <span className="font-mono text-[9px] text-foreground-subtle">
+              <span className="font-mono text-caption text-foreground-subtle">
                 {result?.trades.length ?? 0} TRADES
               </span>
             </div>
@@ -402,7 +402,7 @@ export function BacktestPage() {
                 <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left">
                   <thead>
-                    <tr className="sticky top-0 z-10 border-b border-border bg-muted/35 font-mono text-[8px] text-foreground-subtle">
+                    <tr className="sticky top-0 z-10 border-b border-border bg-muted/35 font-mono text-caption text-foreground-subtle">
                       <th className="px-4 py-2">#</th>
                       <th className="px-2 py-2">买入日期</th>
                       <th className="px-2 py-2 text-right">买入价</th>
@@ -419,27 +419,27 @@ export function BacktestPage() {
                       const positive = trade.netProfit >= 0;
                       return (
                         <tr key={`${trade.entryDate}-${index}`}>
-                          <td className="px-4 py-2.5 font-mono text-[9px] text-foreground-subtle">
+                          <td className="px-4 py-2.5 font-mono text-caption text-foreground-subtle">
                             {String(index + 1).padStart(2, "0")}
                           </td>
-                          <td className="px-2 py-2.5 font-mono text-[10px]">
+                          <td className="px-2 py-2.5 font-mono text-caption">
                             {trade.entryDate}
                           </td>
-                          <td className="px-2 py-2.5 text-right font-mono text-[10px]">
+                          <td className="px-2 py-2.5 text-right font-mono text-caption">
                             {trade.entryPrice.toFixed(3)}
                           </td>
-                          <td className="px-2 py-2.5 font-mono text-[10px]">
+                          <td className="px-2 py-2.5 font-mono text-caption">
                             {trade.exitDate}
                           </td>
-                          <td className="px-2 py-2.5 text-right font-mono text-[10px]">
+                          <td className="px-2 py-2.5 text-right font-mono text-caption">
                             {trade.exitPrice.toFixed(3)}
                           </td>
-                          <td className="px-2 py-2.5 text-right font-mono text-[10px]">
+                          <td className="px-2 py-2.5 text-right font-mono text-caption">
                             {trade.holdingDays} 日
                           </td>
                           <td
                             className={cn(
-                              "px-2 py-2.5 text-right font-mono text-[10px]",
+                              "px-2 py-2.5 text-right font-mono text-caption",
                               positive ? "text-accent-emerald" : "text-accent-rose",
                             )}
                           >
@@ -448,13 +448,13 @@ export function BacktestPage() {
                           </td>
                           <td
                             className={cn(
-                              "px-2 py-2.5 text-right font-mono text-[10px]",
+                              "px-2 py-2.5 text-right font-mono text-caption",
                               positive ? "text-accent-emerald" : "text-accent-rose",
                             )}
                           >
                             {formatPct(trade.returnPct)}
                           </td>
-                          <td className="px-4 py-2.5 text-[10px] text-foreground-muted">
+                          <td className="px-4 py-2.5 text-caption text-foreground-muted">
                             {EXIT_REASON_LABEL[trade.exitReason]}
                           </td>
                         </tr>
@@ -482,7 +482,7 @@ export function BacktestPage() {
         </div>
       </section>
 
-      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
+      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-caption leading-4 text-foreground-subtle sm:text-xs">
         <Wallet size={15} className="mt-0.5 shrink-0" />
         <span>回测仅用于研究信号的一致性验证，包含估算成本，不代表未来收益或交易建议。</span>
       </footer>
@@ -515,7 +515,7 @@ function BacktestMetric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="flex items-center justify-between gap-2 text-[9px] text-foreground-muted sm:text-[10px]">
+      <div className="flex items-center justify-between gap-2 text-caption text-foreground-muted">
         <span>
           <GlossaryText text={label} />
         </span>
@@ -532,7 +532,7 @@ function BacktestMetric({
         {value}
       </div>
       {detail && (
-        <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">
+        <div className="mt-0.5 truncate text-caption text-foreground-subtle">
           {detail}
         </div>
       )}
@@ -557,7 +557,7 @@ function NumberField({
 }) {
   return (
     <label>
-      <span className="text-[10px] font-medium">
+      <span className="text-caption font-medium">
         <GlossaryText text={label} />
       </span>
       <input
@@ -639,7 +639,7 @@ function EquityChart({ points }: { points: BacktestPoint[] }) {
           className="stroke-primary"
         />
       </svg>
-      <div className="flex shrink-0 items-center justify-between gap-2 font-mono text-[9px] text-foreground-subtle">
+      <div className="flex shrink-0 items-center justify-between gap-2 font-mono text-caption text-foreground-subtle">
         <span>{firstDate}</span>
         <span>初始 {formatMoney(initialEquity)}</span>
         <span>

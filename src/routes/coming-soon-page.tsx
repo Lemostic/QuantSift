@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Info } from "lucide-react";
+import { Info } from "@phosphor-icons/react";
 import { ModuleHeader } from "@/components/module/module-header";
 import { useAppStore } from "@/store/app-store";
 import { PAGE_CONTAINER_CLASS, paddingToStyle } from "@/lib/spacing";
@@ -18,7 +18,7 @@ export function ComingSoonPage({ moduleId }: ComingSoonPageProps) {
 
       {/* Not-yet-implemented notice */}
       <div className="flex items-start gap-2 rounded-md border border-dashed bg-muted/30 p-3 text-xs text-muted-foreground">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <Info size={16} className="mt-0.5 shrink-0" />
         <div className="space-y-1">
           <div className="font-medium text-foreground/80">该模块尚未实现</div>
           <div>
@@ -30,7 +30,7 @@ export function ComingSoonPage({ moduleId }: ComingSoonPageProps) {
               首页
             </Link>
             的状态徽章，或
-            <code className="mx-1 rounded bg-background px-1 py-0.5 text-[10px]">
+            <code className="mx-1 rounded bg-background px-1 py-0.5 text-caption">
               AGENTS.md
             </code>
             里的模块清单。

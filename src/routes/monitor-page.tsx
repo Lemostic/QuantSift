@@ -90,12 +90,12 @@ export function MonitorPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             AUTOMATION / PROACTIVE MONITOR
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">主动监控</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               每个交易日自动校验行情、判定买入候选并推送提醒
             </p>
           </div>
@@ -166,7 +166,7 @@ export function MonitorPage() {
           ) : (
             <table className="w-full min-w-[860px] border-collapse text-left">
               <thead>
-                <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
+                <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-caption uppercase tracking-wide text-foreground-subtle">
                   <th className="px-4 py-2.5 font-medium">基金</th>
                   <th className="px-4 py-2.5 font-medium">综合评分</th>
                   <th className="px-4 py-2.5 font-medium">当前信号</th>
@@ -285,11 +285,11 @@ function MonitorMetric({
 }) {
   return (
     <div className={cn("px-4 py-3", bordered && "lg:border-l lg:border-border/70")}>
-      <div className="font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
+      <div className="font-mono text-caption uppercase tracking-wide text-foreground-subtle">
         {label}
       </div>
       <div className="numeric mt-1.5 text-lg font-semibold leading-none text-foreground">{value}</div>
-      <div className="mt-1.5 text-[10px] text-foreground-muted">{detail}</div>
+      <div className="mt-1.5 text-caption text-foreground-muted">{detail}</div>
     </div>
   );
 }
@@ -308,7 +308,7 @@ function SortButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "h-7 border px-2.5 text-[10px] transition-colors",
+        "h-7 border px-2.5 text-caption transition-colors",
         active
           ? "border-primary/40 bg-primary/10 text-primary"
           : "border-border text-foreground-muted hover:text-foreground",
@@ -327,7 +327,7 @@ function SignalRow({ row }: { row: MonitorFundResult }) {
     <tr className="align-top text-xs">
       <td className="px-4 py-3">
         <div className="font-medium text-foreground">{row.name}</div>
-        <div className="mt-0.5 font-mono text-[10px] text-foreground-subtle">
+        <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
           {row.symbol}
         </div>
       </td>
@@ -335,26 +335,26 @@ function SignalRow({ row }: { row: MonitorFundResult }) {
       <td className="px-4 py-3">
         <span
           className={cn(
-            "inline-block border px-2 py-0.5 text-[10px]",
+            "inline-block border px-2 py-0.5 text-caption",
             SIGNAL_TONE[decision.signal],
           )}
         >
           {BUY_SIGNAL_LABELS[decision.signal]}
         </span>
       </td>
-      <td className="px-4 py-3 text-[11px] text-foreground-muted">
+      <td className="px-4 py-3 text-caption text-foreground-muted">
         <div>{trend?.detail ?? "—"}</div>
         <div className="mt-0.5">{momentum?.detail ?? "—"}</div>
       </td>
-      <td className="px-4 py-3 text-[11px] text-foreground-muted">
+      <td className="px-4 py-3 text-caption text-foreground-muted">
         {row.index.status === "ok"
           ? `${row.index.indexName ?? ""} · ${row.index.aboveMa20 ? "站上" : "跌破"} MA20`
           : "关联数据不足"}
       </td>
-      <td className="max-w-[220px] px-4 py-3 text-[11px] text-foreground-muted">
+      <td className="max-w-[220px] px-4 py-3 text-caption text-foreground-muted">
         {decision.risks[0] ?? "—"}
       </td>
-      <td className="px-4 py-3 font-mono text-[10px] text-foreground-subtle">
+      <td className="px-4 py-3 font-mono text-caption text-foreground-subtle">
         {decision.marketDate}
       </td>
     </tr>
@@ -393,7 +393,7 @@ function HistoryPanel({
       </div>
       {rows.length === 0 ? (
         <div className="ambient-halo grid min-h-[92px] place-items-center px-4 py-5 text-center">
-          <p className="text-[11px] text-foreground-subtle">{emptyText}</p>
+          <p className="text-caption text-foreground-subtle">{emptyText}</p>
         </div>
       ) : (
         <ul className="divide-y divide-border/60" data-scroll-region="list">
@@ -401,11 +401,11 @@ function HistoryPanel({
             <li key={row.key} className="px-4 py-2.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-xs text-foreground">{row.primary}</span>
-                <span className="font-mono text-[10px] text-foreground-subtle">
+                <span className="font-mono text-caption text-foreground-subtle">
                   {row.at ? new Date(row.at).toLocaleString("zh-CN") : ""}
                 </span>
               </div>
-              <div className="mt-0.5 text-[11px] text-foreground-muted">
+              <div className="mt-0.5 text-caption text-foreground-muted">
                 {row.secondary}
               </div>
             </li>
@@ -425,7 +425,7 @@ function MonitorSetting({
 }) {
   return (
     <label className="block">
-      <span className="font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
+      <span className="font-mono text-caption uppercase tracking-wide text-foreground-subtle">
         {label}
       </span>
       <span className="mt-1 block">{children}</span>

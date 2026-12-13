@@ -193,7 +193,7 @@ export function CommandPalette() {
               <Eraser size={14} />
             </button>
           )}
-          <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
+          <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-caption text-foreground-subtle">
             ESC
           </kbd>
         </div>
@@ -204,7 +204,7 @@ export function CommandPalette() {
               <div>
                 <MagnifyingGlass size={22} className="mx-auto text-foreground-subtle" />
                 <p className="mt-2 text-xs font-medium">没有匹配的工作区</p>
-                <p className="mt-1 text-[10px] text-foreground-muted">
+                <p className="mt-1 text-caption text-foreground-muted">
                   尝试搜索“持仓”“K线”或“提醒”
                 </p>
               </div>
@@ -245,11 +245,11 @@ export function CommandPalette() {
                     </span>
                     <span className="relative min-w-0">
                       <span className="block truncate text-xs font-medium">{command.name}</span>
-                      <span className="mt-0.5 block truncate text-[10px] text-foreground-muted">
+                      <span className="mt-0.5 block truncate text-caption text-foreground-muted">
                         {command.description}
                       </span>
                     </span>
-                    <span className="relative font-mono text-[9px] text-foreground-subtle">
+                    <span className="relative font-mono text-caption text-foreground-subtle">
                       {command.path ?? "动作"}
                     </span>
                   </motion.button>
@@ -260,13 +260,13 @@ export function CommandPalette() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-border bg-muted/25 px-4 py-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-foreground-subtle">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-caption text-foreground-subtle">
             <ShortcutHint keys={["⌘/Ctrl", "K"]} label="打开" />
             <ShortcutHint keys={["↑", "↓"]} label="选择" />
             <ShortcutHint keys={["Enter"]} label="运行" separator={false} />
             <ShortcutHint keys={["Esc"]} label="关闭" separator={false} />
           </div>
-          <span className="font-mono text-[9px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {routeCommands.length} 个页面 · {actionCommands.length} 个动作
           </span>
         </div>

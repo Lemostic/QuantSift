@@ -127,18 +127,18 @@ export function IntelligencePage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             AI / ANALYSIS WORKBENCH
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">智能分析</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               多模型并行研判 · 网络研究 · 随机因子 · 会话留存
             </p>
             <div className="mt-1 flex items-center gap-1.5">
               <Badge
                 variant="outline"
-                className="gap-1 font-mono text-[9px] text-primary"
+                className="gap-1 font-mono text-caption text-primary"
                 title="提示词模板自迭代版本：每次分析后按反馈自动优化模板参数"
               >
                 <Sparkle size={11} className="text-primary" />
@@ -147,7 +147,7 @@ export function IntelligencePage() {
               {beginnerMode && (
                 <Badge
                   variant="outline"
-                  className="gap-1 font-mono text-[9px] text-accent-emerald"
+                  className="gap-1 font-mono text-caption text-accent-emerald"
                   title="AI 将使用短句、口语化解释和明确的操作方向"
                 >
                   新手模式
@@ -155,7 +155,7 @@ export function IntelligencePage() {
               )}
               <Badge
                 variant="outline"
-                className="hidden font-mono text-[9px] text-foreground-muted sm:inline-flex"
+                className="hidden font-mono text-caption text-foreground-muted sm:inline-flex"
                 title="当前模板可调参数（严格度 / 风险关注 / 校准权重 / 篇幅）"
               >
                 严格 {templateState.params.strictness} · 风险 {templateState.params.riskFocus} · 校准{" "}
@@ -165,7 +165,7 @@ export function IntelligencePage() {
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="font-mono text-[9px] text-foreground-subtle sm:text-right">
+          <div className="font-mono text-caption text-foreground-subtle sm:text-right">
             <div>SCHEDULE {schedule.enabled ? "ON" : "OFF"}</div>
             <div className="mt-0.5 text-foreground-muted">{scheduleLabel}</div>
           </div>
@@ -192,12 +192,12 @@ export function IntelligencePage() {
               weight="fill"
               className="mt-0.5 shrink-0 text-accent-amber sm:mt-0"
             />
-            <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+            <p className="text-caption leading-4 text-foreground-muted sm:text-xs">
               尚未启用任何 AI 模型（含密钥）。请到“偏好设置 → AI 分析模型”配置；
               未配置时分析将只生成基础因子快照，无法给出模型结论。
             </p>
           </div>
-          <Badge variant="outline" className="hidden shrink-0 font-mono text-[9px] sm:inline-flex">
+          <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
             NO MODEL
           </Badge>
         </div>
@@ -211,7 +211,7 @@ export function IntelligencePage() {
               weight="fill"
               className="mt-0.5 shrink-0 text-accent-amber sm:mt-0"
             />
-            <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+            <p className="text-caption leading-4 text-foreground-muted sm:text-xs">
               没有标的参与智能分析。到“我的观察列表”为标的点亮 ✦ 图标即可加入
               定时 AI 推荐扫描。
             </p>
@@ -222,7 +222,7 @@ export function IntelligencePage() {
       {center.error && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-rose" />
-          <p className="text-[11px] leading-4 text-foreground-muted">{center.error}</p>
+          <p className="text-caption leading-4 text-foreground-muted">{center.error}</p>
         </div>
       )}
 
@@ -244,7 +244,7 @@ export function IntelligencePage() {
           <aside className="min-w-0 overflow-hidden panel">
             <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
               <h2 className="text-sm font-semibold">分析会话</h2>
-              <span className="font-mono text-[9px] text-foreground-subtle">
+              <span className="font-mono text-caption text-foreground-subtle">
                 {visible.length} SESSIONS
               </span>
             </div>
@@ -256,7 +256,7 @@ export function IntelligencePage() {
                   aria-pressed={dimension === item.id}
                   onClick={() => setDimension(item.id)}
                   className={cn(
-                    "flex-1 py-2 text-[10px] font-medium transition-colors",
+                    "flex-1 py-2 text-caption font-medium transition-colors",
                     dimension === item.id
                       ? "bg-primary/[0.08] text-primary"
                       : "text-foreground-muted hover:text-foreground",
@@ -323,11 +323,11 @@ function SessionRow({
         <span className="truncate text-xs font-semibold">
           {session.instrumentName}
         </span>
-        <Badge variant="outline" className={cn("shrink-0 text-[8px]", meta.className)}>
+        <Badge variant="outline" className={cn("shrink-0 text-caption", meta.className)}>
           {meta.label}
         </Badge>
       </div>
-      <div className="mt-1 flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+      <div className="mt-1 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
         <span>{session.asOfDate}</span>
         <span>{session.trigger === "scheduled" ? "定时" : "手动"}</span>
         <span>置信 {session.advice.confidence}</span>
@@ -355,17 +355,17 @@ function SessionDetail({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">{session.instrumentName}</h2>
-            <Badge variant="outline" className={cn("text-[9px]", meta.className)}>
+            <Badge variant="outline" className={cn("text-caption", meta.className)}>
               {meta.label} · {session.advice.confidence}/100
             </Badge>
           </div>
-          <div className="mt-1 font-mono text-[9px] text-foreground-subtle">
+          <div className="mt-1 font-mono text-caption text-foreground-subtle">
             {session.instrumentId} · {session.asOfDate} · 现价{" "}
             {session.priceAtAnalysis.toFixed(session.priceAtAnalysis > 100 ? 2 : 3)} ·
             基础分 {session.baseScore}
           </div>
         </div>
-        <div className="font-mono text-[9px] text-foreground-subtle">
+        <div className="font-mono text-caption text-foreground-subtle">
           种子 {session.seed}
         </div>
       </div>
@@ -378,11 +378,11 @@ function SessionDetail({
             <CompositeReportView session={session} />
           ) : (
             <div className="rounded-md border border-border/70 bg-background/40 p-3">
-              <div className="flex items-center gap-2 text-[10px] font-semibold">
+              <div className="flex items-center gap-2 text-caption font-semibold">
                 <Sparkle size={13} className="text-primary" />
                 结论摘要
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-[11px] leading-5 text-foreground-muted">
+              <p className="mt-1.5 whitespace-pre-wrap text-caption leading-5 text-foreground-muted">
                 {session.advice.summary}
               </p>
             </div>
@@ -402,7 +402,7 @@ function SessionDetail({
           )}
 
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold">
+            <div className="flex items-center gap-2 text-caption font-semibold">
               <Robot size={13} className="text-primary" />
               模型结论（{session.providers.length}）
             </div>
@@ -414,7 +414,7 @@ function SessionDetail({
           </div>
 
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold">
+            <div className="flex items-center gap-2 text-caption font-semibold">
               <FileMagnifyingGlass size={13} className="text-primary" />
               网络研究简报（{session.research.length}）
             </div>
@@ -426,28 +426,28 @@ function SessionDetail({
                     className="rounded-md border border-border/60 bg-background/30 px-3 py-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[10px] font-medium">
+                      <span className="truncate text-caption font-medium">
                         {brief.title}
                       </span>
-                      <span className="shrink-0 font-mono text-[8px] text-foreground-subtle">
+                      <span className="shrink-0 font-mono text-caption text-foreground-subtle">
                         {brief.source}
                       </span>
                     </div>
-                    <p className="mt-1 text-[10px] leading-4 text-foreground-muted">
+                    <p className="mt-1 text-caption leading-4 text-foreground-muted">
                       {brief.snippet}
                     </p>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-1.5 text-[10px] text-foreground-subtle">
+              <p className="mt-1.5 text-caption text-foreground-subtle">
                 本次未获取到网络简报。
               </p>
             )}
           </div>
 
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold">
+            <div className="flex items-center gap-2 text-caption font-semibold">
               <Clock size={13} className="text-primary" />
               <GlossaryText text="随机因子" />（种子 {session.seed}）
             </div>
@@ -456,7 +456,7 @@ function SessionDetail({
                 session.factorVariation.map((entry) => (
                   <span
                     key={entry.tagId}
-                    className="rounded-full border border-border/60 bg-background/40 px-2 py-0.5 text-[9px] text-foreground-muted"
+                    className="rounded-full border border-border/60 bg-background/40 px-2 py-0.5 text-caption text-foreground-muted"
                   >
                     {entry.label} · {entry.emphasis}
                     {entry.direction === "positive"
@@ -467,7 +467,7 @@ function SessionDetail({
                   </span>
                 ))
               ) : (
-                <span className="text-[10px] text-foreground-subtle">未启用</span>
+                <span className="text-caption text-foreground-subtle">未启用</span>
               )}
             </div>
           </div>
@@ -478,7 +478,7 @@ function SessionDetail({
         {/* 右侧会话内容：lg 下绝对定位于面板右侧并撑满剩余高度，
             消息超出时滚动；移动端回到自然流。 */}
         <div className="flex min-h-0 w-full flex-col lg:absolute lg:inset-y-4 lg:right-4 lg:w-[300px]">
-          <div className="flex shrink-0 items-center gap-2 text-[10px] font-semibold">
+          <div className="flex shrink-0 items-center gap-2 text-caption font-semibold">
             <Brain size={13} className="text-primary" />
             会话内容
           </div>
@@ -494,7 +494,7 @@ function SessionDetail({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[9px] font-semibold text-foreground-subtle">
+                  <span className="text-caption font-semibold text-foreground-subtle">
                     {message.role === "user"
                       ? "分析请求"
                       : message.providerId
@@ -502,7 +502,7 @@ function SessionDetail({
                         : "系统"}
                   </span>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-[10px] leading-4 text-foreground-muted">
+                <p className="mt-1 whitespace-pre-wrap text-caption leading-4 text-foreground-muted">
                   {message.content}
                 </p>
               </div>
@@ -526,15 +526,15 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
       {/* 明确结论 */}
       <div className="rounded-md border border-primary/25 bg-primary/[0.06] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[10px] font-semibold">
+          <div className="flex items-center gap-2 text-caption font-semibold">
             <Sparkle size={13} className="text-primary" />
             组合分析结论
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className={cn("text-[9px]", meta.className)}>
+            <Badge variant="outline" className={cn("text-caption", meta.className)}>
               {meta.label} · 置信度 {report.confidence}/100
             </Badge>
-            <span className="font-mono text-[8px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {okCount}/{session.providers.length} 模型有效
             </span>
           </div>
@@ -544,7 +544,7 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
 
       {/* 为什么：核心依据 */}
       <div>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Robot size={13} className="text-primary" />
           为什么（核心依据）
         </div>
@@ -552,7 +552,7 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
           {report.rationale.map((point, index) => (
             <li
               key={index}
-              className="flex gap-2 text-[10px] leading-4 text-foreground-muted"
+              className="flex gap-2 text-caption leading-4 text-foreground-muted"
             >
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
               <GlossaryText text={point} />
@@ -563,7 +563,7 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
 
       {/* 模型分歧 */}
       <div>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Brain size={13} className="text-primary" />
           模型分歧
         </div>
@@ -574,7 +574,7 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
             <span
               key={signal}
               className={cn(
-                "rounded-full border px-2 py-0.5 font-mono text-[9px]",
+                "rounded-full border px-2 py-0.5 font-mono text-caption",
                 count > 0 ? "border-border/70 text-foreground-muted" : "opacity-30",
               )}
             >
@@ -582,14 +582,14 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
             </span>
           ))}
         </div>
-        <p className="mt-1.5 text-[10px] leading-4 text-foreground-muted">
+        <p className="mt-1.5 text-caption leading-4 text-foreground-muted">
           {report.disagreement}
         </p>
       </div>
 
       {/* 风险提示 */}
       <div>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Warning size={13} className="text-primary" />
           风险提示
         </div>
@@ -597,7 +597,7 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
           {report.risks.map((risk, index) => (
             <li
               key={index}
-              className="flex gap-2 text-[10px] leading-4 text-foreground-muted"
+              className="flex gap-2 text-caption leading-4 text-foreground-muted"
             >
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent-amber" />
               <GlossaryText text={risk} />
@@ -608,11 +608,11 @@ function CompositeReportView({ session }: { session: AnalysisSession }) {
 
       {/* 操作建议 */}
       <div className="rounded-md border border-accent-amber/25 bg-accent-amber/[0.04] px-3 py-2.5">
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Lightning size={13} className="text-accent-amber" />
           操作建议（研究层面）
         </div>
-        <p className="mt-1 text-[11px] leading-5 text-foreground-muted">
+        <p className="mt-1 text-caption leading-5 text-foreground-muted">
           {report.action}
         </p>
       </div>
@@ -624,10 +624,10 @@ function ProviderCard({ outcome }: { outcome: ProviderOutcome }) {  if (outcome.
     return (
       <div className="rounded-md border border-accent-rose/30 bg-accent-rose/[0.04] px-3 py-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold">{outcome.label}</span>
-          <span className="font-mono text-[8px] text-accent-rose">ERROR</span>
+          <span className="text-caption font-semibold">{outcome.label}</span>
+          <span className="font-mono text-caption text-accent-rose">ERROR</span>
         </div>
-        <p className="mt-1 text-[10px] text-foreground-muted">{outcome.error}</p>
+        <p className="mt-1 text-caption text-foreground-muted">{outcome.error}</p>
       </div>
     );
   }
@@ -635,23 +635,23 @@ function ProviderCard({ outcome }: { outcome: ProviderOutcome }) {  if (outcome.
   return (
     <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-semibold">
+        <span className="truncate text-caption font-semibold">
           {outcome.label}
-          <span className="ml-1.5 font-mono text-[8px] font-normal text-foreground-subtle">
+          <span className="ml-1.5 font-mono text-caption font-normal text-foreground-subtle">
             {outcome.model}
           </span>
         </span>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="font-mono text-[8px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             置信 {outcome.confidence}
           </span>
-          <Badge variant="outline" className={cn("text-[8px]", meta.className)}>
+          <Badge variant="outline" className={cn("text-caption", meta.className)}>
             {meta.label}
           </Badge>
         </div>
       </div>
       {outcome.summary && (
-        <p className="mt-1 whitespace-pre-wrap text-[10px] leading-4 text-foreground-muted">
+        <p className="mt-1 whitespace-pre-wrap text-caption leading-4 text-foreground-muted">
           {outcome.summary}
         </p>
       )}
@@ -679,11 +679,11 @@ function MarketContextPanel({ context }: { context: MarketContext }) {
   return (
     <div className="rounded-md border border-border/60 bg-background/30 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <GlobeHemisphereWest size={13} className="text-primary" />
           市场环境校准
         </div>
-        <div className="flex items-center gap-2 font-mono text-[8px] text-foreground-subtle">
+        <div className="flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span>{context.asOfDate}</span>
           <span>·</span>
           <span>
@@ -691,12 +691,12 @@ function MarketContextPanel({ context }: { context: MarketContext }) {
           </span>
         </div>
       </div>
-      <p className="mt-2 text-[10px] leading-4 text-foreground-muted">{context.summary}</p>
+      <p className="mt-2 text-caption leading-4 text-foreground-muted">{context.summary}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <span className={cn("rounded-full border border-border/60 px-2 py-0.5 text-[9px]", global.className)}>
+        <span className={cn("rounded-full border border-border/60 px-2 py-0.5 text-caption", global.className)}>
           全球 {global.label}
         </span>
-        <span className={cn("rounded-full border border-border/60 px-2 py-0.5 text-[9px]", domestic.className)}>
+        <span className={cn("rounded-full border border-border/60 px-2 py-0.5 text-caption", domestic.className)}>
           国内 {domestic.label}
         </span>
       </div>
@@ -704,7 +704,7 @@ function MarketContextPanel({ context }: { context: MarketContext }) {
         {context.indices.map((index) => (
           <div
             key={index.id}
-            className="flex items-center justify-between gap-2 rounded border border-border/40 bg-background/40 px-2 py-1 font-mono text-[9px]"
+            className="flex items-center justify-between gap-2 rounded border border-border/40 bg-background/40 px-2 py-1 font-mono text-caption"
           >
             <span className="truncate text-foreground-muted">
               {index.name}
@@ -732,11 +732,11 @@ function MemoryPanel({ sessions }: { sessions: AnalysisSession[] }) {
   if (sessions.length === 0) {
     return (
       <div>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Clock size={13} className="text-primary" />
           历史记忆
         </div>
-        <p className="mt-1.5 text-[10px] text-foreground-subtle">
+        <p className="mt-1.5 text-caption text-foreground-subtle">
           该标的前尚无更早的分析会话。
         </p>
       </div>
@@ -744,7 +744,7 @@ function MemoryPanel({ sessions }: { sessions: AnalysisSession[] }) {
   }
   return (
     <div>
-      <div className="flex items-center gap-2 text-[10px] font-semibold">
+      <div className="flex items-center gap-2 text-caption font-semibold">
         <Clock size={13} className="text-primary" />
         <GlossaryText text="历史记忆" />（同标的 {sessions.length} 条）
       </div>
@@ -756,13 +756,13 @@ function MemoryPanel({ sessions }: { sessions: AnalysisSession[] }) {
               key={session.id}
               className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-background/20 px-2.5 py-1.5"
             >
-              <span className="truncate font-mono text-[9px] text-foreground-subtle">
+              <span className="truncate font-mono text-caption text-foreground-subtle">
                 {session.asOfDate}
               </span>
-              <span className="truncate text-[9px] text-foreground-muted">
+              <span className="truncate text-caption text-foreground-muted">
                 {session.advice.summary.slice(0, 40)}
               </span>
-              <Badge variant="outline" className={cn("shrink-0 text-[8px]", meta.className)}>
+              <Badge variant="outline" className={cn("shrink-0 text-caption", meta.className)}>
                 {meta.label}
               </Badge>
             </div>

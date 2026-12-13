@@ -151,7 +151,7 @@ export function MarketChartDialog({
               <DialogTitle className="truncate text-base">
                 {instrument?.name ?? "K 线研究"}
               </DialogTitle>
-              <DialogDescription className="mt-1 font-mono text-[10px]">
+              <DialogDescription className="mt-1 font-mono text-caption">
                 {instrument?.symbol} · {instrument?.exchange} ·{" "}
                 {bars.length > 0 ? (
                   <span className="text-primary">{sourceLabel(bars.at(-1)?.provider)}</span>
@@ -176,7 +176,7 @@ export function MarketChartDialog({
               <Badge
                 variant="outline"
                 className={cn(
-                  "h-7 rounded-md font-mono text-[10px]",
+                  "h-7 rounded-md font-mono text-caption",
                   signalMeta[recommendation.signal].className,
                 )}
               >
@@ -191,7 +191,7 @@ export function MarketChartDialog({
                   onClick={() => setRange(value)}
                   aria-pressed={range === value}
                   className={cn(
-                    "h-7 rounded px-3 font-mono text-[10px] transition-colors active:scale-[0.98]",
+                    "h-7 rounded px-3 font-mono text-caption transition-colors active:scale-[0.98]",
                     range === value
                       ? "bg-primary text-primary-foreground"
                       : "text-foreground-muted hover:text-foreground",
@@ -245,7 +245,7 @@ export function MarketChartDialog({
                       <Crosshair size={15} className="text-primary" />
                       历史买点轨道
                     </h3>
-                    <span className="font-mono text-[9px] text-foreground-subtle">
+                    <span className="font-mono text-caption text-foreground-subtle">
                       {visibleMarkers.length} SIGNALS
                     </span>
                   </div>
@@ -260,17 +260,17 @@ export function MarketChartDialog({
                             type="button"
                             title={`定位到 ${marker.tradeDate} 的 K 线`}
                             onClick={() => chartRef.current?.focusDate(marker.tradeDate)}
-                            className="bg-background-elevated px-3 py-3 text-left transition-colors hover:bg-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="bg-background-elevated px-3 py-3 text-left transition-colors hover:bg-primary/[0.06]"
                           >
                             <div className="flex items-center justify-between gap-3">
-                              <span className="font-mono text-[10px] text-foreground-muted">
+                              <span className="font-mono text-caption text-foreground-muted">
                                 {marker.tradeDate}
                               </span>
-                              <span className="text-[10px] font-medium text-accent-emerald">
+                              <span className="text-caption font-medium text-accent-emerald">
                                 {marker.label}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-4 text-foreground-subtle">
+                            <p className="mt-1.5 text-caption leading-4 text-foreground-subtle">
                               {marker.detail}
                             </p>
                           </button>
@@ -294,26 +294,26 @@ export function MarketChartDialog({
                         <div>
                           <div className="font-mono text-2xl font-semibold text-primary">
                             {intelligence.confidence}
-                            <span className="ml-1 text-[9px] font-normal text-foreground-subtle">/100</span>
+                            <span className="ml-1 text-caption font-normal text-foreground-subtle">/100</span>
                           </div>
-                          <div className="mt-0.5 text-[9px] text-foreground-muted">
+                          <div className="mt-0.5 text-caption text-foreground-muted">
                             研究一致性 · {intelligence.regimeLabel}
                           </div>
                         </div>
-                        <div className="text-right font-mono text-[8px] text-foreground-subtle">
+                        <div className="text-right font-mono text-caption text-foreground-subtle">
                           <div>支撑 {intelligence.support}</div>
                           <div className="mt-1">压力 {intelligence.resistance}</div>
                         </div>
                       </div>
                       <div className="mt-3 border-l-2 border-primary bg-primary/[0.035] px-3 py-2">
-                        <div className="text-[10px] font-semibold">{intelligence.actionTitle}</div>
-                        <p className="mt-1 text-[9px] leading-4 text-foreground-muted">
+                        <div className="text-caption font-semibold">{intelligence.actionTitle}</div>
+                        <p className="mt-1 text-caption leading-4 text-foreground-muted">
                           {intelligence.actionSummary}
                         </p>
                       </div>
                       <div className="mt-3 space-y-1.5">
                         {intelligence.nextChecks.slice(0, 3).map((item) => (
-                          <div key={item} className="flex gap-2 text-[9px] leading-4 text-foreground-muted">
+                          <div key={item} className="flex gap-2 text-caption leading-4 text-foreground-muted">
                             <Crosshair size={11} className="mt-0.5 shrink-0 text-primary" />
                             {item}
                           </div>
@@ -333,13 +333,13 @@ export function MarketChartDialog({
                       {recommendation.reasons.map((reason) => (
                         <div
                           key={reason}
-                          className="flex gap-2 text-[11px] leading-4 text-foreground-muted"
+                          className="flex gap-2 text-caption leading-4 text-foreground-muted"
                         >
                           <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-emerald" />
                           {reason}
                         </div>
                       ))}
-                      <div className="mt-3 flex gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle">
+                      <div className="mt-3 flex gap-2 border-t border-border/70 pt-3 text-caption leading-4 text-foreground-subtle">
                         <Info size={13} className="mt-0.5 shrink-0 text-accent-amber" />
                         {intelligence?.uncertainties[0] ??
                           "买点由 MA5/MA20、近 10 日突破和回踩确认生成，仅用于历史研究。"}

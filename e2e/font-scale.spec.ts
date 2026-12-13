@@ -52,13 +52,13 @@ test("per-area font scale applies and persists across reloads", async ({
   expect(await scaleVar(page, "data")).toBe("1");
   expect(await scaleVar(page, "nav")).toBe("1");
 
-  // 表格与数据放大：预览表里的 10px 单元格变成 11.5px。
+  // 表格与数据放大：预览表里的 12px（text-footnote）单元格变成 13.8px。
   await page.getByRole("button", { name: "表格与数据：放大" }).click();
   expect(await scaleVar(page, "data")).toBe("1.15");
   const dataCell = await fontSizeOf(page, `${GROUP} table tbody td`);
-  expect(Math.abs(dataCell - 11.5)).toBeLessThan(0.05);
+  expect(Math.abs(dataCell - 13.8)).toBeLessThan(0.05);
 
-  // 导航与侧栏放大：展开后 12px 标签变成 15.6px（1.3 倍）。
+  // 导航与侧栏放大：展开后 12px（text-footnote）标签变成 15.6px（1.3 倍）。
   await page.getByRole("button", { name: "导航与侧栏：更大" }).click();
   expect(await scaleVar(page, "nav")).toBe("1.3");
   await page.getByRole("button", { name: "展开侧边栏" }).click();
@@ -76,14 +76,14 @@ test("per-area font scale applies and persists across reloads", async ({
   expect(await scaleVar(page, "data")).toBe("1.15");
   expect(await scaleVar(page, "nav")).toBe("1.3");
   const reloadedCell = await fontSizeOf(page, `${GROUP} table tbody td`);
-  expect(Math.abs(reloadedCell - 11.5)).toBeLessThan(0.05);
+  expect(Math.abs(reloadedCell - 13.8)).toBeLessThan(0.05);
 
   // 恢复默认：四区域回到 1 倍。
   await page.getByRole("button", { name: "恢复默认", exact: true }).click();
   expect(await scaleVar(page, "data")).toBe("1");
   expect(await scaleVar(page, "nav")).toBe("1");
   const restoredCell = await fontSizeOf(page, `${GROUP} table tbody td`);
-  expect(Math.abs(restoredCell - 10)).toBeLessThan(0.05);
+  expect(Math.abs(restoredCell - 12)).toBeLessThan(0.05);
 });
 
 test("body area scale leaves the data area untouched", async ({ page }) => {
@@ -93,7 +93,7 @@ test("body area scale leaves the data area untouched", async ({ page }) => {
   expect(await scaleVar(page, "body")).toBe("1.15");
   expect(await scaleVar(page, "data")).toBe("1");
 
-  // 数据区域保持 10px：分区之间互不干扰。
+  // 数据区域保持 12px：分区之间互不干扰。
   const dataCell = await fontSizeOf(page, `${GROUP} table tbody td`);
-  expect(Math.abs(dataCell - 10)).toBeLessThan(0.05);
+  expect(Math.abs(dataCell - 12)).toBeLessThan(0.05);
 });

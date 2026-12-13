@@ -54,7 +54,7 @@ export function ScenarioPage() {
       )}
     >
       <header className="border-b border-border/70 pb-4">
-        <div className="font-mono text-[9px] font-semibold text-primary">
+        <div className="font-mono text-caption font-semibold text-primary">
           1.0 / SCENARIO THEATER
         </div>
         <h1 className="mt-1 text-xl font-semibold">情景剧场</h1>
@@ -94,7 +94,7 @@ export function ScenarioPage() {
             {formatShockLabel(shock)}
           </span>
         </label>
-        <p className="mt-2 text-[10px] leading-4 text-foreground-muted">
+        <p className="mt-2 text-caption leading-4 text-foreground-muted">
           {shock === 0
             ? "当前未叠加额外冲击，比较四种预设路径。"
             : `所有路径同步叠加 ${formatShockLabel(shock)} 的额外冲击；正值=下跌，负值=上涨。`}
@@ -122,14 +122,14 @@ export function ScenarioPage() {
                   <div className="text-xs font-semibold">{branch.label}</div>
                   <span
                     className={cn(
-                      "rounded-sm border px-1.5 py-0.5 font-mono text-[9px]",
+                      "rounded-sm border px-1.5 py-0.5 font-mono text-caption",
                       RISK_CLASS[branch.result.riskLevel],
                     )}
                   >
                     风险 {RISK_LABEL[branch.result.riskLevel]}
                   </span>
                 </div>
-                <div className="mt-1 text-[10px] text-foreground-muted">
+                <div className="mt-1 text-caption text-foreground-muted">
                   {branch.assumption}
                 </div>
                 <div
@@ -140,7 +140,7 @@ export function ScenarioPage() {
                 >
                   {branch.result.totalImpact.toFixed(0)} 元
                 </div>
-                <div className="mt-1 font-mono text-[9px] text-foreground-subtle">
+                <div className="mt-1 font-mono text-caption text-foreground-subtle">
                   {impactLabel}
                 </div>
               </div>
@@ -148,13 +148,13 @@ export function ScenarioPage() {
           })}
         </div>
 
-        <div className="mt-4 border-l-2 border-primary px-3 text-[10px] leading-4 text-foreground-muted">
+        <div className="mt-4 border-l-2 border-primary px-3 text-caption leading-4 text-foreground-muted">
           情景剧场当前使用冻结的组合与行情输入；没有持仓时显示零损益。
           加入持仓后可比较组合路径与风险预算。
         </div>
       </section>
 
-      <footer className="text-[10px] text-foreground-subtle">
+      <footer className="text-caption text-foreground-subtle">
         情景模拟用于研究，不代表未来收益或交易指令。
       </footer>
     </div>

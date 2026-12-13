@@ -26,7 +26,7 @@ export function BarkConnectionFields({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="block">
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           Bark 服务器地址
         </span>
         <input
@@ -40,18 +40,18 @@ export function BarkConnectionFields({
           )}
         />
         {serverInvalid ? (
-          <span className="mt-1 block text-[10px] text-destructive">
+          <span className="mt-1 block text-caption text-destructive">
             服务器地址必须以 http:// 或 https:// 开头
           </span>
         ) : (
-          <span className="mt-1 block text-[10px] text-foreground-subtle">
+          <span className="mt-1 block text-caption text-foreground-subtle">
             官方服务填 {DEFAULT_BARK_SERVER}
           </span>
         )}
       </label>
 
       <label className="block">
-        <span className="text-[10px] text-foreground-subtle">设备密钥</span>
+        <span className="text-caption text-foreground-subtle">设备密钥</span>
         <div className="mt-1.5 flex items-center gap-1.5">
           <input
             aria-label="设备密钥"
@@ -76,7 +76,7 @@ export function BarkConnectionFields({
             )}
           </button>
         </div>
-        <span className="mt-1 block text-[10px] text-foreground-subtle">
+        <span className="mt-1 block text-caption text-foreground-subtle">
           从 Bark 推送地址的最后一段复制
         </span>
       </label>
@@ -88,11 +88,11 @@ export function BarkConnectionFields({
 export function BarkSetupHelp() {
   return (
     <div className="border-l-2 border-primary/60 bg-primary/[0.035] px-3 py-3">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+      <div className="flex items-center gap-1.5 text-caption font-semibold">
         <Info className="h-3.5 w-3.5 text-primary" weight="fill" />
         Bark 配置帮助
       </div>
-      <ol className="mt-2 list-decimal space-y-1 pl-4 text-[10px] leading-4 text-foreground-muted">
+      <ol className="mt-2 list-decimal space-y-1 pl-4 text-caption leading-4 text-foreground-muted">
         <li>在手机安装并打开 Bark，允许通知权限。</li>
         <li>
           Bark 首页会显示推送地址，例如{" "}
@@ -114,7 +114,7 @@ export function BarkSetupHelp() {
           <code className="font-mono text-foreground">/push</code> 或设备密钥。
         </li>
       </ol>
-      <p className="mt-2 text-[10px] leading-4 text-foreground-subtle">
+      <p className="mt-2 text-caption leading-4 text-foreground-subtle">
         密钥只保存在本机 localStorage，不会上传到 AI 模型，也不会进入仓库。
       </p>
     </div>

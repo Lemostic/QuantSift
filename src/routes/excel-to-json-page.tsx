@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import { FileSpreadsheet, Play, Save } from "lucide-react";
+import { FileXls, FloppyDisk, Play } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -97,7 +97,7 @@ export function ExcelToJsonPage() {
         <CardContent className="space-y-3">
           <div className="flex items-center gap-3">
             <Button onClick={pickFile} variant="outline">
-              <FileSpreadsheet className="h-4 w-4" />
+              <FileXls size={16} />
               选择 Excel
             </Button>
             {file && (
@@ -109,7 +109,7 @@ export function ExcelToJsonPage() {
               onClick={convert}
               disabled={!file || loading}
             >
-              <Play className="h-4 w-4" />
+              <Play size={16} />
               {loading ? "解析中…" : "开始解析"}
             </Button>
           </div>
@@ -132,7 +132,7 @@ export function ExcelToJsonPage() {
                 <CardDescription>{result.fileName}</CardDescription>
               </div>
               <Button onClick={exportJson} variant="outline" size="sm">
-                <Save className="h-4 w-4" />
+                <FloppyDisk size={16} />
                 导出当前 sheet
               </Button>
             </div>

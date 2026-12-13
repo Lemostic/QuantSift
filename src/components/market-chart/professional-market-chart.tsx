@@ -615,14 +615,14 @@ function IndicatorTooltip({
       >
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold text-foreground">
+            <span className="font-mono text-caption font-semibold text-foreground">
               {displayName ?? guide.displayName}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+            <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
               {guide.glossaryId}
             </span>
           </div>
-          <p className="text-[11px] leading-relaxed text-foreground">
+          <p className="text-caption leading-relaxed text-foreground">
             {guide.summary}
           </p>
           {reading && (
@@ -634,20 +634,20 @@ function IndicatorTooltip({
               )}
               style={toneStyle(toneForLevel(reading.level), direction)}
             >
-              <span className="font-mono text-[10px] uppercase tracking-wider">
+              <span className="font-mono text-caption uppercase tracking-wider">
                 当前值
               </span>
-              <span className="font-mono text-[11px] font-semibold">
+              <span className="font-mono text-caption font-semibold">
                 {currentValue}
               </span>
-              <span className="font-mono text-[10px]">{reading.label}</span>
+              <span className="font-mono text-caption">{reading.label}</span>
             </div>
           )}
           <div>
-            <div className="mb-1 font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+            <div className="mb-1 font-mono text-caption uppercase tracking-wider text-foreground-subtle">
               新手指引 · 重点关注
             </div>
-            <ul className="space-y-0.5 text-[11px] leading-snug text-foreground-muted">
+            <ul className="space-y-0.5 text-caption leading-snug text-foreground-muted">
               {guide.focusPoints.map((tip) => (
                 <li key={tip} className="flex items-start gap-1.5">
                   <span aria-hidden className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" />
@@ -656,7 +656,7 @@ function IndicatorTooltip({
               ))}
             </ul>
           </div>
-          <p className="border-t border-border/60 pt-1.5 font-mono text-[9px] text-foreground-subtle">
+          <p className="border-t border-border/60 pt-1.5 font-mono text-caption text-foreground-subtle">
             术语手册中查看完整定义 → /glossary?term={guide.glossaryId}
           </p>
         </div>
@@ -783,7 +783,7 @@ function ToolButton({
           onClick={onClick}
           disabled={disabled}
           className={cn(
-            "grid h-6 w-6 place-items-center rounded border transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+            "grid h-7 w-7 place-items-center rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-40",
             active
               ? "border-primary/45 bg-primary/[0.10] text-primary"
               : "border-border text-foreground-subtle hover:bg-accent hover:text-foreground",
@@ -792,7 +792,7 @@ function ToolButton({
           {children}
         </button>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-[11px]">
+      <TooltipContent side="bottom" className="text-caption">
         {hint}
       </TooltipContent>
     </Tooltip>
@@ -858,7 +858,7 @@ const ChartToolbar = memo(function ChartToolbar({
       {exportState !== "idle" && (
         <span
           className={cn(
-            "ml-1 font-mono text-[9px]",
+            "ml-1 font-mono text-caption",
             exportState === "done" ? "text-primary" : "text-accent-amber",
           )}
           role="status"
@@ -902,7 +902,7 @@ const RangeStatsRow = memo(function RangeStatsRow({
 
   return (
     <div
-      className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] leading-4 text-foreground-subtle"
+      className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-caption leading-4 text-foreground-subtle"
       data-testid="chart-range-stats"
     >
       <span className="text-foreground-muted">区间</span>
@@ -940,7 +940,7 @@ const RangeStatsRow = memo(function RangeStatsRow({
         aria-pressed={benchmarkEnabled}
         title={benchmarkEnabled ? "关闭沪深300同期对比" : "对比沪深300同期表现"}
         className={cn(
-          "h-5 shrink-0 rounded border px-1.5 text-[9px] transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          "h-7 shrink-0 rounded border px-1.5 text-caption transition-colors",
           benchmarkEnabled
             ? "border-primary/40 bg-primary/[0.08] text-primary"
             : "border-border text-foreground-subtle hover:text-foreground",
@@ -996,13 +996,13 @@ function CrossSignalGuide({
         style={{ backgroundColor: direction.upTint }}
       >
         <span
-          className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold"
+          className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold"
           style={{ color: direction.up }}
         >
           <ArrowUpRight size={13} weight="bold" aria-hidden />
           金叉 · 关注买入
         </span>
-        <p className="text-[10px] leading-4 text-foreground-muted">
+        <p className="text-caption leading-4 text-foreground-muted">
           MA5 上穿 MA20。等待收盘站稳并有成交量配合，再考虑分批观察。
         </p>
       </div>
@@ -1011,18 +1011,18 @@ function CrossSignalGuide({
         style={{ backgroundColor: direction.downTint }}
       >
         <span
-          className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold"
+          className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold"
           style={{ color: direction.down }}
         >
           <ArrowDownRight size={13} weight="bold" aria-hidden />
           死叉 · 关注卖出
         </span>
-        <p className="text-[10px] leading-4 text-foreground-muted">
+        <p className="text-caption leading-4 text-foreground-muted">
           MA5 下穿 MA20。检查支撑是否失守，再考虑减仓或退出。
         </p>
       </div>
       {latest && (
-        <div className="bg-background-elevated/65 px-3 py-1.5 text-[10px]">
+        <div className="bg-background-elevated/65 px-3 py-1.5 text-caption">
           <span style={{ color: latestColor }}>
             最近交叉：{latest.tradeDate} · {latest.title} · {latest.action}
           </span>
@@ -1126,7 +1126,7 @@ const ChartHeader = memo(function ChartHeader({
       : null;
 
   return (
-    <div className="border-b border-border/70 bg-background-elevated/75 px-3 py-2 font-mono text-[10px] leading-4 text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
+    <div className="border-b border-border/70 bg-background-elevated/75 px-3 py-2 font-mono text-caption leading-4 text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
       <div
         className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
         data-testid="chart-readout"
@@ -1140,7 +1140,7 @@ const ChartHeader = memo(function ChartHeader({
         </span>
         <span className="shrink-0">
           收{" "}
-          <strong className="text-[11px] font-semibold" style={{ color: tone }}>
+          <strong className="text-caption font-semibold" style={{ color: tone }}>
             {bar.close.toFixed(precision)}
           </strong>
         </span>
@@ -1201,7 +1201,7 @@ const ChartHeader = memo(function ChartHeader({
                 title={`${pane.title} · 点击${on ? "隐藏" : "显示"}`}
                 onClick={() => onTogglePane(key)}
                 className={cn(
-                  "h-5 rounded border px-1.5 text-[9px] transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-7 rounded border px-1.5 text-caption transition-colors",
                   on
                     ? "border-primary/40 bg-primary/[0.08] text-primary"
                     : "border-border text-foreground-subtle hover:text-foreground",
@@ -1947,7 +1947,7 @@ export const ProfessionalMarketChart = memo(
               exportState={exportState}
               autoFit={autoFit}
             />
-            <span className="hidden shrink-0 font-mono text-[9px] text-foreground-subtle sm:inline">
+            <span className="hidden shrink-0 font-mono text-caption text-foreground-subtle sm:inline">
               缩放与导出基于当前视口
             </span>
           </div>
@@ -1973,7 +1973,7 @@ export const ProfessionalMarketChart = memo(
               {paneLabels.map((label) => (
                 <span
                   key={label.id}
-                  className="absolute left-0 top-0 rounded-sm bg-background/70 px-1 font-mono text-[9px] leading-4 text-foreground-subtle"
+                  className="absolute left-0 top-0 rounded-sm bg-background/70 px-1 font-mono text-caption leading-4 text-foreground-subtle"
                   style={{ transform: `translate(${label.x}px, ${label.y}px)` }}
                 >
                   {label.text}

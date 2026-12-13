@@ -106,12 +106,12 @@ export function ScreenerPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             AUTOMATION / STOCK SCREENER
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">选股筛选</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               全 A 股 F10 + 量价因子，每日自动跑 / 手动跑
             </p>
           </div>
@@ -189,7 +189,7 @@ export function ScreenerPage() {
           >
             <div>
               <h2 className="text-sm font-semibold">阈值与权重</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 改动后再次「立即运行」即可生效；权重归一化自动完成
               </p>
             </div>
@@ -235,7 +235,7 @@ export function ScreenerPage() {
               />
             </ScheduleRow>
           </div>
-          <div className="flex items-start gap-2 border-t border-border bg-muted/25 px-4 py-3 text-[10px] leading-4 text-foreground-subtle">
+          <div className="flex items-start gap-2 border-t border-border bg-muted/25 px-4 py-3 text-caption leading-4 text-foreground-subtle">
             <CalendarBlank size={14} className="mt-0.5 shrink-0" />
             {screener.schedule.enabled
               ? `将在每个有效工作日 ${screener.schedule.time} 跑一次，关闭应用后不会后台执行。`
@@ -247,11 +247,11 @@ export function ScreenerPage() {
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">命中明细</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 按综合分降序 · 展开行查看完整因子与原因
               </p>
             </div>
-            <Badge variant="outline" className="font-mono text-[9px]">
+            <Badge variant="outline" className="font-mono text-caption">
               {matches.length} HITS
             </Badge>
           </div>
@@ -275,7 +275,7 @@ export function ScreenerPage() {
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">扫描历史</h2>
-            <p className="mt-0.5 text-[10px] text-foreground-muted">最近 20 次运行</p>
+            <p className="mt-0.5 text-caption text-foreground-muted">最近 20 次运行</p>
           </div>
           <ListBullets size={16} weight="duotone" className="text-primary" />
         </div>
@@ -318,7 +318,7 @@ function ResultsTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[920px] table-fixed text-xs">
-        <thead className="bg-muted/30 text-[10px] uppercase tracking-wider text-foreground-muted">
+        <thead className="bg-muted/30 text-caption uppercase tracking-wider text-foreground-muted">
           <tr>
             <th className="w-[88px] px-3 py-2 text-left">代码</th>
             <th className="px-3 py-2 text-left">名称</th>
@@ -372,11 +372,11 @@ function FragmentRow({
         )}
         onClick={onToggle}
       >
-        <td className="px-3 py-2 text-left font-mono text-[11px]">{inst.symbol}</td>
+        <td className="px-3 py-2 text-left font-mono text-caption">{inst.symbol}</td>
         <td className="px-3 py-2 text-left text-foreground">
           <span className="block truncate">{inst.name}</span>
           {inst.industry && (
-            <span className="block truncate text-[9px] text-foreground-subtle">{inst.industry}</span>
+            <span className="block truncate text-caption text-foreground-subtle">{inst.industry}</span>
           )}
         </td>
         <td className="px-3 py-2 text-right">{formatNumber(inst.price, 2)}</td>
@@ -395,7 +395,7 @@ function FragmentRow({
         <td className="px-3 py-2 text-left">
           <span
             className={cn(
-              "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium",
+              "inline-flex items-center rounded border px-1.5 py-0.5 text-caption font-medium",
               SIGNAL_CLASS[match.signal],
             )}
           >
@@ -405,21 +405,21 @@ function FragmentRow({
       </tr>
       {expanded && (
         <tr className="bg-muted/30">
-          <td colSpan={12} className="px-3 py-3 text-[11px]">
+          <td colSpan={12} className="px-3 py-3 text-caption">
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
               {match.factors.map((factor: ScreenerFactorScore) => (
                 <div key={factor.key} className="rounded border border-border/70 bg-background px-3 py-2">
-                  <div className="flex items-center justify-between text-[10px] uppercase text-foreground-muted">
+                  <div className="flex items-center justify-between text-caption uppercase text-foreground-muted">
                     <span>{factor.label}</span>
                     <span className="font-mono">{factor.score ?? "--"} / 100</span>
                   </div>
-                  <div className="mt-1 text-[11px] text-foreground">{factor.detail}</div>
+                  <div className="mt-1 text-caption text-foreground">{factor.detail}</div>
                 </div>
               ))}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <div className="text-[10px] uppercase text-foreground-muted">Reasons</div>
+                <div className="text-caption uppercase text-foreground-muted">Reasons</div>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {match.reasons.map((reason: string) => (
                     <li key={reason} className="text-foreground">{reason}</li>
@@ -428,7 +428,7 @@ function FragmentRow({
               </div>
               {match.risks.length > 0 && (
                 <div>
-                  <div className="text-[10px] uppercase text-accent-rose">Risks</div>
+                  <div className="text-caption uppercase text-accent-rose">Risks</div>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
                     {match.risks.map((risk: string) => (
                       <li key={risk} className="text-accent-rose">{risk}</li>
@@ -566,7 +566,7 @@ function ConfigPanel({
           value={config.weights.quality}
           onChange={(value) => setWeights({ quality: value })}
         />
-        <div className="col-span-2 mt-1 flex items-center gap-3 text-[10px]">
+        <div className="col-span-2 mt-1 flex items-center gap-3 text-caption">
           <span className="text-foreground-muted">排序：</span>
           <select
             value={config.sortBy}
@@ -611,7 +611,7 @@ function ConfigPanel({
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-md border border-border/70 bg-background/40 p-3">
-      <div className="text-[10px] font-semibold uppercase text-foreground-muted">{title}</div>
+      <div className="text-caption font-semibold uppercase text-foreground-muted">{title}</div>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">{children}</div>
     </div>
   );
@@ -631,7 +631,7 @@ function NumField({
   onChange: (value: number | null) => void;
 }) {
   return (
-    <label className={cn("flex items-center gap-2 text-[10px]", !inline && "flex-col items-start gap-1")}>
+    <label className={cn("flex items-center gap-2 text-caption", !inline && "flex-col items-start gap-1")}>
       <span className="text-foreground-muted">{label}</span>
       <div className={cn("flex items-center gap-1", inline && "ml-auto")}>
         <input
@@ -652,7 +652,7 @@ function NumField({
             inline ? "w-20" : "w-full",
           )}
         />
-        {suffix && <span className="font-mono text-[10px] text-foreground-subtle">{suffix}</span>}
+        {suffix && <span className="font-mono text-caption text-foreground-subtle">{suffix}</span>}
       </div>
     </label>
   );
@@ -668,7 +668,7 @@ function WeightField({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-[10px]">
+    <label className="flex items-center gap-2 text-caption">
       <span className="text-foreground-muted">{label}</span>
       <input
         type="range"
@@ -711,12 +711,12 @@ function Metric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="flex items-center gap-2 text-[9px] text-foreground-muted sm:text-[10px]">
+      <div className="flex items-center gap-2 text-caption text-foreground-muted">
         {active && <span className="h-1.5 w-1.5 rounded-full bg-primary pulse-ring" />}
         {label}
       </div>
       <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
-      <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
+      <div className="mt-0.5 truncate text-caption text-foreground-subtle">{detail}</div>
     </div>
   );
 }
@@ -734,7 +734,7 @@ function ScheduleRow({
     <div className="flex items-center justify-between gap-4 px-4 py-2.5">
       <div>
         <div className="text-xs font-medium">{title}</div>
-        <div className="mt-0.5 text-[10px] text-foreground-subtle">{description}</div>
+        <div className="mt-0.5 text-caption text-foreground-subtle">{description}</div>
       </div>
       {children}
     </div>
@@ -810,18 +810,18 @@ function ScreenerRunRow({ run, latest }: { run: ScreenerRun; latest: boolean }) 
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium">{meta.label}</span>
-          <Badge variant="outline" className="text-[8px]">
+          <Badge variant="outline" className="text-caption">
             {run.trigger === "scheduled" ? "定时" : "手动"}
           </Badge>
-          {latest && <span className="font-mono text-[8px] text-primary">LATEST</span>}
+          {latest && <span className="font-mono text-caption text-primary">LATEST</span>}
         </div>
-        <div className="mt-1 truncate text-[10px] text-foreground-muted">
+        <div className="mt-1 truncate text-caption text-foreground-muted">
           {run.status === "failed"
             ? run.error
             : `${run.universeCount} 标的 · ${run.matchCount} 命中 · ${run.asOfDate}`}
         </div>
       </div>
-      <time className="whitespace-nowrap font-mono text-[9px] text-foreground-subtle">
+      <time className="whitespace-nowrap font-mono text-caption text-foreground-subtle">
         {new Date(run.startedAt).toLocaleString("zh-CN", {
           month: "2-digit",
           day: "2-digit",

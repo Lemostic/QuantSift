@@ -114,7 +114,7 @@ function trendBadge(view: TradingHeaderView) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px]",
+        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-caption",
         "border-border/70 bg-background-elevated/60",
         TONE_TEXT[tone],
       )}
@@ -135,7 +135,7 @@ function freshnessBadge(view: TradingHeaderView) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border border-border/70 px-1.5 py-0.5 font-mono text-[10px]",
+        "inline-flex items-center gap-1 rounded-md border border-border/70 px-1.5 py-0.5 font-mono text-caption",
         TONE_TEXT[tone],
       )}
       title={
@@ -163,7 +163,7 @@ function basisBadge(view: TradingHeaderView) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border border-border/70 bg-background-elevated/60 px-1.5 py-0.5 font-mono text-[10px]",
+        "inline-flex items-center gap-1 rounded-md border border-border/70 bg-background-elevated/60 px-1.5 py-0.5 font-mono text-caption",
         BASIS_STATE_TEXT[view.basisState],
       )}
       title={BASIS_STATE_TITLE[view.basisState]}
@@ -238,20 +238,20 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
             <p className="mt-1 text-xs leading-snug text-foreground">
               {view.whyNotNow ? (
                 <>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-foreground-subtle">
+                  <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
                     为什么不现在 ·
                   </span>{" "}
                   {view.whyNotNow}
                 </>
               ) : (
                 <>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-foreground-subtle">
+                  <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
                     关键解读 ·
                   </span>{" "}
                   数据源 {sourceLabel(view.provider)} · 现价 {formatPrice(view.price, digits)}
                   <span
                     className={cn(
-                      "ml-1 font-mono text-[11px]",
+                      "ml-1 font-mono text-caption",
                       view.dailyChangePct > 0
                         ? "text-accent-emerald"
                         : view.dailyChangePct < 0
@@ -268,15 +268,15 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
         </div>
         <div className="hidden sm:block" aria-hidden />
         <div className="flex flex-col items-start gap-1 sm:items-end">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+          <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
             信号强度 · 置信度
           </span>
           <div className="flex items-center gap-2">
             {strengthBar(view.signalStrength)}
-            <span className="font-mono text-[11px] font-semibold text-primary">
+            <span className="font-mono text-caption font-semibold text-primary">
               {view.signalStrength}/100
             </span>
-            <span className="font-mono text-[10px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               · {view.confidence}
             </span>
           </div>
@@ -286,10 +286,10 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
       <div className="grid gap-px border-t border-border/60 bg-border sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
         <div className="bg-background-elevated/70 px-4 py-3">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-foreground-subtle">
+            <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
               关键价位
             </span>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               标的 {view.symbol}
             </span>
           </div>
@@ -297,11 +297,11 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
             {view.levels.map((level) => (
               <li
                 key={level.label}
-                className="flex items-center justify-between gap-3 text-[11px]"
+                className="flex items-center justify-between gap-3 text-caption"
               >
                 <span
                   className={cn(
-                    "inline-flex w-9 items-center font-mono text-[10px] uppercase",
+                    "inline-flex w-9 items-center font-mono text-caption uppercase",
                     LEVEL_LABEL_TONE[level.tone],
                   )}
                 >
@@ -309,7 +309,7 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
                 </span>
                 <span
                   className={cn(
-                    "font-mono text-[12px] font-semibold tabular-nums",
+                    "font-mono text-footnote font-semibold tabular-nums",
                     LEVEL_TONE_CLASS[level.tone],
                   )}
                 >
@@ -317,7 +317,7 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
                 </span>
                 <span
                   className={cn(
-                    "ml-auto font-mono text-[10px] tabular-nums",
+                    "ml-auto font-mono text-caption tabular-nums",
                     LEVEL_TONE_CLASS[level.tone],
                   )}
                 >
@@ -329,10 +329,10 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
         </div>
 
         <div className="bg-background-elevated/70 px-4 py-3">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-foreground-subtle">
+          <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
             触发条件（什么时候动手）
           </span>
-          <ul className="mt-2 space-y-1 text-[11px] leading-snug text-foreground">
+          <ul className="mt-2 space-y-1 text-caption leading-snug text-foreground">
             {view.triggers.map((text, index) => (
               <li key={index} className="flex items-start gap-1.5">
                 <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" aria-hidden />
@@ -343,11 +343,11 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
         </div>
 
         <div className="bg-background-elevated/70 px-4 py-3">
-          <span className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-foreground-subtle">
+          <span className="flex items-center gap-1 font-mono text-caption uppercase tracking-wider text-foreground-subtle">
             <ShieldWarning size={11} weight="duotone" className="text-accent-rose" />
             失效条件（什么时候认错）
           </span>
-          <ul className="mt-2 space-y-1 text-[11px] leading-snug text-foreground">
+          <ul className="mt-2 space-y-1 text-caption leading-snug text-foreground">
             {view.invalidations.map((text, index) => (
               <li key={index} className="flex items-start gap-1.5">
                 <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-accent-rose" aria-hidden />
@@ -359,7 +359,7 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
       </div>
 
       {view.action === "long_entry" && (
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-background-elevated/70 px-4 py-2 font-mono text-[10px] text-foreground-subtle">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-background-elevated/70 px-4 py-2 font-mono text-caption text-foreground-subtle">
           <span className="flex items-center gap-1.5">
             <Target size={11} weight="duotone" className="text-primary" />
             本卡片由确定性规则生成（不调 AI），可作为快速决策参考；执行前请人工复核。

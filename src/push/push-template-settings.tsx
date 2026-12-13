@@ -160,12 +160,12 @@ export function PushTemplateSettingsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-semibold">模板预设</div>
-            <div className="mt-0.5 text-[10px] text-foreground-subtle">
+            <div className="mt-0.5 text-caption text-foreground-subtle">
               手动推送与每条自动调度共用；切换预设后仍可继续微调。
             </div>
           </div>
           {template.preset === "custom" && (
-            <span className="rounded-full border border-primary/35 bg-primary/[0.07] px-2 py-0.5 text-[10px] font-medium text-primary">
+            <span className="rounded-full border border-primary/35 bg-primary/[0.07] px-2 py-0.5 text-caption font-medium text-primary">
               自定义
             </span>
           )}
@@ -191,7 +191,7 @@ export function PushTemplateSettingsPanel({
                   {active && <Check className="h-3 w-3 text-primary" />}
                   {preset.label}
                 </span>
-                <span className="mt-0.5 block text-[9px] text-foreground-subtle">
+                <span className="mt-0.5 block text-caption text-foreground-subtle">
                   {preset.detail}
                 </span>
               </button>
@@ -217,10 +217,10 @@ export function PushTemplateSettingsPanel({
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary"
               />
               <span className="min-w-0">
-                <span className="block text-[11px] font-medium">
+                <span className="block text-caption font-medium">
                   {option.label}
                 </span>
-                <span className="block text-[9px] leading-3.5 text-foreground-subtle">
+                <span className="block text-caption leading-3.5 text-foreground-subtle">
                   {option.description}
                 </span>
               </span>
@@ -230,7 +230,7 @@ export function PushTemplateSettingsPanel({
 
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
           <label className="block">
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               最多显示几条依据
             </span>
             <select
@@ -254,7 +254,7 @@ export function PushTemplateSettingsPanel({
             </select>
           </label>
           <label className="block">
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               最多显示几条风险
             </span>
             <select
@@ -287,35 +287,35 @@ export function PushTemplateSettingsPanel({
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold">Bark 通知预览</div>
-            <div className="text-[9px] text-foreground-subtle">
+            <div className="text-caption text-foreground-subtle">
               示例数据 · 与最终推送使用同一渲染函数
             </div>
           </div>
-          <span className="rounded-full border border-border/70 bg-background/70 px-2 py-0.5 font-mono text-[9px] text-foreground-muted">
+          <span className="rounded-full border border-border/70 bg-background/70 px-2 py-0.5 font-mono text-caption text-foreground-muted">
             {preview.body.length} 字符
           </span>
         </div>
 
         <div className="mt-3 rounded-2xl border border-border/60 bg-background-elevated/95 p-4 shadow-[0_18px_45px_-28px_rgba(15,23,42,0.55)]">
           <div className="flex items-start gap-2.5">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-caption font-bold text-primary-foreground">
               QS
             </div>
             <div className="min-w-0">
-              <div className="text-[13px] font-semibold leading-5 tracking-tight">
+              <div className="text-body font-semibold leading-5 tracking-tight">
                 {preview.title}
               </div>
-              <div className="mt-0.5 text-[9px] text-foreground-subtle">
+              <div className="mt-0.5 text-caption text-foreground-subtle">
                 Bark · 现在
               </div>
             </div>
           </div>
-          <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-[11px] leading-[1.65] text-foreground-muted">
+          <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-caption leading-[1.65] text-foreground-muted">
             {preview.body}
           </pre>
         </div>
 
-        <p className="mt-2 text-[9px] leading-4 text-foreground-subtle">
+        <p className="mt-2 text-caption leading-4 text-foreground-subtle">
           「官方摘要」中的“依据”“风险”“判断”会沿用同一套清理规则，空章节不会进入推送。
         </p>
       </div>

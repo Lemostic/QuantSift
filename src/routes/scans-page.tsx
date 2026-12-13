@@ -37,12 +37,12 @@ export function ScansPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             AUTOMATION / SCAN ENGINE
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">扫描调度</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               在应用运行期间自动刷新研究信号
             </p>
           </div>
@@ -98,7 +98,7 @@ export function ScansPage() {
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">执行计划</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 时区固定为 Asia/Shanghai
               </p>
             </div>
@@ -131,7 +131,7 @@ export function ScansPage() {
               </span>
             </SettingRow>
           </div>
-          <div className="flex items-start gap-2 border-t border-border bg-muted/25 px-4 py-3 text-[10px] leading-4 text-foreground-subtle">
+          <div className="flex items-start gap-2 border-t border-border bg-muted/25 px-4 py-3 text-caption leading-4 text-foreground-subtle">
             <CalendarBlank size={14} className="mt-0.5 shrink-0" />
             {scans.schedule.enabled
               ? `将在下一个有效工作日 ${scans.schedule.time} 检查一次，关闭应用后不会后台运行。`
@@ -143,11 +143,11 @@ export function ScansPage() {
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">运行时间线</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 最近 50 次手动与定时扫描
               </p>
             </div>
-            <Badge variant="outline" className="font-mono text-[9px]">
+            <Badge variant="outline" className="font-mono text-caption">
               {scans.runs.length} RUNS
             </Badge>
           </div>
@@ -206,12 +206,12 @@ function ScanMetric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="flex items-center gap-2 text-[9px] text-foreground-muted sm:text-[10px]">
+      <div className="flex items-center gap-2 text-caption text-foreground-muted">
         {active && <span className="h-1.5 w-1.5 rounded-full bg-primary pulse-ring" />}
         {label}
       </div>
       <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
-      <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
+      <div className="mt-0.5 truncate text-caption text-foreground-subtle">{detail}</div>
     </div>
   );
 }
@@ -229,7 +229,7 @@ function SettingRow({
     <div className="flex items-center justify-between gap-4 px-4 py-3.5">
       <div>
         <div className="text-xs font-medium">{title}</div>
-        <div className="mt-1 text-[10px] text-foreground-subtle">{description}</div>
+        <div className="mt-1 text-caption text-foreground-subtle">{description}</div>
       </div>
       {children}
     </div>
@@ -295,18 +295,18 @@ function ScanHistoryRow({ run, latest }: { run: ScanRun; latest: boolean }) {
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium">{status.label}</span>
-          <Badge variant="outline" className="text-[8px]">
+          <Badge variant="outline" className="text-caption">
             {run.trigger === "scheduled" ? "定时" : "手动"}
           </Badge>
-          {latest && <span className="font-mono text-[8px] text-primary">LATEST</span>}
+          {latest && <span className="font-mono text-caption text-primary">LATEST</span>}
         </div>
-        <div className="mt-1 truncate text-[10px] text-foreground-muted">
+        <div className="mt-1 truncate text-caption text-foreground-muted">
           {run.status === "failed"
             ? run.error
             : `${run.instrumentCount} 个标的 · ${run.buyWatchCount} 个买入观察 · ${run.avoidCount} 个暂不交易`}
         </div>
       </div>
-      <time className="whitespace-nowrap font-mono text-[9px] text-foreground-subtle">
+      <time className="whitespace-nowrap font-mono text-caption text-foreground-subtle">
         {new Date(run.startedAt).toLocaleString("zh-CN", {
           month: "2-digit",
           day: "2-digit",

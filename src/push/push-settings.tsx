@@ -30,7 +30,7 @@ function SectionHeading({
       </div>
       <div>
         <h3 className="text-xs font-semibold">{title}</h3>
-        <p className="mt-0.5 text-[10px] leading-4 text-foreground-subtle">
+        <p className="mt-0.5 text-caption leading-4 text-foreground-subtle">
           {description}
         </p>
       </div>
@@ -105,13 +105,13 @@ export function PushSettingsPanel() {
       <section className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
         <div className="flex items-start gap-2">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             自动推送调度、开机自启和立即推送已移至提醒中心，统一查看发件箱与执行结果。
           </p>
         </div>
         <Link
           to="/alerts"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 text-[11px] font-medium transition-colors hover:border-primary/50 hover:text-primary"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 text-caption font-medium transition-colors hover:border-primary/50 hover:text-primary"
         >
           <PaperPlaneTilt className="h-3.5 w-3.5" />
           前往提醒中心
@@ -123,25 +123,25 @@ export function PushSettingsPanel() {
           type="button"
           onClick={() => void testPush()}
           disabled={busy || settings.deviceKey.trim().length === 0}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card/40 px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:border-primary/50 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card/40 px-3 py-1.5 text-footnote font-medium text-foreground transition-colors hover:border-primary/50 disabled:opacity-50"
         >
           <PaperPlaneTilt className="h-3.5 w-3.5" />
           发送测试推送
         </button>
         {notice ? (
-          <span className="inline-flex items-center gap-1 text-[11px] text-accent-emerald">
+          <span className="inline-flex items-center gap-1 text-caption text-accent-emerald">
             <Check className="h-3.5 w-3.5" />
             {notice}
           </span>
         ) : null}
         {error ? (
-          <span className="text-[11px] text-destructive">{error}</span>
+          <span className="text-caption text-destructive">{error}</span>
         ) : null}
       </div>
 
       <div className="flex items-start gap-2 rounded-md border border-border/50 bg-muted/35 px-3 py-2.5">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
-        <p className="text-[10px] leading-4 text-foreground-subtle">
+        <p className="text-caption leading-4 text-foreground-subtle">
           推送标的来自「我的观察列表」中开启「参与定时分析」的条目。Cron
           按 Asia/Shanghai 执行，应用退出期间错过的触发不会补发；未配置 AI
           模型时会明确标注为纯量化因子结论。

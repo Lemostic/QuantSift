@@ -52,11 +52,11 @@ export function EmptyState({
             {icon}
           </span>
         </span>
-        <p className="mt-4 text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+        <p className="mt-4 text-body font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </p>
         {description ? (
-          <p className="mt-1.5 max-w-[400px] text-[11px] leading-5 text-foreground-muted">
+          <p className="mt-1.5 max-w-[400px] text-caption leading-5 text-foreground-muted">
             {description}
           </p>
         ) : null}

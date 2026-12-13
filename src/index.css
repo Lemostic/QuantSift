@@ -4,19 +4,33 @@
 @import "@fontsource-variable/geist-mono/index.css";
 
 /* ============================================================
-   Velora — High-end desktop toolkit, v2 design tokens
-   Palette: Cool neutral base (zinc-tinted), single electric blue
-            primary, three status accents (emerald / amber / rose).
-            Both light and dark variants share the same hue family
-            so the experience feels intentional, not "the dark
-            version is a degraded copy of the light one".
-   Type:    Geist Variable Sans + Geist Mono.
-   Units:   All sizes via Tailwind classes; the framework already
-            uses rem (0.25rem base) so the user gets free browser
-            font-size scaling without losing grid precision.
-   ============================================================ */
+   QuantSift design system — Apple HIG pass (v2)
 
-@custom-variant dark (&:is(.dark *));
+   Five pillars, defined here once and inherited by every page:
+
+   1. Type scale   — `text-caption` 11 / `text-footnote` 12 /
+                     `text-body` 13 / `text-title3` 17 /
+                     `text-title2` 20 / `text-title1` 24 /
+                     `text-titleLarge` 28. Nothing below 11px is
+                     allowed in a text utility.
+   2. Materials    — exactly four levels: canvas / sidebar /
+                     panel / overlay (`material-*` utilities).
+                     `panel`, `panel-flat`, `surface-inset`,
+                     `shadow-diffusion`, `glass-edge` and
+                     `border-metallic` are thin aliases of the
+                     same recipe so no page invents a fifth grey.
+   3. Controls     — 12px cards (`rounded-lg`), 6px controls
+                     (`rounded-md`), 28x28 minimum hit area.
+   4. Motion       — three curves: standard 0.2s, emphasized
+                     0.3s, spring 0.42s. No global `*` transition;
+                     every element opts in explicitly.
+   5. A11y         — one baseline `:focus-visible` halo, plus
+                     prefers-reduced-motion / -transparency /
+                     -contrast fallbacks.
+
+   Palette: cool neutral base (zinc-tinted), one electric blue
+   primary, three status accents (emerald / amber / rose).
+   ============================================================ */
 
 /* ----------------------------------------------------------------
    Light mode — warm-tinted off-white, not a flat #ffffff
@@ -29,7 +43,7 @@
   --background-overlay:  oklch(1     0     0);   /* modal / popover */
   --surface-hero:        oklch(0.99  0.004 250);
 
-  /* R36 — panel language. The canvas is tinted, the panels are pure
+  /* Panel language. The canvas is tinted, the panels are pure
      white: depth comes from that contrast plus one hairline of light
      along the top edge, not from a heavy drop shadow. */
   --surface-panel:       oklch(1     0     0);
@@ -39,6 +53,18 @@
     0 1px 1px 0 oklch(0.26 0.02 250 / 0.035),
     0 10px 24px -16px oklch(0.26 0.02 250 / 0.10),
     0 32px 64px -44px oklch(0.26 0.02 250 / 0.16);
+
+  /* ---- Material ladder (4 levels only) --------------------- */
+  --material-canvas:        var(--background);
+  --material-sidebar:       oklch(0.988 0.003 250 / 0.78);
+  --material-sidebar-solid: oklch(0.975 0.003 250);
+  --material-panel:         var(--surface-panel);
+  --material-overlay:       var(--background-overlay);
+  --material-hairline:      var(--border);
+  --overlay-shadow:
+    0 1px 2px 0 oklch(0.26 0.02 250 / 0.06),
+    0 18px 44px -18px oklch(0.26 0.02 250 / 0.22),
+    0 48px 96px -60px oklch(0.26 0.02 250 / 0.28);
 
   --foreground:          oklch(0.18  0.015 250);
   --foreground-muted:    oklch(0.42  0.012 250);
@@ -72,6 +98,10 @@
   --input:  oklch(0.91 0.01 250);
   --ring:   oklch(0.50 0.20 250);
   --radius: 0.5rem;
+
+  /* ---- Focus halo: exactly one definition, used by the
+     baseline `:focus-visible` rule below. ------------------- */
+  --focus-halo: color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
 /* ----------------------------------------------------------------
@@ -90,6 +120,17 @@
   --panel-shadow:
     0 1px 2px 0 oklch(0     0     0 / 0.45),
     0 18px 44px -28px oklch(0 0 0 / 0.72);
+
+  --material-canvas:        var(--background);
+  --material-sidebar:       oklch(0.145 0.013 255 / 0.78);
+  --material-sidebar-solid: oklch(0.152 0.013 255);
+  --material-panel:         var(--surface-panel);
+  --material-overlay:       var(--background-overlay);
+  --material-hairline:      var(--border);
+  --overlay-shadow:
+    0 1px 2px 0 oklch(0 0 0 / 0.5),
+    0 24px 56px -20px oklch(0 0 0 / 0.72),
+    0 56px 112px -64px oklch(0 0 0 / 0.8);
 
   --foreground:          oklch(0.97  0.005 250);
   --foreground-muted:    oklch(0.72  0.012 250);
@@ -118,16 +159,43 @@
   --destructive-foreground: oklch(0.97 0     0);
   --input:  oklch(0.30 0.014 250);
   --ring:   oklch(0.72 0.17 240);
+
+  --focus-halo: color-mix(in oklab, var(--primary) 70%, transparent);
 }
 
 @theme inline {
+  /* SF-first stack: macOS resolves `-apple-system`, Windows 11
+     resolves "Segoe UI Variable", and the bundled Geist stays as
+     the cross-platform fallback (it is never tried first). */
   --font-sans:
-    "Geist Variable", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
+    "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     sans-serif;
   --font-mono:
-    "Geist Mono Variable", ui-monospace, "JetBrains Mono", "Cascadia Code",
-    "Fira Code", monospace;
+    ui-monospace, "SF Mono", "SFMono-Regular", "Geist Mono Variable",
+    "Cascadia Code", "JetBrains Mono", "Fira Code", monospace;
+
+  /* ---- Type scale (Apple HIG steps, px-locked) -------------- */
+  --text-caption: 11px;
+  --text-caption--line-height: 15px;
+  --text-footnote: 12px;
+  --text-footnote--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 18px;
+  --text-title3: 17px;
+  --text-title3--line-height: 22px;
+  --text-title2: 20px;
+  --text-title2--line-height: 25px;
+  --text-title1: 24px;
+  --text-title1--line-height: 30px;
+  --text-titleLarge: 28px;
+  --text-titleLarge--line-height: 34px;
+
+  /* ---- Motion curves --------------------------------------- */
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-apple-emphasized: cubic-bezier(0.24, 0.82, 0.16, 1);
+  --ease-apple-spring: cubic-bezier(0.34, 1.32, 0.5, 1);
 
   --color-background:          var(--background);
   --color-background-elevated: var(--background-elevated);
@@ -135,6 +203,12 @@
   --color-surface-hero:        var(--surface-hero);
   --color-surface-panel:       var(--surface-panel);
   --color-surface-inset:       var(--surface-inset);
+  --color-material-canvas:        var(--material-canvas);
+  --color-material-sidebar:       var(--material-sidebar);
+  --color-material-sidebar-solid: var(--material-sidebar-solid);
+  --color-material-panel:         var(--material-panel);
+  --color-material-overlay:       var(--material-overlay);
+  --color-material-hairline:      var(--material-hairline);
   --color-foreground:          var(--foreground);
   --color-foreground-muted:    var(--foreground-muted);
   --color-foreground-subtle:   var(--foreground-subtle);
@@ -143,6 +217,7 @@
   --color-primary:            var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-glow:       var(--primary-glow);
+  --color-focus-halo:         var(--focus-halo);
   --color-accent-emerald: var(--accent-emerald);
   --color-accent-amber:   var(--accent-amber);
   --color-accent-rose:    var(--accent-rose);
@@ -164,10 +239,11 @@
   --color-input:  var(--input);
   --color-ring:   var(--ring);
 
+  /* ---- Radii: card 12px, control 6px ----------------------- */
   --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-md: 0.375rem;  /* 6px  — controls */
+  --radius-lg: 0.75rem;   /* 12px — cards / panels */
+  --radius-xl: 0.875rem;  /* 14px — overlays */
   --radius-2xl: 1rem;
   --radius-3xl: 1.5rem;
 }
@@ -199,36 +275,15 @@
   }
 
   body {
-    background-color: var(--background);
+    background-color: var(--material-canvas);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv01", "cv11";
+    font-feature-settings: "ss01", "cv01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
     text-rendering: optimizeLegibility;
-    background-image:
-      /* Light from above: the top of the window is a shade brighter so
-         flat panels sitting on the canvas still read as lifted. */
-      linear-gradient(
-        180deg,
-        oklch(1 0 0 / 0.55) 0,
-        oklch(1 0 0 / 0) 240px
-      ),
-      radial-gradient(
-        900px 420px at 100% -10%,
-        var(--ambient-blue),
-        transparent 68%
-      ),
-      radial-gradient(
-        720px 380px at -12% 108%,
-        var(--ambient-emerald),
-        transparent 66%
-      );
-    transition: background-color 200ms ease, color 200ms ease;
-  }
-
-  .dark body {
+    /* Canvas material: one quiet wash from above, no wallpaper. */
     background-image:
       radial-gradient(
         900px 420px at 100% -10%,
@@ -240,6 +295,9 @@
         var(--ambient-emerald),
         transparent 66%
       );
+    transition:
+      background-color 200ms var(--ease-apple),
+      color 200ms var(--ease-apple);
   }
 
   /* Form controls */
@@ -250,9 +308,8 @@
     border-radius: var(--radius-md);
     background-color: var(--background-elevated);
     transition:
-      border-color 150ms ease,
-      box-shadow 150ms ease,
-      background-color 150ms ease;
+      border-color 200ms var(--ease-apple),
+      background-color 200ms var(--ease-apple);
   }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover:not(:disabled),
   select:hover:not(:disabled),
@@ -263,8 +320,6 @@
   select:focus-visible,
   textarea:focus-visible {
     border-color: color-mix(in oklab, var(--primary) 58%, var(--border));
-    outline: none;
-    box-shadow: 0 0 0 3px var(--primary-glow);
   }
   input[type="checkbox"],
   input[type="radio"] {
@@ -273,6 +328,49 @@
   }
   button {
     border-radius: var(--radius-md);
+  }
+
+  /* ---- The one focus ring ----------------------------------
+     Every keyboard-reachable control gets the same 3px primary
+     halo. Components must NOT redefine their own ring; the rule
+     below is intentionally authoritative (see the `!important`
+     note) so a stray `outline-none` in a page cannot remove the
+     only affordance a keyboard user has. */
+  :where(
+      a[href],
+      area[href],
+      button,
+      input:not([type="hidden"]),
+      select,
+      textarea,
+      summary,
+      [role="button"],
+      [role="link"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"],
+      [role="checkbox"],
+      [role="switch"],
+      [role="combobox"],
+      [tabindex]:not([tabindex="-1"])
+    ):focus-visible {
+    outline: 3px solid var(--focus-halo) !important;
+    outline-offset: 2px;
+    /* Keep the halo inside narrow rails so it is never clipped. */
+    border-radius: inherit;
+  }
+  :where(
+      a[href],
+      button,
+      summary,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      [tabindex]:not([tabindex="-1"])
+    ):focus:not(:focus-visible) {
+    outline: none;
   }
 
   ::selection {
@@ -310,7 +408,7 @@
     border-radius: 999px;
     border: 3px solid transparent;
     background-clip: padding-box;
-    transition: background-color 160ms ease;
+    transition: background-color 160ms var(--ease-apple);
   }
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in oklab, var(--border-strong) 85%, transparent);
@@ -343,8 +441,9 @@
    Nav rail metrics (R30)
    ------------------------------------------------------------
    紧凑轨只放图标，条目高度按窗口高度自适应：1280x800 用 36px，
-   更矮的窗口降到 32px，让 15 个入口尽量一屏排完；仍放不下时滚动，
-   但滚动条隐藏，避免细窄轨道里出现一条粗滚动条。
+   更矮的窗口降到 32px；**28px 是可点击区域的下限（Apple HIG
+   的最小命中区）**，低于它就不再压缩，改为让轨道内部滚动。
+   滚动条隐藏，避免细窄轨道里出现一条粗滚动条。
    ============================================================ */
 [data-nav-rail="compact"] {
   --rail-item: 36px;
@@ -362,7 +461,8 @@
 
 /* 小窗口（≤740px 高，含 960x600 最小窗口）下把两条导航形态都压到一屏：
    图标轨 30px、分组留白改为更细的分隔线；展开态保留菜单文字，
-   仅收起分组标题，避免底部工具入口被推出可视区。 */
+   仅收起分组标题，避免底部工具入口被推出可视区。
+   条目高度不再低于 28px —— 命中区优先于「一屏排完」。 */
 @media (max-height: 740px) {
   [data-nav-rail="compact"] {
     --rail-item: 30px;
@@ -391,7 +491,7 @@
   }
 
   [data-nav-rail="compact"] [data-nav-divider] {
-    height: 4px;
+    height: 2px;
   }
 
   [data-nav-rail="compact"] [data-nav-divider] > span {
@@ -399,7 +499,7 @@
   }
 
   [data-nav-rail="expanded"] [data-nav-divider] {
-    height: 4px;
+    height: 3px;
     margin: 0;
     padding: 0;
   }
@@ -413,14 +513,15 @@
   }
 }
 
-/* 更矮的窗口（≤640px 高）：条目再压一档，让 17 个入口仍然一屏排完。 */
+/* 更矮的窗口（≤640px 高）：28px 已是下限，不再继续压缩；
+   轨道内部滚动（滚动条隐藏），保证命中区不被牺牲。 */
 @media (max-height: 640px) {
   [data-nav-rail="compact"] {
-    --rail-item: 26px;
+    --rail-item: 28px;
   }
 
   [data-nav-rail="expanded"] {
-    --rail-item-expanded: 26px;
+    --rail-item-expanded: 28px;
   }
 }
 
@@ -439,100 +540,111 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth theme transition for backgrounds and borders */
-*,
-*::before,
-*::after {
-  transition-property: background-color, border-color, color, fill, stroke;
+/* ============================================================
+   Motion — three curves, opted into explicitly.
+
+   There is deliberately NO global transition rule applied to every
+   element: a transition on everything repaints the whole window
+   during scroll and theme switches. Components declare motion with
+   `transition-standard` / `transition-emphasized` /
+   `transition-spring` (or a Tailwind `transition-*` + `ease-apple`).
+   ============================================================ */
+@utility transition-standard {
+  transition-property:
+    background-color, border-color, color, fill, stroke, opacity, box-shadow,
+    transform, filter;
   transition-duration: 200ms;
-  transition-timing-function: ease;
+  transition-timing-function: var(--ease-apple);
+}
+
+@utility transition-emphasized {
+  transition-property:
+    background-color, border-color, color, opacity, box-shadow, transform,
+    filter;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-apple-emphasized);
+}
+
+@utility transition-spring {
+  transition-property: transform, opacity, box-shadow;
+  transition-duration: 420ms;
+  transition-timing-function: var(--ease-apple-spring);
 }
 
 /* ============================================================
-   Surface utilities — first-class design language, used in JSX
+   Materials (4 levels) — the only surface recipes in the app.
    ============================================================ */
 
-/* Diffusion shadow: tinted to the bg hue, layered + inset 1px
-   highlight for a physical beveled edge. */
-@utility shadow-diffusion {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.05) inset,
-    0 0 0 1px oklch(1 0 0 / 0.03),
-    0 24px 48px -20px oklch(0 0 0 / 0.18),
-    0 8px 16px -8px oklch(0 0 0 / 0.08);
-}
-.dark .shadow-diffusion,
-.dark [class*="shadow-diffusion"] {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.06) inset,
-    0 0 0 1px oklch(0 0 0 / 0.4),
-    0 24px 48px -20px oklch(0 0 0 / 0.6),
-    0 8px 16px -8px oklch(0 0 0 / 0.4);
+/* Level 1 — the page floor. */
+@utility material-canvas {
+  background-color: var(--material-canvas);
 }
 
-@utility shadow-diffusion-sm {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.04) inset,
-    0 4px 12px -4px oklch(0 0 0 / 0.1);
-}
-.dark .shadow-diffusion-sm,
-.dark [class*="shadow-diffusion-sm"] {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.05) inset,
-    0 4px 12px -4px oklch(0 0 0 / 0.4);
+/* Level 2 — navigation chrome (sidebar rail, top bar). Translucent +
+   blurred, with a solid fallback for reduced-transparency users
+   (below). The separating hairline is declared by the element itself
+   (`border-r` / `border-b`) because it sits on different sides. */
+@utility material-sidebar {
+  background-color: var(--material-sidebar);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
 }
 
-@utility shadow-glow {
-  box-shadow:
-    0 0 0 1px var(--primary-glow),
-    0 0 24px -4px var(--primary-glow);
+[data-nav-rail] {
+  background-color: var(--material-sidebar);
 }
 
-/* Glass edge: 1px inner border simulating light refraction on a
-   frosted surface. Pair with `backdrop-blur` for true glass. */
-@utility glass-edge {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.1),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.15);
-}
-.dark .glass-edge,
-.dark [class*="glass-edge"] {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.1),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.4);
-}
-
-/* Metallic border: 1px gradient via two stacked box-shadows
-   (top lighter, bottom darker) so the edge reads like brushed
-   metal instead of a flat stroke. */
-@utility border-metallic {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.12),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.08);
-}
-
-/* ============================================================
-   Panel language (R36) — one surface recipe for every bordered
-   region so cards, tables and inspectors read as the same
-   material instead of ten near-identical greys.
-
-   `panel` = lifted surface (canvas tint + 1px hairline of light on
-   the top edge + a layered, very quiet shadow).
-   `panel-flat` = same material without the lift, for nested strips.
-   ============================================================ */
-@utility panel {
-  border: 1px solid var(--border);
+/* Level 3 — content panels: solid surface + top hairline of light
+   + one layered shadow. This is the single card recipe. */
+@utility material-panel {
+  border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
-  background-color: var(--surface-panel);
+  background-color: var(--material-panel);
   box-shadow:
     inset 0 1px 0 0 var(--hairline-top),
     var(--panel-shadow);
 }
 
-@utility panel-flat {
-  border: 1px solid var(--border);
+/* Level 4 — overlays: modals, menus, popovers, tooltips. */
+@utility material-overlay {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-xl);
+  background-color: var(--material-overlay);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--overlay-shadow);
+}
+
+/* Same overlay material at the control radius (6px) — tooltips, toasts
+   and menu rows are controls, not cards. Not a fifth surface: the
+   colour, hairline and shadow are identical to `material-overlay`. */
+@utility material-overlay-sm {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-md);
+  background-color: var(--material-overlay);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--overlay-shadow);
+}
+
+/* ---- Aliases of the four levels, kept so existing pages do not
+   invent a fifth grey. Do not add new near-duplicate surfaces. ---- */
+
+/* `panel` == material-panel (historical name, 37 call sites). */
+@utility panel {
+  border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
-  background-color: var(--surface-panel);
+  background-color: var(--material-panel);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--panel-shadow);
+}
+
+/* `panel-flat` == material-panel without the lift, for nested strips. */
+@utility panel-flat {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
   box-shadow: inset 0 1px 0 0 var(--hairline-top);
 }
 
@@ -549,6 +661,43 @@
     inset 0 1px 2px 0 oklch(0 0 0 / 0.5),
     inset 0 0 0 1px oklch(1 0 0 / 0.03);
 }
+
+/* Legacy names, re-pointed at the material ladder. */
+@utility shadow-diffusion {
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--overlay-shadow);
+}
+@utility shadow-diffusion-sm {
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    0 4px 12px -4px oklch(0.26 0.02 250 / 0.12);
+}
+.dark .shadow-diffusion-sm,
+.dark [class*="shadow-diffusion-sm"] {
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    0 4px 12px -4px oklch(0 0 0 / 0.45);
+}
+
+@utility shadow-glow {
+  box-shadow:
+    0 0 0 1px var(--primary-glow),
+    0 0 24px -4px var(--primary-glow);
+}
+
+/* Glass edge / metallic border: both are the same 1px bevel of the
+   panel material, kept as aliases for the older call sites. */
+@utility glass-edge {
+  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+}
+@utility border-metallic {
+  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+}
+
+/* ============================================================
+   Typographic helpers
+   ============================================================ */
 
 /* Display numerals: tabular + tight tracking so 04 / 89 / 4.470 line
    up in a column and read as drawn figures, not terminal output. */
@@ -572,12 +721,16 @@
   background-size: 100% 1px;
 }
 
+/* ============================================================
+   Decorative surfaces (all inherit the material tokens)
+   ============================================================ */
+
 /* Icon plate for empty states / headers: a small machined square
    that catches the light on its top edge. */
 @utility icon-plate {
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface-panel);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
   box-shadow:
     inset 0 1px 0 0 var(--hairline-top),
     0 10px 24px -18px oklch(0.26 0.02 250 / 0.55);
@@ -708,12 +861,9 @@
   animation: float 4s ease-in-out infinite;
 }
 
-/* ============================================================
-   Fixed-position film-grain overlay (hardware accelerated, never
-   repaints the scroll layer). Apply once on <body> for a subtle
-   premium texture. Turned off in light mode to keep the white
-   theme crisp.
-   ============================================================ */
+/* Fixed-position film-grain overlay (hardware accelerated, never
+   repaints the scroll layer). Only in dark mode; disabled for
+   reduced transparency so the surface stays flat and opaque. */
 .dark::before {
   content: "";
   position: fixed;
@@ -726,6 +876,98 @@
 }
 
 /* ============================================================
+   Accessibility switches
+   ============================================================ */
+
+/* Reduced motion: kill shimmer / pulse / float outright, collapse
+   decorative transitions to an instant state change. Position
+   animations driven by framer-motion are disabled separately by
+   <MotionConfig reducedMotion="user"> in the app shell. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .shimmer,
+  [class*="shimmer"] {
+    animation: none !important;
+    background-image: none;
+    background-color: var(--muted);
+  }
+
+  .pulse-ring,
+  [class*="pulse-ring"],
+  .float,
+  [class*="float"] {
+    animation: none !important;
+  }
+
+  /* Press feedback is decorative displacement — drop it entirely. */
+  button:active,
+  [role="button"]:active,
+  a:active {
+    transform: none !important;
+  }
+}
+
+/* Reduced transparency: the sidebar / overlay materials become
+   opaque, and every backdrop blur is switched off. */
+@media (prefers-reduced-transparency: reduce) {
+  .material-sidebar,
+  [data-nav-rail],
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .material-sidebar,
+  [data-nav-rail] {
+    background-color: var(--material-sidebar-solid);
+  }
+
+  .material-overlay {
+    background-color: var(--material-overlay);
+  }
+
+  .dark::before {
+    display: none;
+  }
+}
+
+/* Increased contrast: harden the hairlines and lift secondary text
+   so 11px captions stay legible for low-vision users. */
+@media (prefers-contrast: more) {
+  :root {
+    --foreground-muted:  oklch(0.32 0.014 250);
+    --foreground-subtle: oklch(0.40 0.012 250);
+    --border:            oklch(0.72 0.012 250);
+    --border-strong:     oklch(0.55 0.016 250);
+    --material-hairline: oklch(0.72 0.012 250);
+    --focus-halo:        var(--primary);
+  }
+
+  .dark {
+    --foreground-muted:  oklch(0.82 0.012 250);
+    --foreground-subtle: oklch(0.70 0.012 250);
+    --border:            oklch(0.48 0.018 255);
+    --border-strong:     oklch(0.64 0.02  255);
+    --material-hairline: oklch(0.48 0.018 255);
+  }
+
+  .material-panel,
+  .panel,
+  .panel-flat,
+  .material-overlay {
+    border-color: var(--material-hairline);
+  }
+}
+
+/* ============================================================
    Font scale (R28) — per-area, user-adjustable type size.
 
    How it works:
@@ -733,9 +975,10 @@
      data / title) and are written by `applyFontScale()`.
    - `--fs-multiplier` is the *effective* multiplier. It inherits,
      so a region only has to redeclare it to switch scale.
-   - The rules below re-map Tailwind's font-size utilities to
-     `calc(base × multiplier)`. Components keep using plain
-     `text-[10px]` / `text-xs` and stay unaware of the feature.
+   - The rules below re-map the named type scale AND Tailwind's
+     font-size utilities to `calc(base × multiplier)`. Components
+     keep using `text-body` / `text-caption` and stay unaware of
+     the feature.
 
    Everything is gated behind `[data-fs-scope]`: without the marker
    the app renders exactly as before (multiplier 1).
@@ -766,7 +1009,14 @@ h3,
 h4,
 .font-mono.text-lg,
 .font-mono.text-xl,
-.font-mono.text-2xl {
+.font-mono.text-2xl,
+.font-mono.text-title3,
+.font-mono.text-title2,
+.font-mono.text-title1,
+.font-mono.text-titleLarge,
+.text-title1,
+.text-title2,
+.text-titleLarge {
   --fs-multiplier: var(--fs-scale-title);
 }
 
@@ -776,30 +1026,32 @@ table {
   --fs-multiplier: var(--fs-scale-data);
 }
 
-[data-fs-scope] .text-\[8px\] {
-  font-size: calc(8px * var(--fs-multiplier));
-}
-[data-fs-scope] .text-\[9px\] {
-  font-size: calc(9px * var(--fs-multiplier));
-}
-[data-fs-scope] .text-\[10px\] {
-  font-size: calc(10px * var(--fs-multiplier));
-}
-[data-fs-scope] .text-\[11px\] {
+/* ---- Named type scale (Apple steps) ------------------------- */
+[data-fs-scope] .text-caption {
   font-size: calc(11px * var(--fs-multiplier));
 }
-[data-fs-scope] .text-\[12px\] {
+[data-fs-scope] .text-footnote {
   font-size: calc(12px * var(--fs-multiplier));
 }
-[data-fs-scope] .text-\[13px\] {
+[data-fs-scope] .text-body {
   font-size: calc(13px * var(--fs-multiplier));
 }
-[data-fs-scope] .text-\[14px\] {
-  font-size: calc(14px * var(--fs-multiplier));
+[data-fs-scope] .text-title3 {
+  font-size: calc(17px * var(--fs-multiplier));
 }
-[data-fs-scope] .text-\[15px\] {
-  font-size: calc(15px * var(--fs-multiplier));
+[data-fs-scope] .text-title2 {
+  font-size: calc(20px * var(--fs-multiplier));
 }
+[data-fs-scope] .text-title1 {
+  font-size: calc(24px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-titleLarge {
+  font-size: calc(28px * var(--fs-multiplier));
+}
+
+/* ---- Tailwind's own font-size utilities (still used by the
+   un-migrated pages). The named Apple scale above is the target;
+   these stay only until every page has been converted. */
 [data-fs-scope] .text-xs {
   font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
 }
@@ -820,15 +1072,6 @@ table {
 }
 
 @media (min-width: 40rem) {
-  [data-fs-scope] .sm\:text-\[9px\] {
-    font-size: calc(9px * var(--fs-multiplier));
-  }
-  [data-fs-scope] .sm\:text-\[10px\] {
-    font-size: calc(10px * var(--fs-multiplier));
-  }
-  [data-fs-scope] .sm\:text-\[11px\] {
-    font-size: calc(11px * var(--fs-multiplier));
-  }
   [data-fs-scope] .sm\:text-xs {
     font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
   }

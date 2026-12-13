@@ -45,7 +45,7 @@ function strengthLabel(s: DimensionScore["strength"]): string {
 function DimensionBar({ dimension }: { dimension: DimensionScore }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[10px]">
+      <div className="flex items-center justify-between text-caption">
         <span className="font-medium text-foreground-muted">
           {DIMENSION_LABEL[dimension.key]}
         </span>
@@ -68,7 +68,7 @@ function DimensionBar({ dimension }: { dimension: DimensionScore }) {
           style={{ width: dimension.score + "%" }}
         />
       </div>
-      <p className="text-[9px] leading-4 text-foreground-subtle">
+      <p className="text-caption leading-4 text-foreground-subtle">
         {dimension.note}
       </p>
     </div>
@@ -117,13 +117,13 @@ export function TechnicalAnalysisPanel({
       aria-label="量化技术分析"
     >
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <ChartLineUp size={13} className="text-primary" />
           量化技术分析
         </div>
         <span
           className={cn(
-            "rounded-md border px-1.5 py-0.5 font-mono text-[10px]",
+            "rounded-md border px-1.5 py-0.5 font-mono text-caption",
             toneClass(technicalScore.composite),
           )}
         >
@@ -138,7 +138,7 @@ export function TechnicalAnalysisPanel({
             aria-pressed={tab === item.id}
             onClick={() => setTab(item.id)}
             className={cn(
-              "flex-1 py-1.5 text-[10px] font-medium transition-colors",
+              "flex-1 py-1.5 text-caption font-medium transition-colors",
               tab === item.id
                 ? "bg-primary/[0.08] text-primary"
                 : "text-foreground-muted hover:text-foreground",
@@ -170,8 +170,8 @@ function TechnicalTab({ technicalScore }: { technicalScore: TechnicalScore }) {
       ))}
       {technicalScore.weaknesses.length > 0 && (
         <div className="mt-2 rounded-md border border-accent-rose/30 bg-accent-rose/[0.05] p-2">
-          <div className="text-[9px] font-semibold text-accent-rose">关注弱项</div>
-          <ul className="mt-1 space-y-0.5 text-[10px] leading-4 text-foreground-muted">
+          <div className="text-caption font-semibold text-accent-rose">关注弱项</div>
+          <ul className="mt-1 space-y-0.5 text-caption leading-4 text-foreground-muted">
             {technicalScore.weaknesses.map((dim) => (
               <li key={dim.key}>
                 {DIMENSION_LABEL[dim.key]}（{dim.score}/100）：{dim.note}
@@ -209,13 +209,13 @@ function TimeframePanel({ snapshot, label }: { snapshot: TimeframeSnapshot; labe
   return (
     <div className="rounded-md border border-border/60 bg-background/30 p-2">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold">{label}</span>
-        <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+        <span className="text-caption font-semibold">{label}</span>
+        <span className="inline-flex items-center gap-1 font-mono text-caption uppercase tracking-wider text-foreground-subtle">
           <TrendIcon trend={snapshot.trend} />
           {snapshot.trend}
         </span>
       </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-2 text-[10px]">
+      <div className="mt-1.5 grid grid-cols-2 gap-x-2 text-caption">
         <span className="text-foreground-subtle">MA5</span>
         <span className="font-mono">
           {snapshot.ma5 !== null ? snapshot.ma5.toFixed(2) : "—"}
@@ -225,7 +225,7 @@ function TimeframePanel({ snapshot, label }: { snapshot: TimeframeSnapshot; labe
           {snapshot.ma20 !== null ? snapshot.ma20.toFixed(2) : "—"}
         </span>
       </div>
-      <div className="mt-1.5 text-[9px] text-foreground-subtle">
+      <div className="mt-1.5 text-caption text-foreground-subtle">
         趋势点数 {snapshot.trendScore > 0 ? "+" : ""}
         {snapshot.trendScore}（近 4 根）
       </div>
@@ -247,11 +247,11 @@ function TimeframeTab({
           alignment.tone,
         )}
       >
-        <div className="flex items-center gap-2 text-[11px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <CalendarBlank size={13} />
           {alignment.label}
         </div>
-        <p className="mt-0.5 text-[10px] leading-4 text-foreground-subtle">
+        <p className="mt-0.5 text-caption leading-4 text-foreground-subtle">
           {multiTimeframe.alignment === "all_up"
             ? "日 / 周 / 月线方向一致向上，趋势强度最高"
             : multiTimeframe.alignment === "all_down"
@@ -273,7 +273,7 @@ function TimeframeTab({
 function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
   if (!backtest || backtest.samples === 0) {
     return (
-      <div className="rounded-md border border-border/60 bg-background-elevated/40 px-3 py-4 text-center text-[10px] text-foreground-subtle">
+      <div className="rounded-md border border-border/60 bg-background-elevated/40 px-3 py-4 text-center text-caption text-foreground-subtle">
         历史回测数据不足（需 ≥ 22 个交易日）
       </div>
     );
@@ -283,10 +283,10 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
     <div className="space-y-2">
       <div className="rounded-md border border-border/60 bg-background-elevated/60 p-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold">策略 vs 等权基准</span>
+          <span className="text-caption font-semibold">策略 vs 等权基准</span>
           <span
             className={cn(
-              "rounded-md border px-1.5 py-0.5 font-mono text-[10px]",
+              "rounded-md border px-1.5 py-0.5 font-mono text-caption",
               isOutperform
                 ? "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald"
                 : "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
@@ -295,12 +295,12 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
             α {backtest.alphaPct > 0 ? "+" : ""}{backtest.alphaPct.toFixed(2)}%
           </span>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+        <div className="mt-2 grid grid-cols-2 gap-2 text-caption">
           <div>
             <div className="text-foreground-subtle">策略累计收益</div>
             <div
               className={cn(
-                "font-mono text-[12px] font-semibold",
+                "font-mono text-footnote font-semibold",
                 backtest.cumulativeReturnPct >= 0 ? "text-accent-emerald" : "text-accent-rose",
               )}
             >
@@ -310,26 +310,26 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
           </div>
           <div>
             <div className="text-foreground-subtle">基准收益</div>
-            <div className="font-mono text-[12px] font-semibold">
+            <div className="font-mono text-footnote font-semibold">
               {backtest.benchmarkReturnPct >= 0 ? "+" : ""}
               {backtest.benchmarkReturnPct.toFixed(2)}%
             </div>
           </div>
           <div>
             <div className="text-foreground-subtle">最大回撤</div>
-            <div className="font-mono text-[12px] font-semibold text-accent-rose">
+            <div className="font-mono text-footnote font-semibold text-accent-rose">
               -{backtest.maxDrawdownPct.toFixed(2)}%
             </div>
           </div>
           <div>
             <div className="text-foreground-subtle">胜率</div>
-            <div className="font-mono text-[12px] font-semibold">
+            <div className="font-mono text-footnote font-semibold">
               {backtest.winRate.toFixed(0)}%
             </div>
           </div>
         </div>
       </div>
-      <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2 text-[10px] leading-4 text-foreground-muted">
+      <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2 text-caption leading-4 text-foreground-muted">
         样本 {backtest.samples} 个交易日，buy_watch 信号
         {backtest.signalDistribution.buy_watch} 次，平均持仓
         {backtest.avgHoldDays.toFixed(1)} 天。
@@ -344,7 +344,7 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
 function PositionTab({ positionPlan }: { positionPlan: PositionSizingPlan | null }) {
   if (!positionPlan) {
     return (
-      <div className="rounded-md border border-border/60 bg-background-elevated/40 px-3 py-4 text-center text-[10px] text-foreground-subtle">
+      <div className="rounded-md border border-border/60 bg-background-elevated/40 px-3 py-4 text-center text-caption text-foreground-subtle">
         仓位建议数据不足
       </div>
     );
@@ -352,32 +352,32 @@ function PositionTab({ positionPlan }: { positionPlan: PositionSizingPlan | null
   return (
     <div className="space-y-2">
       <div className="rounded-md border border-border/60 bg-background-elevated/60 p-2.5">
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <Target size={13} className="text-primary" />
           半凯利仓位建议
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 text-[10px]">
+        <div className="mt-2 grid grid-cols-3 gap-2 text-caption">
           <div>
             <div className="text-foreground-subtle">建议仓位</div>
-            <div className="font-mono text-[14px] font-semibold text-primary">
+            <div className="font-mono text-title3 font-semibold text-primary">
               {positionPlan.recommendedPositionPct.toFixed(1)}%
             </div>
           </div>
           <div>
             <div className="text-foreground-subtle">ATR(14)</div>
-            <div className="font-mono text-[12px]">
+            <div className="font-mono text-footnote">
               {positionPlan.atr14.toFixed(3)}
             </div>
           </div>
           <div>
             <div className="text-foreground-subtle">止损距离</div>
-            <div className="font-mono text-[12px]">
+            <div className="font-mono text-footnote">
               {positionPlan.stopDistancePct.toFixed(2)}%
             </div>
           </div>
         </div>
       </div>
-      <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2 text-[10px] leading-4 text-foreground-muted">
+      <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2 text-caption leading-4 text-foreground-muted">
         按 2% 单笔风险预算反推，估算单笔亏损
         {positionPlan.estimatedLossPct.toFixed(2)}%。1R 目标价
         {positionPlan.oneRTarget.toFixed(3)}（盈亏比 2:1）。

@@ -48,7 +48,7 @@ function FundFactorsEvidence({ verdict }: { verdict: SelectionVerdict }) {
   return (
     <div>
       <div
-        className="text-[10px] font-semibold"
+        className="text-caption font-semibold"
         title="由短名单研判拉取的净值/日线序列计算的确定性因子，仅作研究证据"
       >
         净值因子证据（T+1 口径）
@@ -56,8 +56,8 @@ function FundFactorsEvidence({ verdict }: { verdict: SelectionVerdict }) {
       <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
         {entries.map((entry) => (
           <div key={entry.label} className="min-w-0">
-            <dt className="text-[9px] text-foreground-subtle">{entry.label}</dt>
-            <dd className="font-mono text-[11px] text-foreground">{entry.value}</dd>
+            <dt className="text-caption text-foreground-subtle">{entry.label}</dt>
+            <dd className="font-mono text-caption text-foreground">{entry.value}</dd>
           </div>
         ))}
       </dl>

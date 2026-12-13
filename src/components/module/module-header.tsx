@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, Info } from "lucide-react";
+import { ArrowLeft, CaretDown, Info } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -45,18 +45,18 @@ export function ModuleHeader({
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border/60 bg-card/40 shadow-diffusion-sm glass-edge"
         >
-          <Icon className="h-5 w-5 text-primary" strokeWidth={1.5} />
+          <Icon size={20} weight="duotone" className="text-primary" />
         </motion.div>
 
         <div className="flex flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold tracking-tight">{m.name}</h1>
-            <span className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background/40 px-2 py-0.5 text-[10px] font-medium tracking-tight text-muted-foreground">
+            <span className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background/40 px-2 py-0.5 text-caption font-medium tracking-tight text-muted-foreground">
               <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} />
               {status.label}
             </span>
           </div>
-          <p className="text-[13px] leading-relaxed text-muted-foreground">
+          <p className="text-body leading-relaxed text-muted-foreground">
             {m.description}
           </p>
         </div>
@@ -69,7 +69,7 @@ export function ModuleHeader({
             className="h-7 self-start rounded-md px-2 text-xs"
           >
             <Link to="/">
-              <ArrowLeft className="h-3 w-3" strokeWidth={2} />
+              <ArrowLeft size={16} />
               返回
             </Link>
           </Button>
@@ -82,27 +82,24 @@ export function ModuleHeader({
           <summary
             className={cn(
               "flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5",
-              "text-[12px] font-medium tracking-tight text-foreground/85",
+              "text-footnote font-medium tracking-tight text-foreground/85",
               "transition-colors hover:bg-accent/40",
               "[&::-webkit-details-marker]:hidden",
             )}
           >
             <span className="flex items-center gap-2">
-              <Info
-                className="h-3.5 w-3.5 text-muted-foreground"
-                strokeWidth={1.75}
-              />
+              <Info size={16} className="text-muted-foreground" />
               模块说明
-              <span className="font-mono text-[10px] text-muted-foreground/60">
+              <span className="font-mono text-caption text-muted-foreground/60">
                 {m.longDescription!.split("\n\n").length} 段
               </span>
             </span>
-            <ChevronDown
-              className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-              strokeWidth={2}
+            <CaretDown
+              size={16}
+              className="text-muted-foreground transition-standard group-open:rotate-180"
             />
           </summary>
-          <div className="border-t border-border/60 px-3.5 py-3 text-[13px] leading-relaxed text-foreground/85">
+          <div className="border-t border-border/60 px-3.5 py-3 text-body leading-relaxed text-foreground/85">
             {m.longDescription!.split("\n\n").map((para, i) => (
               <p key={i} className="mb-2 last:mb-0">
                 {para}
@@ -118,7 +115,7 @@ export function ModuleHeader({
           {m.tags!.map((t) => (
             <span
               key={t}
-              className="rounded-md border border-border/60 bg-background/40 px-2 py-0.5 text-[10px] font-medium tracking-tight text-muted-foreground"
+              className="rounded-md border border-border/60 bg-background/40 px-2 py-0.5 text-caption font-medium tracking-tight text-muted-foreground"
             >
               {t}
             </span>

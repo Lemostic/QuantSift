@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, MotionConfig } from "framer-motion";
 import { NavRail } from "@/components/nav/nav-rail";
 import { TopBar } from "@/components/layout/top-bar";
 import { CommandPalette } from "@/components/palette/command-palette";
@@ -133,32 +133,36 @@ export function AppShell() {
   }, [trackRecent, trackRecentRoute]);
 
   return (
-    <TooltipProvider delayDuration={200}>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="relative flex h-[100dvh] min-h-[100dvh] w-screen overflow-hidden bg-background text-foreground"
-      >
-        <NavRail />
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <TopBar appInfo={appInfo} error={backendError} />
-          <main
-            // 全局滚动规范（R29）：窗口框架不滚动。页面自己声明滚动区，
-            // 表格 / 列表在面板内滚，长文档在正文区滚。
-            className="relative min-h-0 flex-1 overflow-hidden"
-            style={{ overscrollBehavior: "contain" }}
-          >
-            <Suspense fallback={<RouteLoadingState />}>
-              <Outlet />
-            </Suspense>
-          </main>
-        </div>
-      </motion.div>
+    // reducedMotion="user"：系统开启「减弱动态效果」时，framer-motion 的
+    // 位移 / 缩放类动画降级为淡入（与 index.css 的 CSS 分支同口径）。
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider delayDuration={200}>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="relative flex h-[100dvh] min-h-[100dvh] w-screen overflow-hidden bg-background text-foreground"
+        >
+          <NavRail />
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <TopBar appInfo={appInfo} error={backendError} />
+            <main
+              // 全局滚动规范（R29）：窗口框架不滚动。页面自己声明滚动区，
+              // 表格 / 列表在面板内滚，长文档在正文区滚。
+              className="relative min-h-0 flex-1 overflow-hidden"
+              style={{ overscrollBehavior: "contain" }}
+            >
+              <Suspense fallback={<RouteLoadingState />}>
+                <Outlet />
+              </Suspense>
+            </main>
+          </div>
+        </motion.div>
 
-      {/* Global Cmd/Ctrl+K palette. Listens for the shortcut inside. */}
-      <CommandPalette />
-    </TooltipProvider>
+        {/* Global Cmd/Ctrl+K palette. Listens for the shortcut inside. */}
+        <CommandPalette />
+      </TooltipProvider>
+    </MotionConfig>
   );
 }
 

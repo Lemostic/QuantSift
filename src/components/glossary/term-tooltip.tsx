@@ -42,19 +42,19 @@ export function TermTip({
         className="max-w-[320px] border-border/70 bg-background-overlay/95 shadow-diffusion"
       >
         <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+          <div className="flex items-center gap-1.5 text-caption font-semibold">
             <BookOpenText size={12} className="shrink-0 text-primary" />
             {term.term}
-            <span className="font-mono text-[8px] font-normal text-foreground-subtle">
+            <span className="font-mono text-caption font-normal text-foreground-subtle">
               {term.category}
             </span>
           </div>
-          <p className="text-[10px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             {term.summary}
           </p>
           <Link
             to={`/glossary?term=${encodeURIComponent(term.term)}`}
-            className="inline-flex items-center gap-1 text-[9px] font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
           >
             手册中查看完整解释
             <span aria-hidden>→</span>

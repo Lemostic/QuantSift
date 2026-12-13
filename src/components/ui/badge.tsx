@@ -2,8 +2,15 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+/**
+ * Badge — status pill.
+ *
+ * 11px (`text-caption`) is the floor for any text in the app, so a badge
+ * never drops below it. Motion is declared explicitly; focus comes from
+ * the baseline `:focus-visible` rule.
+ */
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[0.005em] transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption font-medium tracking-[0.005em] transition-standard",
   {
     variants: {
       variant: {
@@ -13,7 +20,7 @@ const badgeVariants = cva(
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
+        outline: "border-material-hairline text-foreground",
       },
     },
     defaultVariants: {

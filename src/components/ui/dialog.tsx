@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { X } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -43,7 +43,9 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2",
-        "rounded-xl border border-metallic bg-background-elevated/95 shadow-diffusion glass-edge",
+        // Material level 4 — the overlay recipe (border, 14px radius,
+        // hairline + layered shadow) replaces the old ad-hoc stack.
+        "material-overlay",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
         "data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
@@ -57,13 +59,13 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Close
           aria-label="关闭"
           className={cn(
+            // 28x28 hit area, control radius, 16px inline icon.
             "absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-md",
-            "text-foreground-muted opacity-70 transition-opacity",
+            "text-foreground-muted opacity-70 transition-standard",
             "hover:opacity-100 hover:bg-accent/60",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
-          <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <X size={16} />
         </DialogPrimitive.Close>
       )}
     </DialogPrimitive.Content>
@@ -78,7 +80,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-[15px] font-semibold tracking-tight text-foreground",
+      "text-title3 font-semibold tracking-tight text-foreground",
       className,
     )}
     {...props}
@@ -92,7 +94,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-[12px] text-foreground-muted", className)}
+    className={cn("text-footnote text-foreground-muted", className)}
     {...props}
   />
 ));

@@ -49,13 +49,15 @@ export function NavRail() {
       data-fs-area="nav"
       data-nav-rail={collapsed ? "compact" : "expanded"}
       className={cn(
-        "relative flex h-full shrink-0 flex-col border-r border-border/70 bg-background-elevated/78 shadow-[inset_-1px_0_0_rgba(255,255,255,0.28)] backdrop-blur-2xl transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.025)]",
+        // Material level 2 (translucent chrome) + the hairline that
+        // separates it from the canvas.
+        "material-sidebar relative flex h-full shrink-0 flex-col border-r border-material-hairline transition-[width] duration-200 ease-apple",
         collapsed ? "w-[60px]" : "w-[224px]",
       )}
     >
       <div
         className={cn(
-          "flex h-[60px] shrink-0 items-center border-b border-border/70",
+          "flex h-[60px] shrink-0 items-center border-b border-material-hairline",
           collapsed ? "justify-center" : "gap-2.5 px-3.5",
         )}
       >
@@ -64,7 +66,7 @@ export function NavRail() {
             <NavLink
               to="/"
               aria-label="QuantSift 研究工作台"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--primary-glow),inset_0_1px_0_rgba(255,255,255,0.28)] transition-[filter,transform] hover:brightness-110 active:scale-[0.96]"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--primary-glow),inset_0_1px_0_rgba(255,255,255,0.28)] transition-standard hover:brightness-110 active:scale-[0.96]"
             >
               <QuantSiftMark className="h-[20px] w-[20px]" />
             </NavLink>
@@ -74,10 +76,10 @@ export function NavRail() {
 
         {!collapsed && (
           <div className="min-w-0 leading-[1.15]">
-            <div className="truncate text-[13px] font-semibold tracking-[-0.01em]">
+            <div className="truncate text-body font-semibold tracking-[-0.01em]">
               QuantSift
             </div>
-            <div className="mt-0.5 truncate font-mono text-[9px] text-foreground-subtle">
+            <div className="mt-0.5 truncate font-mono text-caption text-foreground-subtle">
               LOCAL RESEARCH
             </div>
           </div>
@@ -121,7 +123,7 @@ export function NavRail() {
       <div
         data-nav-footer
         className={cn(
-          "shrink-0 border-t border-border/70 py-2",
+          "shrink-0 border-t border-material-hairline py-2",
           collapsed
             ? "flex flex-col items-center gap-1"
             : "flex flex-col gap-1 px-2.5",
@@ -136,16 +138,17 @@ export function NavRail() {
               aria-label={collapsed ? "展开侧边栏" : "收起侧边栏"}
               aria-expanded={!collapsed}
               className={cn(
-                "group flex items-center rounded-lg text-foreground-subtle outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/35",
+                "group flex items-center rounded-lg text-foreground-subtle transition-standard hover:bg-accent hover:text-foreground",
                 collapsed
                   ? "h-[var(--rail-item)] w-[var(--rail-item)] justify-center"
-                  : "h-[var(--rail-item-expanded)] gap-2.5 px-2.5 text-[12px] font-medium",
+                  : "h-[var(--rail-item-expanded)] gap-2.5 px-2.5 text-footnote font-medium",
               )}
             >
               <SidebarSimple
-                size={collapsed ? 18 : 17}
+                size={16}
+                weight="duotone"
                 className={cn(
-                  "shrink-0 transition-transform duration-200",
+                  "shrink-0 transition-standard",
                   !collapsed && "rotate-180",
                 )}
               />
@@ -185,7 +188,7 @@ function GroupDivider({
         aria-label={label}
         className="mt-2 flex shrink-0 items-center gap-2 px-2.5 pb-1 first:mt-0"
       >
-        <span className="font-mono text-[9px] font-medium tracking-[0.08em] text-foreground-subtle">
+        <span className="font-mono text-caption font-medium tracking-[0.08em] text-foreground-subtle">
           {label}
         </span>
         <span className="h-px flex-1 bg-border/70" />
@@ -202,7 +205,7 @@ function GroupDivider({
           aria-label={label}
           className="group flex h-2.5 w-full shrink-0 cursor-default items-center justify-center"
         >
-          <span className="h-px w-4 bg-border-strong/60 transition-[width,background-color] duration-200 group-hover:w-5 group-hover:bg-border-strong" />
+          <span className="h-px w-4 bg-border-strong/60 transition-standard group-hover:w-5 group-hover:bg-border-strong" />
         </div>
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
@@ -230,10 +233,10 @@ function RailLink({
       end={item.path === "/"}
       aria-label={item.label}
       className={cn(
-        "group relative flex items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/35",
+        "group relative flex items-center rounded-lg transition-standard",
         collapsed
           ? "h-[var(--rail-item)] w-[var(--rail-item)] justify-center"
-          : "h-[var(--rail-item-expanded)] gap-2.5 px-2.5 text-[12px] font-medium",
+          : "h-[var(--rail-item-expanded)] gap-2.5 px-2.5 text-footnote font-medium",
         isActive
           ? "nav-active text-primary"
           : "text-foreground-muted hover:bg-accent hover:text-foreground",
@@ -242,7 +245,7 @@ function RailLink({
       <span
         aria-hidden
         className={cn(
-          "absolute top-1/2 h-3.5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity",
+          "absolute top-1/2 h-3.5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-standard",
           collapsed ? "-left-3" : "-left-2.5",
           isActive
             ? "opacity-100 shadow-[0_0_10px_-1px_var(--primary-glow)]"
@@ -250,8 +253,8 @@ function RailLink({
         )}
       />
       <IconComponent
-        size={collapsed ? 19 : 17}
-        weight={isActive ? "fill" : "regular"}
+        size={16}
+        weight={isActive ? "fill" : "duotone"}
         className="shrink-0"
       />
       {!collapsed && <span className="truncate">{item.label}</span>}
@@ -265,7 +268,7 @@ function RailLink({
       <TooltipTrigger asChild>{link}</TooltipTrigger>
       <TooltipContent side="right" className="max-w-[240px]">
         <div className="font-medium">{item.label}</div>
-        <div className="mt-0.5 text-[10px] leading-4 text-foreground-muted">
+        <div className="mt-0.5 text-caption leading-4 text-foreground-muted">
           {item.description}
         </div>
       </TooltipContent>

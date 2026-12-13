@@ -100,12 +100,12 @@ export function AlertsPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             DELIVERY / ALERT CENTER
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">提醒中心</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               管理扫描后的提醒策略、Bark 推送和本地发件箱
             </p>
           </div>
@@ -198,7 +198,7 @@ export function AlertsPage() {
             <div className="space-y-3 px-4 py-3.5">
               <div>
                 <div className="text-xs font-medium">Bark 推送配置</div>
-                <div className="mt-1 text-[11px] text-foreground-subtle">
+                <div className="mt-1 text-caption text-foreground-subtle">
                   与每日简报共用；设备密钥只保存在本机，只需配置一次。
                 </div>
               </div>
@@ -230,7 +230,7 @@ export function AlertsPage() {
                   <label
                     key={signal}
                     className={cn(
-                      "flex min-w-0 items-center gap-2 border px-2.5 py-2 text-[11px]",
+                      "flex min-w-0 items-center gap-2 border px-2.5 py-2 text-caption",
                       draft.policy.signals.includes(signal)
                         ? "border-primary/40 bg-primary/[0.06] text-foreground"
                         : "border-border text-foreground-muted",
@@ -271,7 +271,7 @@ export function AlertsPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-medium">免打扰时段</div>
-                  <div className="mt-1 text-[11px] text-foreground-subtle">
+                  <div className="mt-1 text-caption text-foreground-subtle">
                     期间生成的提醒延迟到结束时间
                   </div>
                 </div>
@@ -368,10 +368,10 @@ function PushLogSection() {
         action={
           <div className="flex shrink-0 items-center gap-2">
             {pushNow.error ? (
-              <span className="text-[10px] text-destructive">{pushNow.error}</span>
+              <span className="text-caption text-destructive">{pushNow.error}</span>
             ) : null}
             {pushNow.notice ? (
-              <span className="text-[10px] text-accent-emerald">{pushNow.notice}</span>
+              <span className="text-caption text-accent-emerald">{pushNow.notice}</span>
             ) : null}
             <Button
               variant="outline"
@@ -428,7 +428,7 @@ function PushLogSection() {
                       <span className="text-xs font-medium">
                         {job.windowLabel}
                       </span>
-                      <span className="font-mono text-[10px] text-foreground-subtle">
+                      <span className="font-mono text-caption text-foreground-subtle">
                         {job.scheduleId === "manual" ||
                         job.windowId.startsWith("manual-")
                           ? "手动触发"
@@ -440,7 +440,7 @@ function PushLogSection() {
                             })}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-foreground-muted">
+                    <div className="mt-0.5 text-caption text-foreground-muted">
                       {job.status === "sent"
                         ? `已推送到手机 · ${job.instrumentCount} 只标的`
                         : job.status === "failed"
@@ -513,7 +513,7 @@ function SectionHeader({
     <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-4 py-3.5">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-[10px] text-foreground-subtle">{detail}</span>
+        <span className="text-caption text-foreground-subtle">{detail}</span>
       </div>
       {action}
     </div>
@@ -533,7 +533,7 @@ function SettingRow({
     <label className="flex items-center justify-between gap-4 px-4 py-3.5">
       <span>
         <span className="block text-xs font-medium">{title}</span>
-        <span className="mt-1 block text-[11px] text-foreground-subtle">
+        <span className="mt-1 block text-caption text-foreground-subtle">
           {description}
         </span>
       </span>
@@ -557,7 +557,7 @@ function NumberField({
 }) {
   return (
     <label>
-      <span className="text-[11px] text-foreground-muted">{label}</span>
+      <span className="text-caption text-foreground-muted">{label}</span>
       <input
         type="number"
         value={value}
@@ -583,7 +583,7 @@ function StatusMetric({
 }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-4 border-t border-border px-3 py-3 first:border-t-0 sm:block sm:border-l sm:border-t-0 sm:px-4 sm:py-3.5 sm:first:border-l-0">
-      <div className="flex items-center gap-2 text-[11px] text-foreground-muted">
+      <div className="flex items-center gap-2 text-caption text-foreground-muted">
         <Icon className={cn("h-3.5 w-3.5", active ? "text-accent-emerald" : "text-foreground-subtle")} />
         <span className="truncate">{label}</span>
       </div>
@@ -623,25 +623,25 @@ function OutboxRow({
             )}
           />
           <span className="text-xs font-medium">{status.label}</span>
-          <Badge variant="outline" className="text-[9px]">
+          <Badge variant="outline" className="text-caption">
             {job.recipient === "Bark" ? "Bark" : "本地记录"}
           </Badge>
-          <span className="font-mono text-[10px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {job.score > 0 ? `${job.score} 分` : "系统提醒"}
           </span>
         </div>
-        <p className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1.5 line-clamp-2 text-caption leading-4 text-foreground-muted">
           {job.message}
         </p>
         {job.lastError && (
-          <p className="mt-1 text-[10px] text-accent-rose">{job.lastError}</p>
+          <p className="mt-1 text-caption text-accent-rose">{job.lastError}</p>
         )}
-        <div className="mt-1.5 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-1.5 font-mono text-caption text-foreground-subtle">
           {job.provider} · {job.marketDate} · 尝试 {job.attemptCount} 次
         </div>
       </div>
       <div className="flex flex-col items-end justify-between gap-2">
-        <time className="whitespace-nowrap font-mono text-[10px] text-foreground-subtle">
+        <time className="whitespace-nowrap font-mono text-caption text-foreground-subtle">
           {new Date(job.createdAt).toLocaleString("zh-CN", {
             month: "2-digit",
             day: "2-digit",

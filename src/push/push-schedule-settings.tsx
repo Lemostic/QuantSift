@@ -95,11 +95,11 @@ export function PushScheduleSettings() {
             <ClockCountdown className="h-3.5 w-3.5 text-primary" />
             自动推送与调度
           </h3>
-          <p className="mt-1 text-[10px] leading-4 text-foreground-subtle">
+          <p className="mt-1 text-caption leading-4 text-foreground-subtle">
             总开关只控制自动 Cron；立即推送不受影响。修改会即时保存在本机。
           </p>
         </div>
-        <span className="rounded-full border border-border/60 bg-background/50 px-2 py-0.5 font-mono text-[9px] text-foreground-subtle">
+        <span className="rounded-full border border-border/60 bg-background/50 px-2 py-0.5 font-mono text-caption text-foreground-subtle">
           {enabledSchedules}/{settings.schedules.length} 条启用
         </span>
       </div>
@@ -107,7 +107,7 @@ export function PushScheduleSettings() {
       <label className="flex items-center justify-between gap-4 border border-border/60 bg-background/40 px-3.5 py-3">
         <span>
           <span className="block text-xs font-semibold">启用每日推送</span>
-          <span className="mt-0.5 block text-[10px] leading-4 text-foreground-subtle">
+          <span className="mt-0.5 block text-caption leading-4 text-foreground-subtle">
             关闭后所有 Cron 暂停；已经排队的单次推送仍可手动处理。
           </span>
         </span>
@@ -122,7 +122,7 @@ export function PushScheduleSettings() {
 
       <div className="grid gap-3 md:grid-cols-2">
         <label className="block border border-border/60 bg-background/40 px-3 py-2.5">
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             新增调度的默认模型刷新
           </span>
           <select
@@ -142,7 +142,7 @@ export function PushScheduleSettings() {
             <option value="per-window">每次重新分析（最新）</option>
           </select>
         </label>
-        <label className="flex items-center gap-2 border border-border/60 bg-background/40 px-3 py-2.5 text-[10px] text-foreground-muted">
+        <label className="flex items-center gap-2 border border-border/60 bg-background/40 px-3 py-2.5 text-caption text-foreground-muted">
           <input
             type="checkbox"
             aria-label="手动推送使用实时价格"
@@ -169,7 +169,7 @@ export function PushScheduleSettings() {
             <Power className="h-3.5 w-3.5 text-primary" />
             开机自启（托盘常驻）
           </span>
-          <span className="mt-1 block text-[10px] leading-4 text-foreground-subtle">
+          <span className="mt-1 block text-caption leading-4 text-foreground-subtle">
             开机后自动启动并驻留托盘，Cron 才能按时触发；关闭窗口不会退出。
           </span>
         </span>
@@ -184,7 +184,7 @@ export function PushScheduleSettings() {
       </label>
 
       {error ? (
-        <p className="flex items-center gap-1.5 text-[11px] text-destructive">
+        <p className="flex items-center gap-1.5 text-caption text-destructive">
           <Warning className="h-3.5 w-3.5" />
           {error}
         </p>
@@ -192,7 +192,7 @@ export function PushScheduleSettings() {
 
       <div className="flex items-start gap-2 border border-border/50 bg-muted/25 px-3 py-2.5">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
-        <p className="text-[10px] leading-4 text-foreground-subtle">
+        <p className="text-caption leading-4 text-foreground-subtle">
           推送标的来自观察列表中开启「参与定时分析」的条目。Cron 按
           Asia/Shanghai 执行；应用退出期间错过的触发不会补发。
         </p>

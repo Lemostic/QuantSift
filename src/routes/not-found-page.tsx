@@ -14,16 +14,16 @@ export function NotFoundPage() {
         className="surface-grid pointer-events-none absolute inset-0 opacity-25"
       />
       <div className="relative flex w-full max-w-sm flex-col items-center">
-        <div className="font-mono text-[9px] font-semibold tracking-[0.18em] text-primary">
+        <div className="font-mono text-caption font-semibold tracking-[0.18em] text-primary">
           SIGNAL LOST
         </div>
         <div className="numeric mt-3 text-5xl font-semibold leading-none text-foreground">
           404
         </div>
-        <p className="mt-4 text-[13px] font-semibold text-foreground">
+        <p className="mt-4 text-body font-semibold text-foreground">
           这个页面不存在
         </p>
-        <p className="mt-1.5 text-[11px] leading-5 text-foreground-muted">
+        <p className="mt-1.5 text-caption leading-5 text-foreground-muted">
           链接可能已失效，或该模块已被移出当前版本。回到工作台继续研究，
           或用搜索直接跳转。
         </p>
@@ -46,7 +46,7 @@ export function NotFoundPage() {
             搜索
           </Button>
         </div>
-        <div className="mt-8 flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-8 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span className="h-1.5 w-1.5 rounded-full bg-primary/60" />
           QUANTSIFT · LOCAL RESEARCH
         </div>

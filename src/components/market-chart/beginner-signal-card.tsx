@@ -80,7 +80,7 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
           <span className={`font-mono text-sm font-semibold ${tone.text}`}>
             {signal.verdictLabel}
           </span>
-          <span className="font-mono text-[10px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {VERDICT_HINT[signal.verdict]}
           </span>
         </div>
@@ -88,7 +88,7 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
           {signal.headline}
         </p>
         {signal.reasons.length > 0 && (
-          <ul className="mt-2 space-y-0.5 text-[11px] text-foreground-muted">
+          <ul className="mt-2 space-y-0.5 text-caption text-foreground-muted">
             {signal.reasons.map((reason, index) => (
               <li
                 key={index}
@@ -103,13 +103,13 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
           </ul>
         )}
         {signal.caution && (
-          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-accent-rose">
+          <p className="mt-2 flex items-center gap-1.5 text-caption text-accent-rose">
             <ShieldWarning size={12} weight="duotone" aria-hidden />
             <span className="font-mono">{signal.caution}</span>
           </p>
         )}
         {signal.verdict === "consider_buy" && (
-          <p className="mt-2 flex items-center gap-1.5 text-[10px] text-foreground-subtle">
+          <p className="mt-2 flex items-center gap-1.5 text-caption text-foreground-subtle">
             <Lightning size={11} weight="duotone" aria-hidden />
             <span>本卡片来自确定性规则（不调用 AI），可作为快速决策参考。</span>
           </p>

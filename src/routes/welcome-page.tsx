@@ -162,12 +162,12 @@ export function WelcomePage() {
     <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "overflow-y-auto")}>
       <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:py-12">
         <header className="border-b border-border/70 pb-4">
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             SYSTEM / GETTING STARTED
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">首次启动引导</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               五步走完数据源、自选与扫描的初始化，随时可以跳过
             </p>
           </div>
@@ -184,7 +184,7 @@ export function WelcomePage() {
               <li key={entry} className="flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[9px]",
+                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-caption",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : passed
@@ -196,7 +196,7 @@ export function WelcomePage() {
                 </span>
                 <span
                   className={cn(
-                    "text-[11px]",
+                    "text-caption",
                     active
                       ? "font-medium text-foreground"
                       : "text-foreground-muted",
@@ -329,14 +329,14 @@ function SourceCheckStep() {
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">数据源自检</h2>
-        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1 text-caption leading-4 text-foreground-muted">
           先确认行情来源是否连通：K 线用于推荐计算，快照用于盘中最新价，
           净值与搜索各自独立。全失败也能继续，稍后可在偏好页重新检测。
         </p>
       </div>
 
       {checking && (
-        <p role="status" className="text-[11px] text-foreground-muted">
+        <p role="status" className="text-caption text-foreground-muted">
           正在检测数据源…
         </p>
       )}
@@ -344,7 +344,7 @@ function SourceCheckStep() {
       {error && !checking && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             无法完成数据源检测：{error}
             。这不影响继续引导（例如在浏览器里预览时没有桌面后端），
             你可以在偏好设置的「市场数据」里随时重新检测。
@@ -355,7 +355,7 @@ function SourceCheckStep() {
       {!checking && clientFailure && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-rose" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             {clientFailure.label}初始化失败：{clientFailure.detail}
             。所有网络源都无法使用，可先用离线样本继续体验。
           </p>
@@ -364,10 +364,10 @@ function SourceCheckStep() {
 
       {!checking && !error && status && (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 text-caption">
             <Check size={13} className="text-accent-emerald" />
             <span className="text-foreground-muted">{status.summary}</span>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               · {status.cachedAt.slice(0, 16).replace("T", " ")}
             </span>
           </div>
@@ -390,18 +390,18 @@ function SourceCheckStep() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium">{group.label}</span>
-                    <span className="font-mono text-[9px] text-foreground-subtle">
+                    <span className="font-mono text-caption text-foreground-subtle">
                       {groupChecks.length === 0
                         ? "无探针"
                         : `${groupChecks.filter((check) => check.ok).length}/${groupChecks.length}`}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[10px] text-foreground-subtle">
+                  <p className="mt-0.5 text-caption text-foreground-subtle">
                     {group.hint}
                   </p>
                   <ul className="mt-2 space-y-1">
                     {groupChecks.length === 0 && (
-                      <li className="text-[10px] text-foreground-subtle">
+                      <li className="text-caption text-foreground-subtle">
                         本次体检未包含该类探针。
                       </li>
                     )}
@@ -417,13 +417,13 @@ function SourceCheckStep() {
                               check.ok ? "bg-accent-emerald" : "bg-accent-rose",
                             )}
                           />
-                          <span className="truncate text-[11px]">
+                          <span className="truncate text-caption">
                             {check.label}
                           </span>
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 truncate pl-2 font-mono text-[9px]",
+                            "shrink-0 truncate pl-2 font-mono text-caption",
                             check.ok
                               ? "text-accent-emerald"
                               : "text-accent-rose",
@@ -502,14 +502,14 @@ function PickSourceStep({
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">一键选源</h2>
-        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1 text-caption leading-4 text-foreground-muted">
           选择一个全局行情来源。「智能回退」会在失败时自动切换其它免费源，
           也是推荐选项；体检失败的源已禁用并标注原因。
         </p>
       </div>
 
       {checks === null && (
-        <p role="status" className="text-[11px] text-foreground-muted">
+        <p role="status" className="text-caption text-foreground-muted">
           正在读取体检结果…
         </p>
       )}
@@ -517,7 +517,7 @@ function PickSourceStep({
       {allDown && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             所有实时源当前都不可用（可能是断网或接口限频）。你可以先用
             「离线样本」继续体验：那是录制的样本数据，<strong>不代表真实行情</strong>
             ，仅用于熟悉界面与流程。
@@ -554,16 +554,16 @@ function PickSourceStep({
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{meta.label}</span>
                   {recommended === liveId && (
-                    <span className="rounded border border-primary/40 px-1 font-mono text-[8px] uppercase text-primary">
+                    <span className="rounded border border-primary/40 px-1 font-mono text-caption uppercase text-primary">
                       推荐
                     </span>
                   )}
                 </span>
-                <span className="mt-1 block text-[11px] leading-4 text-muted-foreground">
+                <span className="mt-1 block text-caption leading-4 text-muted-foreground">
                   {meta.detail}
                 </span>
                 {!state.available && (
-                  <span className="mt-1 block text-[10px] leading-4 text-accent-rose">
+                  <span className="mt-1 block text-caption leading-4 text-accent-rose">
                     {state.detail ?? "体检未通过"}
                   </span>
                 )}
@@ -586,7 +586,7 @@ function PickSourceStep({
             <Database size={15} className="text-accent-amber" />
             <span className="text-xs font-medium">离线样本</span>
           </div>
-          <p className="mt-1 text-[10px] leading-4 text-foreground-muted">
+          <p className="mt-1 text-caption leading-4 text-foreground-muted">
             固定录制的样本数据，仅用于演示与测试，不代表当前市场行情。
           </p>
         </div>
@@ -602,7 +602,7 @@ function PickSourceStep({
       </div>
 
       {error && (
-        <p className="text-[10px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           无法读取体检结果（{error}），请自行选择数据源。
         </p>
       )}
@@ -696,7 +696,7 @@ function AddInstrumentsStep() {
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">添加自选</h2>
-        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1 text-caption leading-4 text-foreground-muted">
           至少添加 1 个标的即可开始研究；推荐、扫描、提醒都围绕自选运行。
           也可以先跳过这一步，稍后在「我的观察列表」里添加。
         </p>
@@ -722,7 +722,7 @@ function AddInstrumentsStep() {
           {watchlist.entries.map((entry) => (
             <li
               key={entry.instrumentId}
-              className="flex items-center gap-1.5 rounded border border-border/60 bg-background/40 px-2 py-1 text-[11px]"
+              className="flex items-center gap-1.5 rounded border border-border/60 bg-background/40 px-2 py-1 text-caption"
             >
               <Check size={11} className="text-accent-emerald" />
               <span>{entry.instrumentId}</span>
@@ -741,15 +741,15 @@ function AddInstrumentsStep() {
 
       <div className="rounded-md border border-border/60">
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-          <span className="text-[10px] uppercase text-foreground-subtle">
+          <span className="text-caption uppercase text-foreground-subtle">
             {query.trim() ? "搜索结果" : "精选标的"}
           </span>
           {searching && (
-            <span className="text-[10px] text-foreground-subtle">搜索中…</span>
+            <span className="text-caption text-foreground-subtle">搜索中…</span>
           )}
         </div>
         {candidates.length === 0 ? (
-          <p className="px-3 py-3 text-[11px] text-foreground-muted">
+          <p className="px-3 py-3 text-caption text-foreground-muted">
             {query.trim()
               ? "没有匹配的标的，换个代码或名称试试。"
               : "没有推荐的标的清单，可直接用上面的搜索框添加。"}
@@ -762,10 +762,10 @@ function AddInstrumentsStep() {
                 className="flex items-center justify-between gap-3 px-3 py-2"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[11px] font-medium">
+                  <span className="block truncate text-caption font-medium">
                     {instrument.name}
                   </span>
-                  <span className="font-mono text-[9px] text-foreground-subtle">
+                  <span className="font-mono text-caption text-foreground-subtle">
                     {instrument.symbol} · {instrument.exchange} ·{" "}
                     {instrument.kind === "fund" ? "基金" : "股票"}
                   </span>
@@ -774,7 +774,7 @@ function AddInstrumentsStep() {
                   type="button"
                   aria-label={`添加 ${instrument.name}`}
                   onClick={() => void addInstrument(instrument.id)}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] font-medium transition-colors hover:bg-accent"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-caption font-medium transition-colors hover:bg-accent"
                 >
                   <Plus size={12} />
                   添加
@@ -786,7 +786,7 @@ function AddInstrumentsStep() {
       </div>
 
       {notice && (
-        <p role="status" className="text-[11px] text-foreground-muted">
+        <p role="status" className="text-caption text-foreground-muted">
           {notice}
         </p>
       )}
@@ -817,7 +817,7 @@ function EnableScansStep({
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">开启扫描</h2>
-        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1 text-caption leading-4 text-foreground-muted">
           开启后应用会在交易时段自动跑扫描并汇总提醒。两个计划都沿用默认配置，
           之后可在「自动扫描」与偏好设置里调整。
         </p>
@@ -839,7 +839,7 @@ function EnableScansStep({
       />
 
       {error && (
-        <p role="status" className="text-[11px] text-accent-rose">
+        <p role="status" className="text-caption text-accent-rose">
           保存扫描计划失败：{error}
         </p>
       )}
@@ -883,7 +883,7 @@ function ScanPlanRow({
         <span className="mt-0.5 shrink-0">{icon}</span>
         <span className="min-w-0">
           <span className="block text-xs font-medium">{title}</span>
-          <span className="mt-0.5 block text-[10px] leading-4 text-foreground-muted">
+          <span className="mt-0.5 block text-caption leading-4 text-foreground-muted">
             {detail}
           </span>
         </span>
@@ -914,7 +914,7 @@ function DoneStep({
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">完成</h2>
-        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+        <p className="mt-1 text-caption leading-4 text-foreground-muted">
           引导结束。首页的「今日待办」会列出需要复核的信号与数据问题，
           自选、扫描、提醒都可以随时回到对应页面调整。
         </p>
@@ -922,22 +922,22 @@ function DoneStep({
 
       <ul className="divide-y divide-border/50 rounded-md border border-border/60">
         <li className="flex items-center justify-between gap-3 px-3 py-2">
-          <span className="flex items-center gap-2 text-[11px]">
+          <span className="flex items-center gap-2 text-caption">
             <WifiHigh size={13} className="text-primary" />
             行情来源
           </span>
-          <span className="text-[11px] font-medium">{sourceLabel(source)}</span>
+          <span className="text-caption font-medium">{sourceLabel(source)}</span>
         </li>
         <li className="flex items-center justify-between gap-3 px-3 py-2">
-          <span className="flex items-center gap-2 text-[11px]">
+          <span className="flex items-center gap-2 text-caption">
             <ListChecks size={13} className="text-primary" />
             自选标的
           </span>
-          <span className="text-[11px] font-medium">{watchlistCount} 个</span>
+          <span className="text-caption font-medium">{watchlistCount} 个</span>
         </li>
       </ul>
 
-      <p className="text-[10px] leading-4 text-foreground-subtle">
+      <p className="text-caption leading-4 text-foreground-subtle">
         提示：本向导不会读取或保存任何 API Key；AI 模型配置请到偏好设置的
         「AI 分析模型」里自行填写，密钥只保存在本机。
       </p>

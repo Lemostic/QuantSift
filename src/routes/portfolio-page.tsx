@@ -251,12 +251,12 @@ export function PortfolioPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             PORTFOLIO / RISK REVIEW
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">持仓研究</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               记录成本并将退出风险与每日研究信号联动
             </p>
           </div>
@@ -355,16 +355,16 @@ export function PortfolioPage() {
           <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">持仓清单</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 成本、市值、浮盈亏与退出风险统一复核
               </p>
             </div>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {portfolio.positions.length} POSITIONS
             </span>
           </div>
 
-          <div className="hidden shrink-0 grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
+          <div className="hidden shrink-0 grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-caption text-foreground-subtle lg:grid">
             <span>ASSET</span>
             <span className="text-right">POSITION</span>
             <span className="text-right">MARKET VALUE</span>
@@ -468,7 +468,7 @@ export function PortfolioPage() {
         </aside>
       </section>
 
-      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle sm:text-xs">
+      <footer className="flex shrink-0 items-start gap-2 border-t border-border/70 pt-3 text-caption leading-4 text-foreground-subtle sm:text-xs">
         <ShieldWarning size={15} className="mt-0.5 shrink-0" />
         <span>退出风险仅根据本地成本、预设阈值与研究信号生成，不会自动卖出或连接券商。</span>
       </footer>
@@ -518,10 +518,10 @@ function PortfolioDecisionCenter({
     <section className="grid shrink-0 gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
       <div className="panel p-4">
         <div className="flex items-center justify-between">
-          <div><div className="font-mono text-[8px] font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
+          <div><div className="font-mono text-caption font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
           <Gauge size={18} className="text-primary" />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
+        <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
           <MetricMini label="波动代理" value={`${overview.volatilityProxyPct.toFixed(1)}%`} />
           <MetricMini label="最大权重" value={`${overview.maxWeightPct.toFixed(1)}%`} tone={overview.maxWeightPct > 35 ? "warning" : "neutral"} />
           <MetricMini label="集中度" value={concentrationLabel} tone={overview.concentrationRisk === "high" ? "negative" : "neutral"} />
@@ -530,27 +530,27 @@ function PortfolioDecisionCenter({
         <div className="mt-3 space-y-1.5">
           {overview.exposures.slice(0, 4).map((exposure) => (
             <div key={exposure.instrumentId}>
-              <div className="flex justify-between text-[9px]"><span>{exposure.instrumentId}</span><span className="font-mono">{exposure.weightPct.toFixed(1)}%</span></div>
+              <div className="flex justify-between text-caption"><span>{exposure.instrumentId}</span><span className="font-mono">{exposure.weightPct.toFixed(1)}%</span></div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", exposure.concentration === "elevated" ? "bg-accent-amber" : "bg-primary")} style={{ width: `${Math.min(100, exposure.weightPct)}%` }} /></div>
             </div>
           ))}
         </div>
-        {overview.missingCount > 0 && <p className="mt-2 text-[9px] text-accent-amber">{overview.missingCount} 个持仓暂无行情，风险摘要未假设其价值。</p>}
+        {overview.missingCount > 0 && <p className="mt-2 text-caption text-accent-amber">{overview.missingCount} 个持仓暂无行情，风险摘要未假设其价值。</p>}
       </div>
       <div className="panel p-4">
-        <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">STRESS LAB</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
+        <div className="flex items-center justify-between"><div><div className="font-mono text-caption font-semibold text-primary">STRESS LAB</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {(["market_drawdown", "volatility_spike", "single_gap"] as const).map((kind) => <button key={kind} type="button" onClick={() => onStressKindChange(kind)} className={cn("rounded border px-2 py-1 text-[9px]", stressKind === kind ? "border-primary/50 bg-primary/[0.08] text-primary" : "border-border/60 text-foreground-muted")}>{kind === "market_drawdown" ? "市场回撤" : kind === "volatility_spike" ? "波动放大" : "单标的跳空"}</button>)}
+          {(["market_drawdown", "volatility_spike", "single_gap"] as const).map((kind) => <button key={kind} type="button" onClick={() => onStressKindChange(kind)} className={cn("rounded border px-2 py-1 text-caption", stressKind === kind ? "border-primary/50 bg-primary/[0.08] text-primary" : "border-border/60 text-foreground-muted")}>{kind === "market_drawdown" ? "市场回撤" : kind === "volatility_spike" ? "波动放大" : "单标的跳空"}</button>)}
         </div>
-        <label className="mt-3 block text-[9px] text-foreground-muted">冲击幅度 {shockPct}%<input aria-label="压力测试冲击幅度" type="range" min={1} max={30} value={shockPct} onChange={(event) => onShockChange(Number(event.target.value))} className="mt-1 w-full accent-primary" /></label>
-        {stress ? <div className="mt-3 border-l-2 border-accent-rose px-2"><div className="text-[9px] text-foreground-muted">预计组合影响</div><div className="mt-0.5 font-mono text-lg font-semibold text-accent-rose">{formatMoney(stress.totalImpact)} <span className="text-xs">({stress.impactPct.toFixed(1)}%)</span></div><div className="mt-1 text-[9px]">风险等级：<span className="font-medium">{stress.riskLevel === "high" ? "高" : stress.riskLevel === "medium" ? "中" : "低"}</span></div></div> : <p className="mt-4 text-[9px] text-foreground-muted">添加持仓后可运行压力测试。</p>}
+        <label className="mt-3 block text-caption text-foreground-muted">冲击幅度 {shockPct}%<input aria-label="压力测试冲击幅度" type="range" min={1} max={30} value={shockPct} onChange={(event) => onShockChange(Number(event.target.value))} className="mt-1 w-full accent-primary" /></label>
+        {stress ? <div className="mt-3 border-l-2 border-accent-rose px-2"><div className="text-caption text-foreground-muted">预计组合影响</div><div className="mt-0.5 font-mono text-lg font-semibold text-accent-rose">{formatMoney(stress.totalImpact)} <span className="text-xs">({stress.impactPct.toFixed(1)}%)</span></div><div className="mt-1 text-caption">风险等级：<span className="font-medium">{stress.riskLevel === "high" ? "高" : stress.riskLevel === "medium" ? "中" : "低"}</span></div></div> : <p className="mt-4 text-caption text-foreground-muted">添加持仓后可运行压力测试。</p>}
       </div>
       <div className="panel p-4">
-        <div className="flex items-center justify-between"><div><div className="font-mono text-[8px] font-semibold text-primary">RESEARCH SNAPSHOTS</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
-        <p className="mt-2 text-[9px] leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
+        <div className="flex items-center justify-between"><div><div className="font-mono text-caption font-semibold text-primary">RESEARCH SNAPSHOTS</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
+        <p className="mt-2 text-caption leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
         <div className="mt-3 flex gap-1.5"><Button size="sm" onClick={onSaveSnapshot} disabled={!stress || snapshots.length === 0}>保存快照</Button><Button size="sm" variant="outline" onClick={() => void copySnapshot()} disabled={!selectedSnapshot}><Copy size={13} />复制 Markdown</Button></div>
-        <div className="mt-3 max-h-20 space-y-1 overflow-y-auto">{savedSnapshots.length === 0 ? <div className="text-[9px] text-foreground-subtle">还没有保存的快照</div> : savedSnapshots.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 text-[9px]"><button type="button" onClick={() => onSelectSnapshot(item)} className={cn("truncate text-left hover:text-primary", selectedSnapshot?.id === item.id && "text-primary")}>{item.asOfDate ?? "未知日期"} · {item.stress.scenario.label}</button><button type="button" onClick={() => onDeleteSnapshot(item.id)} className="text-foreground-subtle hover:text-accent-rose" aria-label="删除研究快照"><Trash size={12} /></button></div>)}</div>
-        {selectedSnapshot && <pre aria-label="研究快照内容" className="mt-2 max-h-28 overflow-auto rounded border border-border/60 bg-background/70 p-2 whitespace-pre-wrap text-[8px] leading-3 text-foreground-muted">{snapshotToMarkdown(selectedSnapshot)}</pre>}
+        <div className="mt-3 max-h-20 space-y-1 overflow-y-auto">{savedSnapshots.length === 0 ? <div className="text-caption text-foreground-subtle">还没有保存的快照</div> : savedSnapshots.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 text-caption"><button type="button" onClick={() => onSelectSnapshot(item)} className={cn("truncate text-left hover:text-primary", selectedSnapshot?.id === item.id && "text-primary")}>{item.asOfDate ?? "未知日期"} · {item.stress.scenario.label}</button><button type="button" onClick={() => onDeleteSnapshot(item.id)} className="text-foreground-subtle hover:text-accent-rose" aria-label="删除研究快照"><Trash size={12} /></button></div>)}</div>
+        {selectedSnapshot && <pre aria-label="研究快照内容" className="mt-2 max-h-28 overflow-auto rounded border border-border/60 bg-background/70 p-2 whitespace-pre-wrap text-caption leading-3 text-foreground-muted">{snapshotToMarkdown(selectedSnapshot)}</pre>}
       </div>
     </section>
   );
@@ -585,7 +585,7 @@ function PortfolioMetric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="flex items-center justify-between gap-2 text-[9px] text-foreground-muted sm:text-[10px]">
+      <div className="flex items-center justify-between gap-2 text-caption text-foreground-muted">
         <span>
           <GlossaryText text={label} />
         </span>
@@ -601,7 +601,7 @@ function PortfolioMetric({
       >
         {value}
       </div>
-      <div className="mt-1.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">
+      <div className="mt-1.5 truncate text-caption text-foreground-subtle">
         {detail}
       </div>
     </div>
@@ -653,18 +653,18 @@ function PositionRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate text-xs font-semibold sm:text-sm">{instrument.name}</span>
-          <Badge variant="outline" className="h-5 px-1.5 text-[8px]">
+          <Badge variant="outline" className="h-5 px-1.5 text-caption">
             {instrument.kind === "fund" ? "基金" : "A 股"}
           </Badge>
         </div>
-        <div className="mt-1 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-1 font-mono text-caption text-foreground-subtle">
           {instrument.symbol} · 成本 {snapshot.position.averageCost.toFixed(3)}
         </div>
       </div>
       <ValueCell label="持仓数量" value={snapshot.position.quantity.toLocaleString("zh-CN")} />
       <ValueCell label="持仓市值" value={formatMoney(snapshot.marketValue)} />
       <div className="flex items-end justify-between lg:block lg:text-right">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">浮动盈亏</span>
+        <span className="text-caption text-foreground-subtle lg:hidden">浮动盈亏</span>
         <div>
           <div
             className={cn(
@@ -674,14 +674,14 @@ function PositionRow({
           >
             {positive ? "+" : ""}{snapshot.unrealizedPnlPct.toFixed(2)}%
           </div>
-          <div className="mt-0.5 font-mono text-[8px] text-foreground-subtle">
+          <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
             {formatMoney(snapshot.unrealizedPnl)}
           </div>
         </div>
       </div>
       <div className="flex items-center justify-between lg:block">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">退出风险</span>
-        <Badge variant="outline" className={cn("text-[8px]", meta.className)}>
+        <span className="text-caption text-foreground-subtle lg:hidden">退出风险</span>
+        <Badge variant="outline" className={cn("text-caption", meta.className)}>
           {meta.label}
         </Badge>
       </div>
@@ -718,8 +718,8 @@ function PositionRow({
 function ValueCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-end justify-between lg:block lg:text-right">
-      <span className="text-[9px] text-foreground-subtle lg:hidden">{label}</span>
-      <span className="font-mono text-[10px] font-medium">{value}</span>
+      <span className="text-caption text-foreground-subtle lg:hidden">{label}</span>
+      <span className="font-mono text-caption font-medium">{value}</span>
     </div>
   );
 }
@@ -860,13 +860,13 @@ function PositionEditor({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div>
-          <div className="font-mono text-[9px] text-primary">POSITION INSPECTOR</div>
+          <div className="font-mono text-caption text-primary">POSITION INSPECTOR</div>
           <h2 className="mt-1 text-sm font-semibold">{title}</h2>
         </div>
         {preview && (
           <Badge
             variant="outline"
-            className={cn("text-[8px]", riskMeta[preview.riskSignal].className)}
+            className={cn("text-caption", riskMeta[preview.riskSignal].className)}
           >
             {riskMeta[preview.riskSignal].label}
           </Badge>
@@ -875,13 +875,13 @@ function PositionEditor({
 
       <div className="space-y-3 px-4 py-4">
         <div>
-          <span className="text-[10px] font-medium">持仓标的</span>
+          <span className="text-caption font-medium">持仓标的</span>
           {lockedInstrument ? (
             <div className="mt-1.5 flex h-9 items-center justify-between rounded border border-input bg-background/60 px-2.5 text-xs">
               <span className="truncate">
                 {selectedInstrument?.name ?? draft.instrumentId}
               </span>
-              <span className="shrink-0 font-mono text-[9px] text-foreground-subtle">
+              <span className="shrink-0 font-mono text-caption text-foreground-subtle">
                 {selectedInstrument?.symbol}
               </span>
             </div>
@@ -896,13 +896,13 @@ function PositionEditor({
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="搜索代码或名称（如 017811）添加任意基金/股票"
-                  className="h-9 w-full border border-input bg-background pl-8 pr-3 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  className="h-9 w-full border border-input bg-background pl-8 pr-3 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
 
               {!searchQuery.trim() && watchlistInstruments.length > 0 && (
                 <div className="mt-2">
-                  <div className="text-[9px] text-foreground-subtle">
+                  <div className="text-caption text-foreground-subtle">
                     从自选快速添加
                   </div>
                   <div className="mt-1 flex max-h-16 flex-wrap gap-1 overflow-y-auto">
@@ -912,7 +912,7 @@ function PositionEditor({
                         type="button"
                         onClick={() => pick(instrument)}
                         className={cn(
-                          "rounded-full border px-2 py-0.5 text-[9px] transition-colors",
+                          "rounded-full border px-2 py-0.5 text-caption transition-colors",
                           draft.instrumentId === instrument.id
                             ? "border-primary/50 bg-primary/[0.08] text-primary"
                             : "border-border/60 text-foreground-muted hover:border-border hover:text-foreground",
@@ -927,11 +927,11 @@ function PositionEditor({
 
               <div className="mt-2 max-h-44 divide-y divide-border/50 overflow-y-auto rounded-md border border-border/60">
                 {searchLoading ? (
-                  <div className="px-3 py-4 text-center text-[10px] text-foreground-muted">
+                  <div className="px-3 py-4 text-center text-caption text-foreground-muted">
                     正在搜索全市场…
                   </div>
                 ) : pickerCandidates.length === 0 ? (
-                  <div className="px-3 py-4 text-center text-[10px] text-foreground-muted">
+                  <div className="px-3 py-4 text-center text-caption text-foreground-muted">
                     {searchQuery.trim()
                       ? "没有找到匹配的标的"
                       : "暂无可用标的，输入代码或名称搜索添加"}
@@ -948,10 +948,10 @@ function PositionEditor({
                       )}
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-medium">
+                        <span className="block truncate text-caption font-medium">
                           {instrument.name}
                         </span>
-                        <span className="mt-0.5 block font-mono text-[8px] text-foreground-subtle">
+                        <span className="mt-0.5 block font-mono text-caption text-foreground-subtle">
                           {instrument.symbol} ·{" "}
                           {instrument.kind === "fund" ? "基金" : "A 股"}
                           {recommendations.has(instrument.id)
@@ -997,7 +997,7 @@ function PositionEditor({
         )}
 
         <label className="block">
-          <span className="text-[10px] font-medium">建仓日期</span>
+          <span className="text-caption font-medium">建仓日期</span>
           <input
             type="date"
             value={draft.openedAt}
@@ -1027,7 +1027,7 @@ function PositionEditor({
         </div>
 
         <label className="block">
-          <span className="flex items-center gap-2 text-[10px] font-medium">
+          <span className="flex items-center gap-2 text-caption font-medium">
             <NotePencil size={13} className="text-primary" />
             持仓备注
           </span>
@@ -1036,14 +1036,14 @@ function PositionEditor({
             onChange={(event) => patch({ note: event.target.value })}
             rows={2}
             placeholder="记录建仓逻辑或退出条件"
-            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-[11px] leading-4 outline-none focus:border-primary"
+            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-caption leading-4 outline-none focus:border-primary"
           />
         </label>
 
         {preview && selectedInstrument && (
           <div className="border-l-2 border-primary bg-primary/[0.035] px-3 py-2.5">
             <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-[10px] font-medium">
+              <span className="flex items-center gap-2 text-caption font-medium">
                 {preview.unrealizedPnl >= 0 ? (
                   <ArrowUpRight size={13} className="text-accent-emerald" />
                 ) : (
@@ -1051,18 +1051,18 @@ function PositionEditor({
                 )}
                 参数预览
               </span>
-              <span className="font-mono text-[9px] text-foreground-subtle">
+              <span className="font-mono text-caption text-foreground-subtle">
                 {recommendation?.asOfDate}
               </span>
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[9px]">
+            <div className="mt-2 grid grid-cols-2 gap-2 text-caption">
               <PreviewValue label="市值" value={formatMoney(preview.marketValue)} />
               <PreviewValue
                 label="浮盈亏"
                 value={`${preview.unrealizedPnlPct >= 0 ? "+" : ""}${preview.unrealizedPnlPct.toFixed(2)}%`}
               />
             </div>
-            <p className="mt-2 text-[9px] leading-4 text-foreground-muted">
+            <p className="mt-2 text-caption leading-4 text-foreground-muted">
               {preview.riskReason}
             </p>
           </div>
@@ -1120,16 +1120,16 @@ function ResearchAssistPanel({
     <section className="space-y-2 rounded-md border border-primary/20 bg-primary/[0.025] p-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="font-mono text-[8px] font-semibold text-primary">0.8 / DECISION ASSIST</div>
-          <h3 className="mt-0.5 text-[11px] font-semibold">多周期共振与风险预算</h3>
+          <div className="font-mono text-caption font-semibold text-primary">0.8 / DECISION ASSIST</div>
+          <h3 className="mt-0.5 text-caption font-semibold">多周期共振与风险预算</h3>
         </div>
-        <span className="font-mono text-[8px] text-foreground-subtle">{asOfDate}</span>
+        <span className="font-mono text-caption text-foreground-subtle">{asOfDate}</span>
       </div>
 
       {loading ? (
         <div className="h-16 animate-pulse rounded bg-muted/50" aria-label="正在加载多周期分析" />
       ) : !sizing || !snapshots ? (
-        <p className="text-[9px] leading-4 text-foreground-muted">
+        <p className="text-caption leading-4 text-foreground-muted">
           暂无足够行情计算 ATR 与多周期趋势，保存持仓后仍可稍后重试。
         </p>
       ) : (
@@ -1139,27 +1139,27 @@ function ResearchAssistPanel({
               const snapshot = snapshots[timeframe];
               return (
                 <div key={timeframe} className="rounded border border-border/60 bg-background/55 px-2 py-1.5">
-                  <div className="font-mono text-[8px] text-foreground-subtle">
+                  <div className="font-mono text-caption text-foreground-subtle">
                     {timeframe === "daily" ? "日线" : timeframe === "weekly" ? "周线" : "月线"}
                   </div>
                   <div className={cn(
-                    "mt-0.5 text-[10px] font-semibold",
+                    "mt-0.5 text-caption font-semibold",
                     snapshot.trend === "up" ? "text-accent-emerald" : snapshot.trend === "down" ? "text-accent-rose" : "text-foreground-muted",
                   )}>
                     {trendLabel[snapshot.trend]}
                   </div>
-                  <div className="mt-0.5 font-mono text-[8px] text-foreground-subtle">
+                  <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
                     动量 {snapshot.momentumUp ? "↑" : "↓"} · {snapshot.trendScore > 0 ? "+" : ""}{snapshot.trendScore}
                   </div>
                 </div>
               );
             })}
           </div>
-          <div className="flex items-center justify-between gap-2 border-l-2 border-primary/60 px-2 text-[9px]">
+          <div className="flex items-center justify-between gap-2 border-l-2 border-primary/60 px-2 text-caption">
             <span className="font-medium">{alignmentLabel}</span>
             <span className="font-mono text-primary">ATR14 {sizing.atr14.toFixed(2)}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[9px]">
+          <div className="grid grid-cols-2 gap-2 text-caption">
             <div>
               <div className="text-foreground-subtle">建议仓位上限</div>
               <div className="mt-0.5 font-mono text-sm font-semibold text-primary">{sizing.recommendedPositionPct.toFixed(1)}%</div>
@@ -1169,7 +1169,7 @@ function ResearchAssistPanel({
               <div className="mt-0.5 font-mono text-sm font-semibold">¥{sizing.oneRTarget.toFixed(2)}</div>
             </div>
           </div>
-          <p className="text-[8px] leading-4 text-foreground-subtle">
+          <p className="text-caption leading-4 text-foreground-subtle">
             以单笔账户风险 2%、止损复核线和近 14 日 ATR 估算；这是研究预算，不是下单指令。
           </p>
         </>
@@ -1195,7 +1195,7 @@ function NumberField({
 }) {
   return (
     <label>
-      <span className="text-[10px] font-medium">
+      <span className="text-caption font-medium">
         <GlossaryText text={label} />
       </span>
       <input

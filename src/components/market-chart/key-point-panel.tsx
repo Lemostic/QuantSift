@@ -55,7 +55,7 @@ function IndicatorRow({
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="text-foreground-subtle">{label}</span>
-      <strong className="font-mono text-[9px] font-medium text-foreground">
+      <strong className="font-mono text-caption font-medium text-foreground">
         {value}
       </strong>
     </div>
@@ -144,18 +144,18 @@ export function KeyPointPanel({
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkle size={13} className="shrink-0 text-primary" />
-          <span className="truncate font-mono text-[9px] font-semibold text-foreground">
+          <span className="truncate font-mono text-caption font-semibold text-foreground">
             {point.tradeDate} · {KEY_POINT_KIND_LABEL[point.kind]}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span
-            className="rounded-full border px-1.5 py-px text-[8px]"
+            className="rounded-full border px-1.5 py-px text-caption"
             style={signalStyle(point.signal, direction)}
           >
             {keyPointSignalLabel(point.signal)}
           </span>
-          <span className="font-mono text-[8px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             重要 {point.importance}
           </span>
           <button
@@ -170,9 +170,9 @@ export function KeyPointPanel({
       </div>
 
       <div className="max-h-[46vh] space-y-2.5 overflow-y-auto px-3 py-2.5">
-        <p className="text-[10px] leading-4 text-foreground-muted">{point.summary}</p>
+        <p className="text-caption leading-4 text-foreground-muted">{point.summary}</p>
 
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-[9px]">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-caption">
           <span className="text-foreground-subtle">
             开 <strong className="text-foreground">{point.open}</strong>
           </span>
@@ -212,13 +212,13 @@ export function KeyPointPanel({
         </div>
 
         <div className="flex flex-wrap gap-1">
-          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-[8px] text-foreground-subtle">
+          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-caption text-foreground-subtle">
             MA5 {fmt(point.indicators.ma5)}
           </span>
-          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-[8px] text-foreground-subtle">
+          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-caption text-foreground-subtle">
             MA20 {fmt(point.indicators.ma20)}
           </span>
-          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-[8px] text-foreground-subtle">
+          <span className="rounded-full border border-border/50 px-1.5 py-px font-mono text-caption text-foreground-subtle">
             MA60 {fmt(point.indicators.ma60)}
           </span>
         </div>
@@ -229,25 +229,25 @@ export function KeyPointPanel({
               <button
                 type="button"
                 onClick={() => void runAi()}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/[0.08] text-[10px] font-medium text-primary transition-colors hover:bg-primary/[0.14]"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/[0.08] text-caption font-medium text-primary transition-colors hover:bg-primary/[0.14]"
               >
                 <Brain size={13} />
                 AI 分析此点
                 {enabledProvider && (
-                  <span className="font-mono text-[8px] text-foreground-subtle">
+                  <span className="font-mono text-caption text-foreground-subtle">
                     · {enabledProvider.label}
                   </span>
                 )}
               </button>
             )}
             {aiState.status === "loading" && (
-              <div className="flex h-7 items-center justify-center gap-2 rounded-md border border-border/60 text-[10px] text-foreground-muted">
+              <div className="flex h-7 items-center justify-center gap-2 rounded-md border border-border/60 text-caption text-foreground-muted">
                 <span className="h-3 w-3 animate-spin rounded-full border border-primary border-t-transparent" />
                 AI 分析中…
               </div>
             )}
             {aiState.status === "error" && (
-              <div className="flex items-start gap-1.5 rounded-md border border-accent-rose/30 bg-accent-rose/[0.04] px-2 py-1.5 text-[9px] leading-4 text-foreground-muted">
+              <div className="flex items-start gap-1.5 rounded-md border border-accent-rose/30 bg-accent-rose/[0.04] px-2 py-1.5 text-caption leading-4 text-foreground-muted">
                 <Warning size={12} className="mt-0.5 shrink-0 text-accent-rose" />
                 {aiState.message}
               </div>
@@ -255,11 +255,11 @@ export function KeyPointPanel({
             {aiState.status === "done" && (
               <div className="rounded-md border border-border/60 bg-background/40 px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1 text-[9px] font-semibold text-primary">
+                  <span className="flex items-center gap-1 text-caption font-semibold text-primary">
                     <Brain size={11} />
                     AI 深度分析
                   </span>
-                  <span className="font-mono text-[8px] text-foreground-subtle">
+                  <span className="font-mono text-caption text-foreground-subtle">
                     {aiState.result.signal.toUpperCase()} · 置信{" "}
                     {aiState.result.confidence}
                     {aiState.fromCache ? " · 缓存" : ""}
@@ -269,7 +269,7 @@ export function KeyPointPanel({
                   {aiState.result.reasons.slice(0, 3).map((reason, index) => (
                     <li
                       key={index}
-                      className="flex gap-1.5 text-[9px] leading-4 text-foreground-muted"
+                      className="flex gap-1.5 text-caption leading-4 text-foreground-muted"
                     >
                       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
                       {reason}
@@ -281,7 +281,7 @@ export function KeyPointPanel({
                     {aiState.result.risks.slice(0, 2).map((risk, index) => (
                       <div
                         key={index}
-                        className="flex gap-1.5 text-[9px] leading-4 text-foreground-subtle"
+                        className="flex gap-1.5 text-caption leading-4 text-foreground-subtle"
                       >
                         <Lightning size={10} className="mt-0.5 shrink-0 text-accent-amber" />
                         {risk}

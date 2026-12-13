@@ -40,14 +40,14 @@ export function PushScheduleEditor({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-xs font-semibold">独立 Cron 调度</div>
-          <div className="mt-0.5 text-[10px] text-foreground-subtle">
+          <div className="mt-0.5 text-caption text-foreground-subtle">
             每一行独立计时、独立去重，按 Asia/Shanghai 解释。
           </div>
         </div>
         <button
           type="button"
           onClick={onAdd}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:border-primary/40 hover:text-primary"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/60 px-2.5 py-1.5 text-caption font-medium transition-colors hover:border-primary/40 hover:text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           添加调度
@@ -60,7 +60,7 @@ export function PushScheduleEditor({
             <ClockCountdown className="h-4 w-4 text-foreground-subtle" />
             还没有自动推送调度
           </div>
-          <p className="max-w-xl text-[10px] leading-4 text-foreground-muted">
+          <p className="max-w-xl text-caption leading-4 text-foreground-muted">
             添加一条后即可设置 Cron。示例：工作日 09:30 使用
             <code className="mx-1 rounded bg-muted px-1 py-0.5 font-mono">
               30 9 * * 1-5
@@ -74,7 +74,7 @@ export function PushScheduleEditor({
           <button
             type="button"
             onClick={onAdd}
-            className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground"
+            className="rounded-md bg-primary px-3 py-1.5 text-caption font-medium text-primary-foreground"
           >
             创建第一条调度
           </button>
@@ -100,7 +100,7 @@ export function PushScheduleEditor({
                 )}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-[10px] text-foreground-muted">
+                  <label className="inline-flex items-center gap-1.5 text-caption text-foreground-muted">
                     <input
                       type="checkbox"
                       aria-label={`启用调度 ${index + 1}`}
@@ -136,7 +136,7 @@ export function PushScheduleEditor({
 
                 <div className="mt-3 grid gap-2 lg:grid-cols-[minmax(0,1fr)_170px_auto] lg:items-end">
                   <label className="block min-w-0">
-                    <span className="text-[10px] text-foreground-subtle">
+                    <span className="text-caption text-foreground-subtle">
                       Cron 表达式（分 时 日 月 周）
                     </span>
                     <input
@@ -155,7 +155,7 @@ export function PushScheduleEditor({
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[10px] text-foreground-subtle">
+                    <span className="text-caption text-foreground-subtle">
                       模型刷新
                     </span>
                     <select
@@ -175,7 +175,7 @@ export function PushScheduleEditor({
                       <option value="per-window">每次重新分析</option>
                     </select>
                   </label>
-                  <label className="flex h-8 items-center gap-2 text-[10px] text-foreground-muted">
+                  <label className="flex h-8 items-center gap-2 text-caption text-foreground-muted">
                     <input
                       type="checkbox"
                       aria-label={`使用实时价格 ${index + 1}`}
@@ -192,11 +192,11 @@ export function PushScheduleEditor({
                 </div>
 
                 {cronError ? (
-                  <p role="alert" className="mt-1.5 text-[10px] text-destructive">
+                  <p role="alert" className="mt-1.5 text-caption text-destructive">
                     {cronError}
                   </p>
                 ) : (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-foreground-subtle">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-foreground-subtle">
                     <span className="font-medium text-foreground-muted">
                       {describeCron(schedule.cron)}
                     </span>
@@ -217,7 +217,7 @@ export function PushScheduleEditor({
                         onUpdate(schedule.id, { cron: preset.cron })
                       }
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[9px] transition-colors",
+                        "rounded-full border px-2 py-0.5 text-caption transition-colors",
                         schedule.cron.trim() === preset.cron
                           ? "border-primary/40 bg-primary/[0.07] text-primary"
                           : "border-border/60 text-foreground-subtle hover:border-border-strong hover:text-foreground",
@@ -234,11 +234,11 @@ export function PushScheduleEditor({
       )}
 
       <details className="mt-3 rounded-md border border-border/60 bg-background/30 px-3 py-2">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[10px] font-medium text-foreground-muted">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-caption font-medium text-foreground-muted">
           <Info className="h-3.5 w-3.5 text-primary" />
           Cron 写法帮助
         </summary>
-        <div className="mt-2 grid gap-1.5 text-[10px] leading-4 text-foreground-subtle sm:grid-cols-2">
+        <div className="mt-2 grid gap-1.5 text-caption leading-4 text-foreground-subtle sm:grid-cols-2">
           <p>
             <code className="font-mono text-foreground">*/15 * * * *</code>
             ：每 15 分钟。

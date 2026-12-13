@@ -263,12 +263,12 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
+          <div className="font-mono text-caption font-semibold text-primary">
             {profile.eyebrow}
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold sm:text-2xl">{profile.heading}</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
+            <p className="text-caption text-foreground-muted sm:text-xs">
               {profile.tagline}
             </p>
           </div>
@@ -309,7 +309,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           <div className="flex items-start justify-between gap-4 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5 sm:items-center sm:px-4">
             <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
               <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-accent-rose sm:mt-0" />
-              <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+              <p className="text-caption leading-4 text-foreground-muted sm:text-xs">
                 全市场快照获取失败：{universeError}
               </p>
             </div>
@@ -320,7 +320,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           </div>
         ) : universe ? (
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[9px] text-foreground-subtle">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-caption text-foreground-subtle">
               <span>DATA {universe.snapshot.providerId}</span>
               <span>市场日期 {universe.snapshot.tradingDay}</span>
               <span>抓取 {formatDateTime(universe.snapshot.fetchedAt)}</span>
@@ -328,7 +328,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               <Badge
                 variant="outline"
                 className={cn(
-                  "font-mono text-[9px]",
+                  "font-mono text-caption",
                   universe.freshness.status === "fresh" && "text-accent-emerald",
                   universe.freshness.status === "stale" && "text-accent-amber",
                   universe.freshness.status === "missing" && "text-foreground-subtle",
@@ -345,7 +345,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               <div className="flex items-start justify-between gap-4 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5 sm:items-center sm:px-4">
                 <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
                   <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-accent-amber sm:mt-0" />
-                  <p className="text-[11px] leading-4 text-foreground-muted sm:text-xs">
+                  <p className="text-caption leading-4 text-foreground-muted sm:text-xs">
                     快照抓取失败，已回退最近缓存：{universe.fallbackError}
                   </p>
                 </div>
@@ -365,7 +365,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
         className="flex shrink-0 flex-col gap-3 border border-border/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <label className="flex items-center gap-2 text-[11px] text-foreground-muted">
+          <label className="flex items-center gap-2 text-caption text-foreground-muted">
             短名单上限
             <input
               type="number"
@@ -382,20 +382,20 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               className="w-16 border border-border bg-background px-2 py-1 font-mono text-xs text-foreground disabled:opacity-50"
             />
           </label>
-          <span className="font-mono text-[9px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             生效范围 10–50 · 默认 {DEFAULT_SHORTLIST_CAP}
           </span>
-          <span className="font-mono text-[9px] text-foreground-muted">
+          <span className="font-mono text-caption text-foreground-muted">
             预计模型调用 {estimatedCalls} 次（{cap} 标的 × {enabledCount} 模型）
           </span>
           <span
-            className="w-full font-mono text-[9px] text-foreground-subtle"
+            className="w-full font-mono text-caption text-foreground-subtle"
             title={profile.boundaryHint}
           >
             粗筛边界 {profile.boundarySummary}
           </span>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           {running && (
             <span className="text-primary">
               {PHASE_LABEL[state.phase]}
@@ -409,7 +409,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       {state.phase === "failed" && state.error && (
         <div className="flex shrink-0 items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-rose" />
-          <p className="text-[11px] leading-4 text-foreground-muted">{state.error}</p>
+          <p className="text-caption leading-4 text-foreground-muted">{state.error}</p>
         </div>
       )}
 
@@ -452,7 +452,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       ) : (
         <section aria-label="共识结果" className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-foreground-subtle">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-caption text-foreground-subtle">
               <span>
                 会话 {formatDateTime(activeSession.startedAt)}
                 {pinnedId ? "（历史）" : ""}
@@ -461,7 +461,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               {universe && <span>抓取 {formatDateTime(universe.snapshot.fetchedAt)}</span>}
               <span>短名单 {activeSession.shortlistIds.length}</span>
             </div>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {verdicts.length} 条共识结论
             </span>
           </div>
@@ -474,7 +474,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
             <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border" data-scroll-region="table">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <thead>
-                  <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-[9px] uppercase tracking-wide text-foreground-subtle">
+                  <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-caption uppercase tracking-wide text-foreground-subtle">
                     <th scope="col" className="px-3 py-2 font-medium">标的</th>
                     <th scope="col" className="px-3 py-2 font-medium">共识信号</th>
                     <th scope="col" className="px-3 py-2 font-medium">置信度</th>
@@ -502,7 +502,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
 
           {activeSession.skipped.length > 0 && (
             <div className="shrink-0 border-l-2 border-accent-amber bg-accent-amber/[0.04] px-3 py-2.5 sm:px-4">
-              <div className="flex items-center gap-2 text-[10px] font-semibold">
+              <div className="flex items-center gap-2 text-caption font-semibold">
                 <Warning size={13} className="text-accent-amber" />
                 跳过 {activeSession.skipped.length} 只（失败隔离，已披露原因）
               </div>
@@ -510,7 +510,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 {activeSession.skipped.map((entry) => (
                   <li
                     key={entry.id}
-                    className="font-mono text-[9px] leading-4 text-foreground-muted"
+                    className="font-mono text-caption leading-4 text-foreground-muted"
                   >
                     {entry.id} · {entry.reason}
                   </li>
@@ -527,7 +527,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           <div className="flex items-center gap-2">
             <Clock size={13} className="text-primary" />
             <h2 className="text-sm font-semibold">历史会话</h2>
-            <span className="font-mono text-[9px] text-foreground-subtle">
+            <span className="font-mono text-caption text-foreground-subtle">
               {visibleHistory.length} / {kindHistory.length} SESSIONS
             </span>
           </div>
@@ -539,7 +539,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 aria-pressed={dimension === item.id}
                 onClick={() => setDimension(item.id)}
                 className={cn(
-                  "px-3 py-1.5 text-[10px] font-medium transition-colors",
+                  "px-3 py-1.5 text-caption font-medium transition-colors",
                   dimension === item.id
                     ? "bg-primary/[0.08] text-primary"
                     : "text-foreground-muted hover:text-foreground",
@@ -551,7 +551,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           </div>
         </div>
         {visibleHistory.length === 0 ? (
-          <p className="mt-2 text-[11px] text-foreground-subtle">
+          <p className="mt-2 text-caption text-foreground-subtle">
             该时间维度暂无筛选会话。
           </p>
         ) : (
@@ -569,16 +569,16 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 )}
               >
                 <span className="min-w-0">
-                  <span className="block truncate font-mono text-[9px] text-foreground-subtle">
+                  <span className="block truncate font-mono text-caption text-foreground-subtle">
                     {formatDateTime(session.startedAt)}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] text-foreground-muted">
+                  <span className="mt-0.5 block truncate text-caption text-foreground-muted">
                     {session.verdicts.length} 结论 · {session.skipped.length} 跳过 ·{" "}
                     {session.shortlistIds.length} 入选
                   </span>
                 </span>
                 {activeSession?.id === session.id && (
-                  <Badge variant="outline" className="shrink-0 font-mono text-[8px] text-primary">
+                  <Badge variant="outline" className="shrink-0 font-mono text-caption text-primary">
                     当前
                   </Badge>
                 )}
@@ -603,7 +603,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                   {detailVerdict.instrument.name}
                   <Badge
                     variant="outline"
-                    className={cn("text-[9px]", SIGNAL_META[detailVerdict.consensus].className)}
+                    className={cn("text-caption", SIGNAL_META[detailVerdict.consensus].className)}
                   >
                     {SIGNAL_META[detailVerdict.consensus].label} ·{" "}
                     {detailVerdict.confidence}/100
@@ -611,7 +611,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                   {detailVerdict.disagreement && (
                     <Badge
                       variant="outline"
-                      className="border-accent-amber/35 bg-accent-amber/[0.07] text-[9px] text-accent-amber"
+                      className="border-accent-amber/35 bg-accent-amber/[0.07] text-caption text-accent-amber"
                       title="没有任一信号拿到严格多数票"
                     >
                       分歧
@@ -632,11 +632,11 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
 
               <div className="space-y-4">
                 <div className="rounded-md border border-primary/25 bg-primary/[0.06] p-3">
-                  <div className="flex items-center gap-2 text-[10px] font-semibold">
+                  <div className="flex items-center gap-2 text-caption font-semibold">
                     <Robot size={13} className="text-primary" />
                     共识摘要
                   </div>
-                  <p className="mt-1.5 whitespace-pre-wrap text-[11px] leading-5 text-foreground-muted">
+                  <p className="mt-1.5 whitespace-pre-wrap text-caption leading-5 text-foreground-muted">
                     {detailVerdict.session.advice.summary}
                   </p>
                 </div>
@@ -646,12 +646,12 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 {detailVerdict.session.report && (
                   <>
                     <div>
-                      <div className="text-[10px] font-semibold">核心依据</div>
+                      <div className="text-caption font-semibold">核心依据</div>
                       <ul className="mt-1.5 space-y-1">
                         {detailVerdict.session.report.rationale.map((point, index) => (
                           <li
                             key={index}
-                            className="flex gap-2 text-[10px] leading-4 text-foreground-muted"
+                            className="flex gap-2 text-caption leading-4 text-foreground-muted"
                           >
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
                             {point}
@@ -660,12 +660,12 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                       </ul>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold">风险提示</div>
+                      <div className="text-caption font-semibold">风险提示</div>
                       <ul className="mt-1.5 space-y-1">
                         {detailVerdict.session.report.risks.map((risk, index) => (
                           <li
                             key={index}
-                            className="flex gap-2 text-[10px] leading-4 text-foreground-muted"
+                            className="flex gap-2 text-caption leading-4 text-foreground-muted"
                           >
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent-amber" />
                             {risk}
@@ -677,7 +677,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 )}
 
                 <div>
-                  <div className="text-[10px] font-semibold">
+                  <div className="text-caption font-semibold">
                     逐模型判定（{detailVerdict.perModel.length}/
                     {detailVerdict.session.providers.length} 有效）
                   </div>
@@ -716,15 +716,15 @@ function VerdictRow({
   const risk = firstLine(verdict.session.report?.risks[0]);
 
   return (
-    <tr className="border-b border-border/60 text-[11px] last:border-b-0">
+    <tr className="border-b border-border/60 text-caption last:border-b-0">
       <td className="px-3 py-2">
         <div className="font-semibold">{verdict.instrument.name}</div>
-        <div className="font-mono text-[9px] text-foreground-subtle">
+        <div className="font-mono text-caption text-foreground-subtle">
           {verdict.instrument.id}
         </div>
         {basisCaption && (
           <div
-            className="mt-0.5 font-mono text-[9px] text-foreground-subtle"
+            className="mt-0.5 font-mono text-caption text-foreground-subtle"
             title="场外基金按净值口径研判，净值披露为 T+1（下一交易日可查），非实时价格"
           >
             {basisCaption}
@@ -732,20 +732,20 @@ function VerdictRow({
         )}
       </td>
       <td className="px-3 py-2">
-        <Badge variant="outline" className={cn("text-[9px]", meta.className)}>
+        <Badge variant="outline" className={cn("text-caption", meta.className)}>
           {meta.label}
         </Badge>
       </td>
-      <td className="px-3 py-2 font-mono text-[11px]">{verdict.confidence}</td>
+      <td className="px-3 py-2 font-mono text-caption">{verdict.confidence}</td>
       <td className="px-3 py-2">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {verdict.perModel.length} 模型
           </span>
           {verdict.disagreement && (
             <Badge
               variant="outline"
-              className="border-accent-amber/35 bg-accent-amber/[0.07] text-[8px] text-accent-amber"
+              className="border-accent-amber/35 bg-accent-amber/[0.07] text-caption text-accent-amber"
               title="没有任一信号拿到严格多数票，模型间存在分歧"
             >
               分歧
@@ -753,10 +753,10 @@ function VerdictRow({
           )}
         </div>
       </td>
-      <td className="max-w-[220px] px-3 py-2 text-[10px] leading-4 text-foreground-muted">
+      <td className="max-w-[220px] px-3 py-2 text-caption leading-4 text-foreground-muted">
         <span className="line-clamp-2">{reason || "—"}</span>
       </td>
-      <td className="max-w-[200px] px-3 py-2 text-[10px] leading-4 text-foreground-muted">
+      <td className="max-w-[200px] px-3 py-2 text-caption leading-4 text-foreground-muted">
         <span className="line-clamp-2">{risk || "—"}</span>
       </td>
       <td className="px-3 py-2">
@@ -765,7 +765,7 @@ function VerdictRow({
             variant="outline"
             size="sm"
             onClick={onDetail}
-            className="h-7 gap-1 px-2 text-[10px]"
+            className="h-7 gap-1 px-2 text-caption"
             title={`查看 ${verdict.instrument.name} 的逐模型判定`}
           >
             逐模型
@@ -775,7 +775,7 @@ function VerdictRow({
             size="sm"
             onClick={onAdd}
             disabled={inWatchlist}
-            className="h-7 gap-1 px-2 text-[10px]"
+            className="h-7 gap-1 px-2 text-caption"
             title={
               inWatchlist
                 ? "已在观察列表（重复添加会被自动去重）"
@@ -803,10 +803,10 @@ function ModelOutcomeCard({ outcome }: { outcome: ProviderOutcome }) {
     return (
       <div className="rounded-md border border-accent-rose/30 bg-accent-rose/[0.04] px-3 py-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold">{outcome.label}</span>
-          <span className="font-mono text-[8px] text-accent-rose">ERROR</span>
+          <span className="text-caption font-semibold">{outcome.label}</span>
+          <span className="font-mono text-caption text-accent-rose">ERROR</span>
         </div>
-        <p className="mt-1 text-[10px] text-foreground-muted">{outcome.error}</p>
+        <p className="mt-1 text-caption text-foreground-muted">{outcome.error}</p>
       </div>
     );
   }
@@ -814,23 +814,23 @@ function ModelOutcomeCard({ outcome }: { outcome: ProviderOutcome }) {
   return (
     <div className="rounded-md border border-border/60 bg-background/30 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-semibold">
+        <span className="truncate text-caption font-semibold">
           {outcome.label}
-          <span className="ml-1.5 font-mono text-[8px] font-normal text-foreground-subtle">
+          <span className="ml-1.5 font-mono text-caption font-normal text-foreground-subtle">
             {outcome.model}
           </span>
         </span>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="font-mono text-[8px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             置信 {outcome.confidence}
           </span>
-          <Badge variant="outline" className={cn("text-[8px]", meta.className)}>
+          <Badge variant="outline" className={cn("text-caption", meta.className)}>
             {meta.label}
           </Badge>
         </div>
       </div>
       {outcome.summary && (
-        <p className="mt-1 whitespace-pre-wrap text-[10px] leading-4 text-foreground-muted">
+        <p className="mt-1 whitespace-pre-wrap text-caption leading-4 text-foreground-muted">
           {outcome.summary}
         </p>
       )}

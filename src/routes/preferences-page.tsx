@@ -241,12 +241,12 @@ export function PreferencesPage() {
       style={paddingToStyle(contentPadding)}
     >
       <header className="border-b border-border/70 pb-4">
-        <div className="font-mono text-[9px] font-semibold text-primary">
+        <div className="font-mono text-caption font-semibold text-primary">
           SYSTEM / PREFERENCES
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">偏好设置</h1>
-          <p className="text-[11px] text-foreground-muted sm:text-xs">
+          <p className="text-caption text-foreground-muted sm:text-xs">
             调整研究界面的密度、主题与本地显示习惯
           </p>
         </div>
@@ -325,7 +325,7 @@ export function PreferencesPage() {
                     className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs transition-colors hover:bg-accent/60"
                   >
                     <span className="truncate">{entry.label}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-foreground-subtle">
+                    <span className="shrink-0 font-mono text-caption text-foreground-subtle">
                       {SETTINGS_SECTION_LABEL.get(entry.section)}
                     </span>
                   </button>
@@ -335,7 +335,7 @@ export function PreferencesPage() {
           ) : (
             <p
               role="status"
-              className="w-full max-w-md rounded-md border border-dashed border-border/60 bg-card/30 px-3 py-2 text-[11px] text-foreground-muted"
+              className="w-full max-w-md rounded-md border border-dashed border-border/60 bg-card/30 px-3 py-2 text-caption text-foreground-muted"
             >
               没有与“{trimmedQuery}”匹配的设置项，按 Esc 清除检索。
             </p>
@@ -529,7 +529,7 @@ export function PreferencesPage() {
               {recentModules.map((id) => (
                 <span
                   key={id}
-                  className="rounded-full border border-border/60 bg-background/40 px-2.5 py-0.5 font-mono text-[11px] tracking-tight text-muted-foreground"
+                  className="rounded-full border border-border/60 bg-background/40 px-2.5 py-0.5 font-mono text-caption tracking-tight text-muted-foreground"
                 >
                   {id}
                 </span>
@@ -542,7 +542,7 @@ export function PreferencesPage() {
       {/* Reset */}
       <div className="flex items-center justify-end gap-2">
         {!isUniformPadding(contentPadding) && (
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             上下 ≠ 左右 — 预设不会高亮
           </span>
         )}
@@ -620,7 +620,7 @@ function LlmProviderSettings({
           <Plus size={14} />
           添加模型
         </button>
-        <span className="font-mono text-[9px] text-foreground-subtle">
+        <span className="font-mono text-caption text-foreground-subtle">
           {providers.length} 个已配置
         </span>
       </div>
@@ -671,7 +671,7 @@ function LlmProviderSettings({
               />
             </div>
             <div className="mt-2">
-              <label className="block text-[10px] text-foreground-subtle">
+              <label className="block text-caption text-foreground-subtle">
                 API Key（本地保存，掩码显示）
               </label>
               <div className="relative mt-1">
@@ -708,7 +708,7 @@ function BeginnerModeSettings({
       <label className="flex items-center justify-between gap-4 py-2">
         <span>
           <span className="block text-xs font-medium">启用新手友好解释</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             AI 会解释术语、减少数字堆叠，并给出分批仓位思路；K 线图仍保留完整指标供复核。
           </span>
         </span>
@@ -734,7 +734,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-[10px] text-foreground-subtle">{label}</span>
+      <span className="text-caption text-foreground-subtle">{label}</span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -842,7 +842,7 @@ function AiFactorSettings({
               title={tag.description}
               onClick={() => toggle(tag.id)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[10px] transition-colors",
+                "rounded-full border px-2.5 py-1 text-caption transition-colors",
                 enabled
                   ? "border-primary/40 bg-primary/[0.08] text-primary"
                   : "border-border/60 text-foreground-muted hover:border-border",
@@ -854,7 +854,7 @@ function AiFactorSettings({
         })}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-        <p className="min-h-4 text-[11px]">
+        <p className="min-h-4 text-caption">
           {refreshNotice && (
             <span
               className={cn(
@@ -880,8 +880,8 @@ function AiFactorSettings({
       </div>
       <div className="mt-4">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-foreground-subtle">随机强调强度</span>
-          <span className="font-mono text-[10px] text-foreground-muted">
+          <span className="text-caption text-foreground-subtle">随机强调强度</span>
+          <span className="font-mono text-caption text-foreground-muted">
             {config.randomness}%
           </span>
         </div>
@@ -920,7 +920,7 @@ function AiScheduleSettings({
       <label className="flex items-center justify-between gap-4 border-y border-border/60 py-3">
         <span>
           <span className="block text-xs font-medium">启用定时智能扫描</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             关闭后仅手动触发。
           </span>
         </span>
@@ -936,7 +936,7 @@ function AiScheduleSettings({
 
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className="text-[10px] text-foreground-subtle">间隔（分钟）</span>
+          <span className="text-caption text-foreground-subtle">间隔（分钟）</span>
           <select
             value={schedule.intervalMinutes}
             onChange={(event) =>
@@ -955,7 +955,7 @@ function AiScheduleSettings({
           </select>
         </label>
         <label className="block">
-          <span className="text-[10px] text-foreground-subtle">开始时间</span>
+          <span className="text-caption text-foreground-subtle">开始时间</span>
           <input
             type="time"
             value={timeLabel(schedule.startMinutes)}
@@ -970,7 +970,7 @@ function AiScheduleSettings({
           />
         </label>
         <label className="block">
-          <span className="text-[10px] text-foreground-subtle">结束时间</span>
+          <span className="text-caption text-foreground-subtle">结束时间</span>
           <input
             type="time"
             value={timeLabel(schedule.endMinutes)}
@@ -985,7 +985,7 @@ function AiScheduleSettings({
           />
         </label>
       </div>
-      <p className="mt-2 font-mono text-[9px] text-foreground-subtle">
+      <p className="mt-2 font-mono text-caption text-foreground-subtle">
         {timeLabel(schedule.startMinutes)}–{timeLabel(schedule.endMinutes)} · 每{" "}
         {schedule.intervalMinutes} 分钟 · 工作日
       </p>
@@ -1055,7 +1055,7 @@ function BarCacheSettings() {
         />
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-        <p className="min-h-4 text-[11px]">
+        <p className="min-h-4 text-caption">
           {notice && (
             <span
               className={cn(
@@ -1099,7 +1099,7 @@ function CacheStatItem({
 }) {
   return (
     <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2.5">
-      <div className="text-[10px] text-muted-foreground">{label}</div>
+      <div className="text-caption text-muted-foreground">{label}</div>
       <div
         className={cn(
           "mt-1 truncate text-sm font-semibold",
@@ -1233,7 +1233,7 @@ function MarketDataSettings({
       >
         <span>
           <span className="block text-xs font-medium">全部实时源失败时使用离线样本</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             关闭后会直接显示连接错误，避免把样本数据误认为实时行情。
           </span>
         </span>
@@ -1254,7 +1254,7 @@ function MarketDataSettings({
       >
         <span>
           <span className="block text-xs font-medium">实时快照（盘中口径）</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             开启后，交易时段内每 30 秒批量取一次最新价，推荐会标注「盘中 · 未收盘」；
             关闭则回到收盘口径，不发起任何快照请求。场外基金始终是 T+1 净值口径。
           </span>
@@ -1273,11 +1273,11 @@ function MarketDataSettings({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-medium">在线数据覆盖</div>
-            <div className="mt-0.5 text-[10px] text-foreground-subtle">
+            <div className="mt-0.5 text-caption text-foreground-subtle">
               除行情外，还检测全市场筛选、基金净值与市场环境指数。
             </div>
           </div>
-          <span className="font-mono text-[9px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {checks === null ? "待检测" : `${checks.length} 个在线接口`}
           </span>
         </div>
@@ -1290,12 +1290,12 @@ function MarketDataSettings({
                 className="min-w-0 border border-border/60 bg-background/35 px-3 py-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-medium">
+                  <span className="truncate text-caption font-medium">
                     {item.title}
                   </span>
                   <span
                     className={cn(
-                      "shrink-0 font-mono text-[10px]",
+                      "shrink-0 font-mono text-caption",
                       checks === null
                         ? "text-foreground-subtle"
                         : coverage.total > 0 && coverage.ok === coverage.total
@@ -1312,7 +1312,7 @@ function MarketDataSettings({
                         : `${coverage.ok}/${coverage.total}`}
                   </span>
                 </div>
-                <div className="mt-1 truncate text-[9px] text-foreground-subtle">
+                <div className="mt-1 truncate text-caption text-foreground-subtle">
                   {item.detail}
                 </div>
               </div>
@@ -1324,14 +1324,14 @@ function MarketDataSettings({
       {selectedUnavailable && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">
           <Warning size={15} className="mt-0.5 shrink-0 text-accent-amber" />
-          <p className="text-[11px] leading-4 text-foreground-muted">
+          <p className="text-caption leading-4 text-foreground-muted">
             当前选中的数据源在最近的连通性检测中不可用；可切换到「智能回退」让应用自动选择可用源。
           </p>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-h-4 text-[11px]">
+        <div className="min-h-4 text-caption">
           {checkError && (
             <span className="flex items-center gap-1.5 text-accent-rose">
               <Warning size={13} />
@@ -1342,7 +1342,7 @@ function MarketDataSettings({
             <span className="flex items-center gap-1.5 text-foreground-muted">
               <Check size={13} className="text-accent-emerald" />
               {status.summary}
-              <span className="font-mono text-[9px] text-foreground-subtle">
+              <span className="font-mono text-caption text-foreground-subtle">
                 · {status.cachedAt.slice(0, 16).replace("T", " ")}
               </span>
             </span>
@@ -1370,14 +1370,14 @@ function MarketDataSettings({
                     check.ok ? "bg-accent-emerald" : "bg-accent-rose",
                   )}
                 />
-                <span className="truncate text-[11px] font-medium">{check.label}</span>
-                <span className="shrink-0 font-mono text-[8px] uppercase text-foreground-subtle">
+                <span className="truncate text-caption font-medium">{check.label}</span>
+                <span className="shrink-0 font-mono text-caption uppercase text-foreground-subtle">
                   {SOURCE_KIND_LABELS[check.kind]}
                 </span>
               </div>
               <span
                 className={cn(
-                  "shrink-0 truncate pl-2 font-mono text-[9px]",
+                  "shrink-0 truncate pl-2 font-mono text-caption",
                   check.ok ? "text-accent-emerald" : "text-accent-rose",
                 )}
               >
@@ -1391,7 +1391,7 @@ function MarketDataSettings({
       {/* R23 入口：重跑首次启动引导（自检 → 选源 → 加自选 → 开扫描）。
           force=1 只作用于该页面，不修改任何持久化状态。 */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           重新走一遍首次启动引导，检查数据源并配置自选与扫描。
         </span>
         <button
@@ -1439,7 +1439,7 @@ function ProviderOption({
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span>
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-1 block text-[11px] leading-4 text-muted-foreground">
+        <span className="mt-1 block text-caption leading-4 text-muted-foreground">
           {detail}
         </span>
       </span>
@@ -1480,7 +1480,7 @@ function KeyPointSettings() {
       <label className="flex items-center justify-between gap-4 border-b border-border/60 py-3">
         <span>
           <span className="block text-xs font-medium">启用关键点识别与悬停分析</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             关闭后图表不再绘制关键点标记，悬停只显示常规十字光标读数。
           </span>
         </span>
@@ -1495,7 +1495,7 @@ function KeyPointSettings() {
       <label className="flex items-center justify-between gap-4 border-b border-border/60 py-3">
         <span>
           <span className="block text-xs font-medium">允许 AI 深度分析（按点调用模型）</span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             悬停面板显示「AI 分析此点」按钮；同一标的同一日期只计费一次，结果缓存 30 天。
           </span>
         </span>
@@ -1509,7 +1509,7 @@ function KeyPointSettings() {
       </label>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="flex min-w-0 items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="flex min-w-0 items-center gap-2 font-mono text-caption text-foreground-subtle">
           <HardDrives size={13} />
           已缓存 {cacheCount} 条 AI 点分析结果
         </div>
@@ -1557,10 +1557,10 @@ function TemplateSettings() {
     <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card/30 px-3 py-2">
       <div className="flex flex-1 flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium tracking-tight text-foreground/80">
+          <span className="text-caption font-medium tracking-tight text-foreground/80">
             {label}
           </span>
-          <span className="font-mono text-[10px] text-muted-foreground/70">
+          <span className="font-mono text-caption text-muted-foreground/70">
             {state.params[key]}
           </span>
         </div>
@@ -1573,7 +1573,7 @@ function TemplateSettings() {
           onChange={(e) => updateParams({ [key]: Number(e.target.value) } as Partial<TemplateParams>)}
           className="h-1.5 w-full cursor-pointer accent-primary"
         />
-        <span className="text-[9px] text-muted-foreground/60">{hint}</span>
+        <span className="text-caption text-muted-foreground/60">{hint}</span>
       </div>
     </div>
   );
@@ -1586,10 +1586,10 @@ function TemplateSettings() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-md border border-primary/40 bg-primary/[0.07] px-2 py-1 font-mono text-[10px] text-primary">
+          <span className="rounded-md border border-primary/40 bg-primary/[0.07] px-2 py-1 font-mono text-caption text-primary">
             v{state.version}
           </span>
-          <span className="font-mono text-[9px] text-foreground-subtle">
+          <span className="font-mono text-caption text-foreground-subtle">
             {state.changelog.length > 0
               ? `最近优化：${state.changelog[0].appliedAt.slice(0, 10)} · ${state.changelog.length} 次变更`
               : "尚无自动优化记录"}
@@ -1597,7 +1597,7 @@ function TemplateSettings() {
         </div>
         <div className="flex items-center gap-2">
           {saved && (
-            <span className="flex items-center gap-1 text-[10px] text-accent-emerald">
+            <span className="flex items-center gap-1 text-caption text-accent-emerald">
               <Check size={12} />
               已保存
             </span>
@@ -1605,7 +1605,7 @@ function TemplateSettings() {
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-[11px] font-medium text-foreground-muted transition-colors hover:bg-accent"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-caption font-medium text-foreground-muted transition-colors hover:bg-accent"
           >
             <ArrowCounterClockwise size={13} />
             重置为默认
@@ -1613,7 +1613,7 @@ function TemplateSettings() {
           <button
             type="button"
             onClick={save}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/[0.08] px-3 text-[11px] font-medium text-primary transition-colors hover:bg-primary/[0.14]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/[0.08] px-3 text-caption font-medium text-primary transition-colors hover:bg-primary/[0.14]"
           >
             <Check size={13} />
             保存参数
@@ -1629,14 +1629,14 @@ function TemplateSettings() {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium text-foreground/80">推理深度</span>
+        <span className="text-caption font-medium text-foreground/80">推理深度</span>
         {(["concise", "standard", "detailed"] as const).map((depth) => (
           <button
             key={depth}
             type="button"
             onClick={() => updateParams({ reasoningDepth: depth })}
             className={cn(
-              "h-7 rounded-md border px-3 font-mono text-[10px] transition-colors",
+              "h-7 rounded-md border px-3 font-mono text-caption transition-colors",
               state.params.reasoningDepth === depth
                 ? "border-primary/50 bg-primary/[0.08] text-primary"
                 : "border-border/60 text-foreground-muted hover:text-foreground",
@@ -1649,18 +1649,18 @@ function TemplateSettings() {
 
       {state.changelog.length > 0 && (
         <div>
-          <div className="mb-1.5 text-[10px] font-semibold text-foreground-muted">
+          <div className="mb-1.5 text-caption font-semibold text-foreground-muted">
             最近变更（近 {Math.min(state.changelog.length, 6)} 条）
           </div>
           <div className="divide-y divide-border/50 overflow-hidden rounded-md border border-border/60">
             {state.changelog.slice(0, 6).map((entry) => (
               <div key={entry.version} className="flex items-start gap-3 px-3 py-2">
-                <span className="mt-0.5 shrink-0 font-mono text-[9px] text-primary">
+                <span className="mt-0.5 shrink-0 font-mono text-caption text-primary">
                   v{entry.version}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] leading-4 text-foreground-muted">{entry.reason}</p>
-                  <p className="mt-0.5 font-mono text-[8px] text-foreground-subtle">
+                  <p className="text-caption leading-4 text-foreground-muted">{entry.reason}</p>
+                  <p className="mt-0.5 font-mono text-caption text-foreground-subtle">
                     {entry.appliedAt.replace("T", " ").slice(0, 16)} ·{" "}
                     {Object.entries(entry.delta)
                       .map(([key, value]) => `${key}→${value}`)
@@ -1674,7 +1674,7 @@ function TemplateSettings() {
       )}
 
       {state.scores.length > 0 && (
-        <p className="font-mono text-[9px] text-foreground-subtle">
+        <p className="font-mono text-caption text-foreground-subtle">
           最近 {Math.min(state.scores.length, 5)} 次反馈评分：{" "}
           {state.scores
             .slice(-5)
@@ -1690,10 +1690,10 @@ function PaddingPreview({ value }: { value: PagePadding }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border/60 bg-card/30 shadow-diffusion-sm">
       <div className="flex items-center justify-between border-b border-border/60 px-4 py-2.5">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground/70">
+        <span className="text-caption font-medium uppercase tracking-[0.12em] text-muted-foreground/70">
           实时预览
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground/60">
+        <span className="font-mono text-caption text-muted-foreground/60">
           上下 {value.vertical}px · 左右 {value.horizontal}px
         </span>
       </div>
@@ -1772,7 +1772,7 @@ function PaddingEditor({
                   </motion.span>
                 )}
               </div>
-              <span className="font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono text-caption text-muted-foreground">
                 {preset.description}
               </span>
             </button>
@@ -1783,7 +1783,7 @@ function PaddingEditor({
       {/* Divider */}
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border/60" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
+        <span className="font-mono text-caption uppercase tracking-[0.12em] text-muted-foreground/60">
           单独调整
         </span>
         <div className="h-px flex-1 bg-border/60" />
@@ -1808,7 +1808,7 @@ function PaddingEditor({
       </div>
 
       {/* Range hint */}
-      <p className="font-mono text-[10px] text-muted-foreground/60">
+      <p className="font-mono text-caption text-muted-foreground/60">
         范围 {PADDING_MIN}–{PADDING_MAX}px · 步长 {PADDING_STEP}px
       </p>
     </div>
@@ -1836,10 +1836,10 @@ function AxisControl({ label, icon, value, onChange }: AxisControlProps) {
 
       <div className="flex flex-1 flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium tracking-tight text-foreground/80">
+          <span className="text-caption font-medium tracking-tight text-foreground/80">
             {label}
           </span>
-          <span className="font-mono text-[10px] text-muted-foreground/70">
+          <span className="font-mono text-caption text-muted-foreground/70">
             {value}px
           </span>
         </div>
@@ -1877,7 +1877,7 @@ function AxisControl({ label, icon, value, onChange }: AxisControlProps) {
             }}
             className={cn(
               "w-16 rounded-md border border-border/60 bg-background/40 px-2 py-1 text-right",
-              "font-mono text-[12px] tabular-nums text-foreground",
+              "font-mono text-footnote tabular-nums text-foreground",
               "focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30",
             )}
           />
@@ -1909,8 +1909,8 @@ function SettingsGroup({
           {icon}
         </div>
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-          <p className="text-[12px] leading-relaxed text-muted-foreground">
+          <h2 className="text-title3 font-semibold tracking-tight">{title}</h2>
+          <p className="text-footnote leading-relaxed text-muted-foreground">
             {description}
           </p>
         </div>
@@ -1924,7 +1924,7 @@ function ResetButton({ onReset }: { onReset: () => void }) {
   return (
     <button
       onClick={onReset}
-      className="group flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/[0.06] hover:text-destructive"
+      className="group flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-footnote font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/[0.06] hover:text-destructive"
     >
       <ArrowCounterClockwise className="h-3 w-3 transition-transform group-hover:-rotate-45" />
       恢复默认设置
@@ -1987,7 +1987,7 @@ function SettingsSectionTab({
       data-settings-section={section}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+        "rounded-full border px-2.5 py-1 text-caption font-medium transition-colors",
         active
           ? "border-primary/40 bg-primary/[0.08] text-primary"
           : "border-border/60 text-foreground-muted hover:border-border",

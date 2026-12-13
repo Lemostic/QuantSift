@@ -50,7 +50,7 @@ function NumberField({ label, value, min, max, step = 1, onCommit }: NumberField
     <div className="flex items-center gap-1.5">
       <label
         htmlFor={id}
-        className="font-mono text-[9px] uppercase tracking-wider text-foreground-subtle"
+        className="font-mono text-caption uppercase tracking-wider text-foreground-subtle"
       >
         {label}
       </label>
@@ -69,7 +69,7 @@ function NumberField({ label, value, min, max, step = 1, onCommit }: NumberField
             event.currentTarget.blur();
           }
         }}
-        className="h-6 w-16 rounded border border-border bg-background px-1.5 font-mono text-[10px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-7 w-16 rounded border border-border bg-background px-1.5 font-mono text-caption text-foreground"
       />
     </div>
   );
@@ -96,7 +96,7 @@ function ToggleChip({
       title={title}
       onClick={onClick}
       className={cn(
-        "h-6 rounded border px-2 font-mono text-[10px] transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "h-7 rounded border px-2 font-mono text-caption transition-colors",
         disabled && "cursor-not-allowed opacity-40",
         active
           ? "border-primary/45 bg-primary/[0.10] text-primary"
@@ -110,7 +110,7 @@ function ToggleChip({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="font-mono text-[9px] uppercase tracking-wider text-foreground-subtle">
+    <div className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
       {children}
     </div>
   );
@@ -302,7 +302,7 @@ export function IndicatorSettingsPanel({
         <button
           type="button"
           onClick={() => onChange(normalizeChartIndicatorConfig(DEFAULT_CHART_INDICATOR_CONFIG))}
-          className="ml-auto h-6 rounded border border-border px-2 font-mono text-[10px] text-foreground-muted transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-auto h-7 rounded border border-border px-2 font-mono text-caption text-foreground-muted transition-colors hover:text-foreground"
         >
           恢复默认
         </button>

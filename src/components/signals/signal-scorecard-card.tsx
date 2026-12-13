@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import type { Scorecard, ScorecardHorizon } from "@/signals/scorecard";
 import { cn } from "@/lib/utils";
 
@@ -46,16 +46,16 @@ function HorizonRow({
     <tr className="border-t border-border/50">
       <th
         scope="row"
-        className="py-1.5 pr-2 text-left font-mono text-[10px] font-medium text-foreground-muted"
+        className="py-1.5 pr-2 text-left font-mono text-caption font-medium text-foreground-muted"
       >
         +{horizon.horizon} 日
       </th>
-      <td className="py-1.5 pr-2 font-mono text-[10px] text-foreground">
+      <td className="py-1.5 pr-2 font-mono text-caption text-foreground">
         {formatHitRate(horizon.hitRate)}
       </td>
       <td
         className={cn(
-          "py-1.5 pr-2 font-mono text-[10px]",
+          "py-1.5 pr-2 font-mono text-caption",
           horizon.avgReturn === null
             ? "text-foreground-subtle"
             : horizon.avgReturn >= 0
@@ -65,12 +65,12 @@ function HorizonRow({
       >
         {formatPercent(horizon.avgReturn)}
       </td>
-      <td className="py-1.5 pr-2 font-mono text-[10px] text-foreground">
+      <td className="py-1.5 pr-2 font-mono text-caption text-foreground">
         {formatRatio(horizon.payoff)}
       </td>
       <td
         className={cn(
-          "py-1.5 font-mono text-[10px]",
+          "py-1.5 font-mono text-caption",
           horizon.sample < minSample
             ? "text-accent-amber"
             : "text-foreground-muted",
@@ -113,16 +113,16 @@ export function SignalScorecardCard({
       >
         <span className="flex min-w-0 items-center gap-1.5">
           {open ? (
-            <ChevronDown size={13} className="shrink-0 text-foreground-subtle" />
+            <CaretDown size={14} className="shrink-0 text-foreground-subtle" />
           ) : (
-            <ChevronRight size={13} className="shrink-0 text-foreground-subtle" />
+            <CaretRight size={14} className="shrink-0 text-foreground-subtle" />
           )}
           <span className="text-xs font-semibold">后验记分卡</span>
-          <span className="truncate font-mono text-[9px] text-foreground-subtle">
+          <span className="truncate font-mono text-caption text-foreground-subtle">
             仅展示 · 不参与排序
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[9px]">
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-caption">
           {scorecard?.benchmark === null && (
             <span className="rounded-full border border-border px-1.5 py-px text-foreground-subtle">
               基准不可用
@@ -139,22 +139,22 @@ export function SignalScorecardCard({
       {open && (
         <div id={contentId} className="border-t border-border/70 px-3 py-2.5">
           {loading ? (
-            <p className="text-[10px] text-foreground-muted">
+            <p className="text-caption text-foreground-muted">
               正在读取信号台账…
             </p>
           ) : unavailable ? (
-            <p className="text-[10px] text-accent-amber">
+            <p className="text-caption text-accent-amber">
               台账不可用 · 本次记分卡已跳过，推荐与扫描结果不受影响
             </p>
           ) : !scorecard ? (
-            <p className="text-[10px] text-foreground-muted">
+            <p className="text-caption text-foreground-muted">
               暂无信号台账 · 完成一次扫描或智能分析后即可回看后验表现
             </p>
           ) : (
             <>
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="font-mono text-[9px] text-foreground-subtle">
+                  <tr className="font-mono text-caption text-foreground-subtle">
                     <th scope="col" className="pb-1 pr-2 text-left font-medium">
                       周期
                     </th>
@@ -182,7 +182,7 @@ export function SignalScorecardCard({
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 border-t border-border/50 pt-1.5 text-[9px] leading-4 text-foreground-subtle">
+              <p className="mt-2 border-t border-border/50 pt-1.5 text-caption leading-4 text-foreground-subtle">
                 {scorecard.benchmark === null
                   ? "基准不可用：v1.1 没有指数日线序列来源，不输出超额数值。"
                   : scorecard.benchmark.excess === null
