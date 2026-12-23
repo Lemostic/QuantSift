@@ -9,7 +9,16 @@ const host = process.env.TAURI_DEV_HOST;
 // Generated native/sidecar artifacts can contain locked downloads while the
 // sidecar is being built. Watching them makes Vite crash with EBUSY and causes
 // the Tauri window to enter its repeated reconnect loop.
-export const VITE_WATCH_IGNORED = ["**/src-tauri/**", "**/sidecar/**"];
+//
+// `.rust-tmp/` is the in-tree TEMP directory used when the system TEMP is not
+// writable. It holds Rust build scratch space and browser profiles whose
+// databases are held open by another process — watching those kills the dev
+// server with the same EBUSY watcher error.
+export const VITE_WATCH_IGNORED = [
+  "**/src-tauri/**",
+  "**/sidecar/**",
+  "**/.rust-tmp/**",
+];
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
