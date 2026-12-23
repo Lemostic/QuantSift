@@ -106,8 +106,8 @@ export function ScreenerPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
-            AUTOMATION / STOCK SCREENER
+          <div className="eyebrow eyebrow-accent">
+            自动化 / 选股筛选
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">选股筛选</h1>
@@ -813,7 +813,7 @@ function ScreenerRunRow({ run, latest }: { run: ScreenerRun; latest: boolean }) 
           <Badge variant="outline" className="text-caption">
             {run.trigger === "scheduled" ? "定时" : "手动"}
           </Badge>
-          {latest && <span className="font-mono text-caption text-primary">LATEST</span>}
+          {latest && <span className="font-mono text-caption text-primary">最新</span>}
         </div>
         <div className="mt-1 truncate text-caption text-foreground-muted">
           {run.status === "failed"

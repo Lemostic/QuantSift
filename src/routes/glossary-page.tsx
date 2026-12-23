@@ -56,8 +56,8 @@ export function GlossaryPage() {
     >
       <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
-            REFERENCE / GLOSSARY
+          <div className="eyebrow eyebrow-accent">
+            参考 / 术语手册
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">投资术语手册</h1>
@@ -160,7 +160,7 @@ export function GlossaryPage() {
                       <span className="text-xs font-semibold">{term.term}</span>
                       {term.source === "web" && (
                         <Badge variant="outline" className="shrink-0 text-caption text-primary">
-                          WEB
+                          网页
                         </Badge>
                       )}
                     </div>

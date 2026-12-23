@@ -162,7 +162,7 @@ export function WelcomePage() {
     <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "overflow-y-auto")}>
       <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:py-12">
         <header className="border-b border-border/70 pb-4">
-          <div className="font-mono text-caption font-semibold text-primary">
+          <div className="eyebrow eyebrow-accent">
             SYSTEM / GETTING STARTED
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">

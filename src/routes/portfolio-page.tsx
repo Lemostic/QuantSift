@@ -251,8 +251,8 @@ export function PortfolioPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
-            PORTFOLIO / RISK REVIEW
+          <div className="eyebrow eyebrow-accent">
+            持仓 / 风险复核
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">持仓研究</h1>
@@ -365,12 +365,12 @@ export function PortfolioPage() {
           </div>
 
           <div className="hidden shrink-0 grid-cols-[minmax(180px,1.35fr)_100px_108px_80px_118px_84px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-caption text-foreground-subtle lg:grid">
-            <span>ASSET</span>
-            <span className="text-right">POSITION</span>
-            <span className="text-right">MARKET VALUE</span>
-            <span className="text-right">P/L</span>
-            <span>RISK</span>
-            <span className="text-right">ACTIONS</span>
+            <span>标的</span>
+            <span className="text-right">持仓</span>
+            <span className="text-right">市值</span>
+            <span className="text-right">盈亏</span>
+            <span>风险</span>
+            <span className="text-right">操作</span>
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
@@ -518,7 +518,7 @@ function PortfolioDecisionCenter({
     <section className="grid shrink-0 gap-3 xl:grid-cols-[1.1fr_1fr_0.9fr]" aria-label="组合决策中心">
       <div className="panel p-4">
         <div className="flex items-center justify-between">
-          <div><div className="font-mono text-caption font-semibold text-primary">0.9 / RISK OVERVIEW</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
+          <div><div className="eyebrow eyebrow-accent">组合 / 风险总览</div><h2 className="mt-1 text-sm font-semibold">组合风险总览</h2></div>
           <Gauge size={18} className="text-primary" />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
@@ -538,7 +538,7 @@ function PortfolioDecisionCenter({
         {overview.missingCount > 0 && <p className="mt-2 text-caption text-accent-amber">{overview.missingCount} 个持仓暂无行情，风险摘要未假设其价值。</p>}
       </div>
       <div className="panel p-4">
-        <div className="flex items-center justify-between"><div><div className="font-mono text-caption font-semibold text-primary">STRESS LAB</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
+        <div className="flex items-center justify-between"><div><div className="eyebrow eyebrow-accent">情景压力测试</div><h2 className="mt-1 text-sm font-semibold">情景压力测试</h2></div><TrendDown size={18} className="text-accent-rose" /></div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {(["market_drawdown", "volatility_spike", "single_gap"] as const).map((kind) => <button key={kind} type="button" onClick={() => onStressKindChange(kind)} className={cn("rounded border px-2 py-1 text-caption", stressKind === kind ? "border-primary/50 bg-primary/[0.08] text-primary" : "border-border/60 text-foreground-muted")}>{kind === "market_drawdown" ? "市场回撤" : kind === "volatility_spike" ? "波动放大" : "单标的跳空"}</button>)}
         </div>
@@ -546,7 +546,7 @@ function PortfolioDecisionCenter({
         {stress ? <div className="mt-3 border-l-2 border-accent-rose px-2"><div className="text-caption text-foreground-muted">预计组合影响</div><div className="mt-0.5 font-mono text-lg font-semibold text-accent-rose">{formatMoney(stress.totalImpact)} <span className="text-xs">({stress.impactPct.toFixed(1)}%)</span></div><div className="mt-1 text-caption">风险等级：<span className="font-medium">{stress.riskLevel === "high" ? "高" : stress.riskLevel === "medium" ? "中" : "低"}</span></div></div> : <p className="mt-4 text-caption text-foreground-muted">添加持仓后可运行压力测试。</p>}
       </div>
       <div className="panel p-4">
-        <div className="flex items-center justify-between"><div><div className="font-mono text-caption font-semibold text-primary">RESEARCH SNAPSHOTS</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
+        <div className="flex items-center justify-between"><div><div className="eyebrow eyebrow-accent">研究快照</div><h2 className="mt-1 text-sm font-semibold">研究快照</h2></div><DownloadSimple size={18} className="text-primary" /></div>
         <p className="mt-2 text-caption leading-4 text-foreground-muted">保存当前证据，方便复盘，不包含 API key 或手机号。</p>
         <div className="mt-3 flex gap-1.5"><Button size="sm" onClick={onSaveSnapshot} disabled={!stress || snapshots.length === 0}>保存快照</Button><Button size="sm" variant="outline" onClick={() => void copySnapshot()} disabled={!selectedSnapshot}><Copy size={13} />复制 Markdown</Button></div>
         <div className="mt-3 max-h-20 space-y-1 overflow-y-auto">{savedSnapshots.length === 0 ? <div className="text-caption text-foreground-subtle">还没有保存的快照</div> : savedSnapshots.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 text-caption"><button type="button" onClick={() => onSelectSnapshot(item)} className={cn("truncate text-left hover:text-primary", selectedSnapshot?.id === item.id && "text-primary")}>{item.asOfDate ?? "未知日期"} · {item.stress.scenario.label}</button><button type="button" onClick={() => onDeleteSnapshot(item.id)} className="text-foreground-subtle hover:text-accent-rose" aria-label="删除研究快照"><Trash size={12} /></button></div>)}</div>
@@ -860,7 +860,7 @@ function PositionEditor({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div>
-          <div className="font-mono text-caption text-primary">POSITION INSPECTOR</div>
+          <div className="eyebrow">持仓检查器</div>
           <h2 className="mt-1 text-sm font-semibold">{title}</h2>
         </div>
         {preview && (
@@ -1120,7 +1120,7 @@ function ResearchAssistPanel({
     <section className="space-y-2 rounded-md border border-primary/20 bg-primary/[0.025] p-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">0.8 / DECISION ASSIST</div>
+          <div className="eyebrow eyebrow-accent">决策 / 辅助复核</div>
           <h3 className="mt-0.5 text-caption font-semibold">多周期共振与风险预算</h3>
         </div>
         <span className="font-mono text-caption text-foreground-subtle">{asOfDate}</span>

@@ -120,23 +120,27 @@ describe("navigation registry", () => {
     });
 
     expect(new Set(titles).size).toBe(NAV_ROUTES.length);
-    // 分区名不需要唯一，但必须是稳定的大写 token。
+    // 分区名不需要唯一，但必须是稳定的短标签。v1.5 起分区名改为中文
+    // （顶栏眉标不再用全大写英文 token —— 那正是「2019 量化终端」
+    // 观感的直接来源），因此这里校验「短且不含分隔符」。
     for (const route of NAV_ROUTES) {
-      expect(navTitleFor(route.path).section).toMatch(/^[A-Z]+$/);
+      const section = navTitleFor(route.path).section;
+      expect(section.length).toBeLessThanOrEqual(6);
+      expect(section).not.toMatch(/[/\s·|/]/);
     }
   });
 
   it("resolves titles for normalized paths and falls back for unknown ones", () => {
     expect(navTitleFor("/watchlist/")).toEqual({
-      section: "MONITOR",
+      section: "自选监控",
       title: "我的观察列表",
     });
     expect(navTitleFor("/modules/preferences?section=ai")).toEqual({
-      section: "SYSTEM",
+      section: "系统设置",
       title: "偏好设置",
     });
     expect(navTitleFor("/does-not-exist")).toEqual({
-      section: "QUANTSIFT",
+      section: "研究工作台",
       title: "研究工具",
     });
     expect(normalizeNavPath("/")).toBe("/");

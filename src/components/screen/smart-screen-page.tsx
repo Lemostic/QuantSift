@@ -263,7 +263,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
+          <div className="eyebrow eyebrow-accent">
             {profile.eyebrow}
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -804,7 +804,7 @@ function ModelOutcomeCard({ outcome }: { outcome: ProviderOutcome }) {
       <div className="rounded-md border border-accent-rose/30 bg-accent-rose/[0.04] px-3 py-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-caption font-semibold">{outcome.label}</span>
-          <span className="font-mono text-caption text-accent-rose">ERROR</span>
+          <span className="font-mono text-caption text-accent-rose">错误</span>
         </div>
         <p className="mt-1 text-caption text-foreground-muted">{outcome.error}</p>
       </div>

@@ -273,7 +273,7 @@ export function TradingHeaderCard({ view }: TradingHeaderCardProps) {
           </span>
           <div className="flex items-center gap-2">
             {strengthBar(view.signalStrength)}
-            <span className="font-mono text-caption font-semibold text-primary">
+            <span className="eyebrow eyebrow-accent">
               {view.signalStrength}/100
             </span>
             <span className="font-mono text-caption text-foreground-subtle">

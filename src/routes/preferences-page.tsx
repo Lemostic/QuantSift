@@ -241,7 +241,7 @@ export function PreferencesPage() {
       style={paddingToStyle(contentPadding)}
     >
       <header className="border-b border-border/70 pb-4">
-        <div className="font-mono text-caption font-semibold text-primary">
+        <div className="eyebrow eyebrow-accent">
           SYSTEM / PREFERENCES
         </div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">

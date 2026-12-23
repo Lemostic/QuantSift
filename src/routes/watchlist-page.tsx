@@ -197,7 +197,7 @@ export function WatchlistPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
+          <div className="eyebrow eyebrow-accent">
             WATCHLIST / SIGNAL MONITOR
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -251,12 +251,12 @@ export function WatchlistPage() {
           </div>
 
           <div className="hidden shrink-0 grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-caption text-foreground-subtle lg:grid">
-            <span>ASSET</span>
-            <span className="text-right">PRICE</span>
-            <span>SIGNAL</span>
-            <span className="text-right">SCORE</span>
-            <span className="text-center">SCAN</span>
-            <span className="text-right">ACTIONS</span>
+            <span>标的</span>
+            <span className="text-right">价格</span>
+            <span>信号</span>
+            <span className="text-right">评分</span>
+            <span className="text-center">扫描</span>
+            <span className="text-right">操作</span>
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
@@ -658,7 +658,7 @@ function MonitorInspector({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <div className="font-mono text-caption text-primary">SELECTED MONITOR</div>
+          <div className="eyebrow">已选监控</div>
           <h2 className="mt-1 truncate text-sm font-semibold">{instrument.name}</h2>
           <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
             {instrument.symbol} · {instrument.exchange}

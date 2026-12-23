@@ -54,7 +54,7 @@ export function ScenarioPage() {
       )}
     >
       <header className="border-b border-border/70 pb-4">
-        <div className="font-mono text-caption font-semibold text-primary">
+        <div className="eyebrow eyebrow-accent">
           1.0 / SCENARIO THEATER
         </div>
         <h1 className="mt-1 text-xl font-semibold">情景剧场</h1>

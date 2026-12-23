@@ -61,7 +61,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "研究工作台",
     description: "查看推荐排名、K 线和动态买点",
     shortLabel: "研究",
-    section: "QUANTSIFT",
+    section: "研究工作台",
     group: "research",
     icon: ChartLineUp,
     keywords: [
@@ -84,7 +84,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "我的观察列表",
     description: "管理观察列表、备注和标签",
     shortLabel: "自选",
-    section: "MONITOR",
+    section: "自选监控",
     group: "research",
     icon: ListChecks,
     keywords: [
@@ -107,7 +107,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "智能分析",
     description: "查看智能分析结论与共识会话",
     shortLabel: "智能",
-    section: "ANALYSIS",
+    section: "智能分析",
     group: "research",
     icon: Brain,
     keywords: [
@@ -128,7 +128,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "智能选股",
     description: "全市场粗筛短名单并做多模型共识精选",
     shortLabel: "选股",
-    section: "SCREENING",
+    section: "智能筛选",
     group: "research",
     icon: Binoculars,
     keywords: [
@@ -151,7 +151,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "智能选基",
     description: "基金粗筛短名单并做多模型共识精选（净值口径 T+1）",
     shortLabel: "选基",
-    section: "SCREENING",
+    section: "智能筛选",
     group: "research",
     icon: FunnelSimple,
     keywords: [
@@ -195,7 +195,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "因子实验室",
     description: "对因子权重做变异与对比实验",
     shortLabel: "实验",
-    section: "EXPERIMENTS",
+    section: "因子实验",
     group: "research",
     icon: Flask,
     keywords: [
@@ -218,7 +218,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "持仓研究",
     description: "复核成本、盈亏与退出风险",
     shortLabel: "持仓",
-    section: "PORTFOLIO",
+    section: "持仓研究",
     group: "decision",
     icon: Briefcase,
     keywords: [
@@ -240,7 +240,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "回测研究",
     description: "验证研究信号、退出边界和历史成本",
     shortLabel: "回测",
-    section: "BACKTEST",
+    section: "回测研究",
     group: "decision",
     icon: ChartLine,
     keywords: [
@@ -260,7 +260,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "研究任务包",
     description: "把研究流程拆成可执行的任务包",
     shortLabel: "任务",
-    section: "MISSION",
+    section: "研究任务",
     group: "decision",
     icon: Sparkle,
     keywords: [
@@ -280,7 +280,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "情景剧场",
     description: "在假设情景下推演持仓压力",
     shortLabel: "剧场",
-    section: "SCENARIO",
+    section: "情景推演",
     group: "decision",
     icon: PresentationChart,
     keywords: [
@@ -302,7 +302,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "选股筛选",
     description: "全市场 F10 条件筛选 A 股",
     shortLabel: "筛选",
-    section: "SCREENING",
+    section: "智能筛选",
     group: "tools",
     icon: FunnelSimple,
     keywords: [
@@ -322,7 +322,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "主动监控",
     description: "查看买入候选信号、扫描记录与监控设置",
     shortLabel: "监控",
-    section: "AUTOMATION",
+    section: "自动化",
     group: "tools",
     icon: Crosshair,
     primary: true,
@@ -341,7 +341,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "自动扫描",
     description: "配置工作日扫描并查看运行历史",
     shortLabel: "扫描",
-    section: "AUTOMATION",
+    section: "自动化",
     group: "tools",
     icon: CalendarDots,
     keywords: [
@@ -362,7 +362,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "提醒中心",
     description: "配置 Bark 提醒策略和本地发件箱",
     shortLabel: "提醒",
-    section: "DELIVERY",
+    section: "推送提醒",
     group: "tools",
     icon: BellSimpleRinging,
     keywords: [
@@ -383,7 +383,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "术语手册",
     description: "查询投资术语与指标解释",
     shortLabel: "手册",
-    section: "REFERENCE",
+    section: "术语参考",
     group: "tools",
     icon: BookOpenText,
     keywords: [
@@ -403,7 +403,7 @@ export const NAV_ROUTES: NavRoute[] = [
     label: "偏好设置",
     description: "调整数据源、扫描、AI 与外观",
     shortLabel: "设置",
-    section: "SYSTEM",
+    section: "系统设置",
     group: "tools",
     icon: GearSix,
     keywords: [
@@ -423,7 +423,7 @@ export const NAV_ROUTES: NavRoute[] = [
 ];
 
 /** 未知路径（含 404）的顶栏回落值，保持 v1.0 的既有文案。 */
-const FALLBACK_TITLE = { section: "QUANTSIFT", title: "研究工具" } as const;
+const FALLBACK_TITLE = { section: "研究工作台", title: "研究工具" } as const;
 
 /**
  * 归一化路径：去掉查询串、哈希与末尾斜杠（根路径除外）。

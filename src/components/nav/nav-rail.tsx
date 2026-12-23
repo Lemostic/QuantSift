@@ -80,7 +80,7 @@ export function NavRail() {
               QuantSift
             </div>
             <div className="mt-0.5 truncate font-mono text-caption text-foreground-subtle">
-              LOCAL RESEARCH
+              本地研究
             </div>
           </div>
         )}

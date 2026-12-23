@@ -665,67 +665,32 @@ function IndicatorTooltip({
   );
 }
 
-function LegendItem({
-  color,
-  label,
-  value,
-  guide,
-  displayName,
-  reading,
-  direction,
-}: {
-  color: string;
-  label: string;
-  value: string | null;
-  guide?: IndicatorGuide;
-  displayName?: string;
-  reading?: IndicatorReading | null;
-  direction: DirectionPalette;
-}) {
-  if (value === null) return null;
-  const content = (
-    <span className="inline-flex min-w-0 max-w-full cursor-help items-center gap-1 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
-      <i
-        aria-hidden
-        className="inline-block h-0 w-3.5 border-t-2"
-        style={{ borderColor: color }}
-      />
-      <span className="text-foreground-muted">{label}</span>
-      <strong className="break-words">{value}</strong>
-    </span>
-  );
-  if (!guide) return content;
-  return (
-    <IndicatorTooltip
-      guide={guide}
-      displayName={displayName}
-      reading={reading ?? null}
-      currentValue={value}
-      direction={direction}
-    >
-      {content}
-    </IndicatorTooltip>
-  );
-}
-
 interface LegendPart {
   key: string;
+  /** 分项标签（如 DIF / 上轨）；单值指标留空。 */
   label: string;
   value: string;
   color: string;
 }
 
-/** 多线指标（BOLL / MACD / KDJ）：每个数值用它对应线条的颜色，标签写明是哪一条线。 */
-function LegendGroup({
+/**
+ * 图例读数行。
+ *
+ * 读数按「指标名在左、各条线的值在右」排成一行，而不是把所有指标挤成一段
+ * 连续文字：窄栏（指数看板右侧只有 430px）下旧写法会糊成一坨。
+ */
+function LegendRow({
   label,
   parts,
   guide,
+  displayName,
   reading,
   direction,
 }: {
   label: string;
   parts: LegendPart[];
   guide: IndicatorGuide;
+  displayName?: string;
   reading: IndicatorReading | null;
   direction: DirectionPalette;
 }) {
@@ -733,24 +698,64 @@ function LegendGroup({
   if (parts.every((part) => part.value === "--")) return null;
   const currentValue = parts.map((part) => `${part.label} ${part.value}`).join(" · ");
   return (
-    <IndicatorTooltip
-      guide={guide}
-      reading={reading}
-      currentValue={currentValue}
-      direction={direction}
-    >
-      <span className="inline-flex min-w-0 max-w-full cursor-help items-center gap-x-1.5 rounded-sm px-0.5 transition-colors hover:bg-primary/[0.06]">
-        <span className="text-foreground-muted">{label}</span>
-        {parts.map((part) => (
-          <span key={part.key} className="inline-flex items-baseline gap-0.5">
-            <span style={{ color: part.color }}>{part.label}</span>
-            <strong className="break-words" style={{ color: part.color }}>
-              {part.value}
-            </strong>
-          </span>
-        ))}
+    <div className="flex min-w-0 items-baseline justify-between gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-primary/[0.05]">
+      <IndicatorTooltip
+        guide={guide}
+        displayName={displayName}
+        reading={reading}
+        currentValue={currentValue}
+        direction={direction}
+      >
+        <span className="inline-flex shrink-0 cursor-help items-center gap-1.5 rounded-sm px-0.5">
+          {parts.map((part) => (
+            <i
+              key={part.key}
+              aria-hidden
+              className="inline-block h-0 w-3 border-t-2"
+              style={{ borderColor: part.color }}
+            />
+          ))}
+          <span className="text-foreground-muted">{label}</span>
+        </span>
+      </IndicatorTooltip>
+      <span className="numeric min-w-0 text-right font-mono text-caption">
+        <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
+          {parts.map((part) =>
+            part.label ? (
+              <span key={part.key} className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+                <span style={{ color: part.color }}>{part.label}</span>
+                <strong className="font-semibold" style={{ color: part.color }}>
+                  {part.value}
+                </strong>
+              </span>
+            ) : (
+              <strong
+                key={part.key}
+                className="whitespace-nowrap font-semibold"
+                style={{ color: part.color }}
+              >
+                {part.value}
+              </strong>
+            ),
+          )}
+        </span>
       </span>
-    </IndicatorTooltip>
+    </div>
+  );
+}
+
+/** 读数分组：组内按可用宽度自动排成多列（窄栏自动退化成单列）。 */
+function LegendSection({
+  minColumn,
+  children,
+}: {
+  minColumn: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minColumn}px, 1fr))` }}>
+      {children}
+    </div>
   );
 }
 
@@ -1215,78 +1220,100 @@ const ChartHeader = memo(function ChartHeader({
       </div>
 
       {stats && (
-        <div
-          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
-          data-testid="chart-legend"
-        >
-          {config.maPeriods.map((period, index) => {
-            const value = stats.ma[index] ?? null;
-            return (
-              <LegendItem
-                key={period}
-                color={maColor(period)}
-                label={`MA${period}`}
-                value={value === null ? null : fixed(value, precision)}
-                guide={INDICATOR_GUIDES.ma}
-                displayName={`MA${period} · ${period} 日均线`}
-                reading={
-                  value === null
-                    ? null
-                    : readMa(value, previous?.ma[index] ?? null)
-                }
+        <div className="mt-2 space-y-1.5" data-testid="chart-legend">
+          <div className="flex items-center gap-2">
+            <span className="eyebrow">主图指标</span>
+            <span className="h-px flex-1 bg-border/60" />
+          </div>
+          <LegendSection minColumn={140}>
+            {config.maPeriods.map((period, index) => {
+              const value = stats.ma[index] ?? null;
+              return (
+                <LegendRow
+                  key={period}
+                  label={`MA${period}`}
+                  parts={[
+                    {
+                      key: "ma",
+                      label: "",
+                      value: value === null ? "--" : fixed(value, precision),
+                      color: maColor(period),
+                    },
+                  ]}
+                  guide={INDICATOR_GUIDES.ma}
+                  displayName={`MA${period} · ${period} 日均线`}
+                  reading={
+                    value === null
+                      ? null
+                      : readMa(value, previous?.ma[index] ?? null)
+                  }
+                  direction={direction}
+                />
+              );
+            })}
+            {config.boll && stats.boll && (
+              <LegendRow
+                label="BOLL"
+                parts={[
+                  { key: "upper", label: "上", value: fixed(stats.boll.upper, precision), color: CHART_COLORS.bollUpper },
+                  { key: "mid", label: "中", value: fixed(stats.boll.mid, precision), color: CHART_COLORS.bollMid },
+                  { key: "lower", label: "下", value: fixed(stats.boll.lower, precision), color: CHART_COLORS.bollLower },
+                ]}
+                guide={INDICATOR_GUIDES.boll}
+                reading={readBoll(stats.close, stats.boll.upper, stats.boll.lower)}
                 direction={direction}
               />
-            );
-          })}
-          {config.boll && stats.boll && (
-            <LegendGroup
-              label="BOLL"
-              guide={INDICATOR_GUIDES.boll}
-              reading={readBoll(stats.close, stats.boll.upper, stats.boll.lower)}
-              direction={direction}
-              parts={[
-                { key: "upper", label: "上", value: fixed(stats.boll.upper, precision), color: CHART_COLORS.bollUpper },
-                { key: "mid", label: "中", value: fixed(stats.boll.mid, precision), color: CHART_COLORS.bollMid },
-                { key: "lower", label: "下", value: fixed(stats.boll.lower, precision), color: CHART_COLORS.bollLower },
-              ]}
-            />
-          )}
-          {config.panes.macd && stats.macd && (
-            <LegendGroup
-              label="MACD"
-              guide={INDICATOR_GUIDES.macd}
-              reading={readMacd(stats.macd.dif, stats.macd.dea, stats.macd.hist)}
-              direction={direction}
-              parts={[
-                { key: "dif", label: "DIF", value: fixed(stats.macd.dif, 3), color: CHART_COLORS.macdDif },
-                { key: "dea", label: "DEA", value: fixed(stats.macd.dea, 3), color: CHART_COLORS.macdDea },
-                { key: "hist", label: "柱", value: fixed(stats.macd.hist, 3), color: CHART_COLORS.secondary },
-              ]}
-            />
-          )}
-          {config.panes.kdj && stats.kdj && (
-            <LegendGroup
-              label="KDJ"
-              guide={INDICATOR_GUIDES.kdj}
-              reading={readKdj(stats.kdj.k, stats.kdj.d)}
-              direction={direction}
-              parts={[
-                { key: "k", label: "K", value: fixed(stats.kdj.k, 1), color: CHART_COLORS.kdjK },
-                { key: "d", label: "D", value: fixed(stats.kdj.d, 1), color: CHART_COLORS.kdjD },
-                { key: "j", label: "J", value: fixed(stats.kdj.j, 1), color: CHART_COLORS.kdjJ },
-              ]}
-            />
-          )}
-          {config.panes.rsi && stats.rsi !== null && (
-            <LegendItem
-              color={CHART_COLORS.rsi}
-              label="RSI"
-              value={fixed(stats.rsi, 1)}
-              guide={INDICATOR_GUIDES.rsi}
-              reading={readRsi(stats.rsi)}
-              direction={direction}
-            />
-          )}
+            )}
+          </LegendSection>
+
+          <div className="flex items-center gap-2 pt-1">
+            <span className="eyebrow">副图指标</span>
+            <span className="h-px flex-1 bg-border/60" />
+          </div>
+          <LegendSection minColumn={210}>
+            {config.panes.macd && stats.macd && (
+              <LegendRow
+                label="MACD"
+                parts={[
+                  { key: "dif", label: "DIF", value: fixed(stats.macd.dif, 3), color: CHART_COLORS.macdDif },
+                  { key: "dea", label: "DEA", value: fixed(stats.macd.dea, 3), color: CHART_COLORS.macdDea },
+                  { key: "hist", label: "柱", value: fixed(stats.macd.hist, 3), color: CHART_COLORS.secondary },
+                ]}
+                guide={INDICATOR_GUIDES.macd}
+                reading={readMacd(stats.macd.dif, stats.macd.dea, stats.macd.hist)}
+                direction={direction}
+              />
+            )}
+            {config.panes.kdj && stats.kdj && (
+              <LegendRow
+                label="KDJ"
+                parts={[
+                  { key: "k", label: "K", value: fixed(stats.kdj.k, 1), color: CHART_COLORS.kdjK },
+                  { key: "d", label: "D", value: fixed(stats.kdj.d, 1), color: CHART_COLORS.kdjD },
+                  { key: "j", label: "J", value: fixed(stats.kdj.j, 1), color: CHART_COLORS.kdjJ },
+                ]}
+                guide={INDICATOR_GUIDES.kdj}
+                reading={readKdj(stats.kdj.k, stats.kdj.d)}
+                direction={direction}
+              />
+            )}
+            {config.panes.rsi && stats.rsi !== null && (
+              <LegendRow
+                label="RSI"
+                parts={[
+                  {
+                    key: "rsi",
+                    label: "",
+                    value: fixed(stats.rsi, 1),
+                    color: CHART_COLORS.rsi,
+                  },
+                ]}
+                guide={INDICATOR_GUIDES.rsi}
+                reading={readRsi(stats.rsi)}
+                direction={direction}
+              />
+            )}
+          </LegendSection>
         </div>
       )}
     </div>

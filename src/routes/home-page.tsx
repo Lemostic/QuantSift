@@ -61,6 +61,8 @@ import type { ScanRun } from "@/scans/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Sparkline } from "@/components/ui/sparkline";
+import { useSignalTrends } from "@/signals/use-signal-trends";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
@@ -581,7 +583,7 @@ export function HomePage() {
                 </p>
               </div>
               <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
-                FALLBACK
+                回退夹具
               </Badge>
             </div>
           )}
@@ -603,7 +605,7 @@ export function HomePage() {
                 </p>
               </div>
               <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
-                CACHE
+                缓存
               </Badge>
             </div>
           )}
@@ -621,7 +623,7 @@ export function HomePage() {
                 </p>
               </div>
               <Badge variant="outline" className="hidden shrink-0 font-mono text-caption sm:inline-flex">
-                RECORDED
+                录制夹具
               </Badge>
             </div>
           )}
@@ -704,13 +706,17 @@ function DashboardHeader({
   inboxCount: number;
   onRefresh: () => void;
 }) {
-  const sourceLabel = `${dataSource === "recorded" ? "RECORDED" : dataSource.toUpperCase()} · ${
-    servedFromCache ? "CACHE" : fellBack ? "FIXTURE" : "LIVE"
-  }`;
+  const sourceLabel = `${
+    dataSource === "recorded"
+      ? "录制夹具"
+      : dataSource === "auto"
+        ? "自动源"
+        : dataSource.toUpperCase()
+  } · ${servedFromCache ? "缓存" : fellBack ? "回退夹具" : "实时"}`;
   return (
     <header className="flex flex-col gap-3 border-b border-material-hairline pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-caption font-semibold text-primary">
+        <div className="flex flex-wrap items-center gap-2 eyebrow eyebrow-accent">
 
           <span className="flex items-center gap-1.5">
             <span
@@ -719,10 +725,10 @@ function DashboardHeader({
                 fellBack || degraded ? "bg-accent-amber" : "bg-accent-emerald",
               )}
             />
-            MARKET MONITOR
+            市场监控
           </span>
           <span className="text-foreground-subtle">/</span>
-          <span className="text-foreground-muted">DAILY RESEARCH</span>
+          <span className="text-foreground-muted">每日研究</span>
           <span className="text-foreground-subtle">/</span>
           <Link
             to="#today-inbox"
@@ -747,7 +753,7 @@ function DashboardHeader({
       </div>
       <div className="flex items-center justify-between gap-3 sm:justify-end">
         <div className="font-mono text-caption text-foreground-subtle sm:text-right">
-          <div>{latestRun ? "LAST SCAN" : "ENGINE READY"}</div>
+          <div>{latestRun ? "上次扫描" : "引擎就绪"}</div>
           <div className="mt-0.5 text-foreground-muted">
             {latestRun
               ? new Date(latestRun.startedAt).toLocaleString("zh-CN", {
@@ -808,8 +814,8 @@ function TodayInboxPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-caption font-semibold text-primary">
-            TODAY INBOX
+          <span className="eyebrow eyebrow-accent">
+            今日待办
           </span>
           <span className="text-footnote font-medium">今日待办</span>
           {items.length > 0 && (
@@ -890,8 +896,8 @@ function DailyBriefingPanel() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-caption font-semibold text-primary">
-            DAILY BRIEFING
+          <span className="eyebrow eyebrow-accent">
+            今日简报
           </span>
           <span className="text-footnote font-medium">今日简报</span>
         </div>
@@ -974,24 +980,39 @@ function MetricStrip({
 }: {
   summary: ReturnType<typeof summarizeDashboard>;
 }) {
+  /**
+   * 走势线的数据来源：信号台账里按交易日留痕的历史评分。
+   *
+   * 不用「当前一次推荐硬凑一条线」——那样画出来的折线只有 1 个点，
+   * 毫无信息量。台账记录了每个标的在每个交易日的结论，天然就是
+   * 「研究观点如何演进」的时间序列。
+   */
+  const trends = useSignalTrends();
+  const strongestTrend = summary.strongest
+    ? (trends.byInstrument.get(summary.strongest.instrument.id) ?? [])
+    : [];
+
   const items = [
     {
       label: "监控标的",
       value: String(summary.total).padStart(2, "0"),
       detail: "股票与基金",
       icon: Database,
+      trend: [] as number[],
     },
     {
       label: "买入观察",
       value: String(summary.signalCounts.buyWatch).padStart(2, "0"),
       detail: `${summary.signalCounts.avoid} 个暂不交易`,
       icon: Target,
+      trend: trends.portfolioAverage,
     },
     {
       label: "平均评分",
       value: String(summary.averageScore),
       detail: "100 分制",
       icon: ChartBar,
+      trend: trends.portfolioAverage,
     },
     {
       label: "领先标的",
@@ -1000,6 +1021,7 @@ function MetricStrip({
         ? `${summary.strongest.instrument.name} · ${summary.strongest.score} 分`
         : "暂无数据",
       icon: Pulse,
+      trend: strongestTrend,
     },
   ];
 
@@ -1011,7 +1033,7 @@ function MetricStrip({
         hidden: {},
         visible: { transition: { staggerChildren: 0.06 } },
       }}
-      className="grid grid-cols-2 panel-flat lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
+      className="material-elevated grid grid-cols-2 overflow-hidden lg:grid-cols-[0.75fr_0.8fr_0.8fr_1.65fr]"
     >
       {items.map((item, index) => {
         const Icon = item.icon;
@@ -1025,26 +1047,41 @@ function MetricStrip({
             transition={{ type: "spring", stiffness: 130, damping: 20 }}
             className={cn(
               "min-w-0 px-3 py-3 sm:px-4",
-              index % 2 !== 0 && "border-l border-border",
-              index >= 2 && "border-t border-border lg:border-t-0",
-              index === 2 && "lg:border-l",
-              index === 3 && "lg:border-l",
+              index % 2 !== 0 && "border-l border-border/70",
+              index >= 2 && "border-t border-border/70 lg:border-t-0",
+              index === 2 && "lg:border-l lg:border-border/70",
+              index === 3 && "lg:border-l lg:border-border/70",
             )}
           >
             <div className="flex items-center justify-between gap-3">
-              <GlossaryText text={item.label} className="text-caption text-foreground-muted" />
+              <GlossaryText
+                text={item.label}
+                className="eyebrow truncate"
+              />
               <Icon
                 size={14}
                 weight="duotone"
-                className="text-foreground-subtle/70"
+                className="shrink-0 text-foreground-subtle/70"
                 aria-hidden
               />
             </div>
-            <div className="numeric mt-2 truncate text-title2 font-semibold leading-none sm:text-title1">
-              {item.value}
-            </div>
-            <div className="mt-1.5 truncate text-caption text-foreground-subtle">
-              {item.detail}
+            <div className="mt-2 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <div className="numeric truncate text-title2 font-semibold leading-none sm:text-title1">
+                  {item.value}
+                </div>
+                <div className="mt-1.5 truncate text-caption text-foreground-subtle">
+                  {item.detail}
+                </div>
+              </div>
+              {item.trend.length > 1 ? (
+                <Sparkline
+                  values={item.trend}
+                  width={64}
+                  height={20}
+                  className="shrink-0 opacity-75"
+                />
+              ) : null}
             </div>
           </motion.div>
         );
@@ -1293,7 +1330,7 @@ function RecommendationQueue({
           <p className="mt-0.5 text-caption text-foreground-muted">选择标的联动 K 线与因子</p>
         </div>
         <span className="font-mono text-caption text-foreground-subtle">
-          {recommendations.length} ASSETS
+          {recommendations.length} 个标的
         </span>
       </div>
       <motion.div
@@ -1407,7 +1444,7 @@ function ResearchInspector({
             <TrendUp size={16} className="text-primary" />
             因子结构
           </h2>
-          <span className="font-mono text-caption text-foreground-subtle">WEIGHTED</span>
+          <span className="font-mono text-caption text-foreground-subtle">加权</span>
         </div>
         <div className="mt-3 space-y-3">
           {recommendation.factors.map((factor) => (

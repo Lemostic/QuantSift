@@ -45,12 +45,12 @@ export function TopBar({ appInfo, error }: TopBarProps) {
         transition={{ type: "spring", stiffness: 130, damping: 20 }}
         className="min-w-0"
       >
-        <div className="flex items-center gap-2 font-mono text-caption font-semibold text-primary">
+        <div className="flex items-center gap-2 eyebrow eyebrow-accent">
           <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_0_3px_var(--primary-glow)]" />
           <span>{current.section}</span>
           <span className="text-border-strong">·</span>
           <span className="font-medium text-foreground-subtle">
-            LOCAL RESEARCH
+            本地研究
           </span>
         </div>
         <div className="mt-1 truncate text-title3 font-semibold tracking-[-0.015em] text-foreground">

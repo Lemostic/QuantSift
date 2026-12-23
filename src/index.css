@@ -4,27 +4,34 @@
 @import "@fontsource-variable/geist-mono/index.css";
 
 /* ============================================================
-   QuantSift design system — Apple HIG pass (v2)
+   QuantSift design system — v3
 
-   Five pillars, defined here once and inherited by every page:
+   v3 相对 v2 的目标：去掉「2020 年代量化终端模板味」。那次重构解决的是
+   **规范**（一套 token、四个材质级、三条动效曲线）；v3 解决的是
+   **层次**（等权区块 → 分级 elevation）与**密度**（一坨读数 → 分组）。
+
+   六个支柱：
 
    1. Type scale   — `text-caption` 11 / `text-footnote` 12 /
                      `text-body` 13 / `text-title3` 17 /
                      `text-title2` 20 / `text-title1` 24 /
                      `text-titleLarge` 28. Nothing below 11px is
                      allowed in a text utility.
-   2. Materials    — exactly four levels: canvas / sidebar /
-                     panel / overlay (`material-*` utilities).
-                     `panel`, `panel-flat`, `surface-inset`,
-                     `shadow-diffusion`, `glass-edge` and
-                     `border-metallic` are thin aliases of the
-                     same recipe so no page invents a fifth grey.
-   3. Controls     — 12px cards (`rounded-lg`), 6px controls
+   2. Elevation    — **five** surface levels now (`surface-0`…`surface-3`
+                     + `surface-inset`). v2 had four and every content
+                     panel shared one recipe, so the page read as a grid
+                     of equals. Elevation is expressed through **surface
+                     lightness + shadow strength together** — never by
+                     border width alone.
+   3. Eyebrow      — one `.eyebrow` utility replaces the scattered
+                     `font-mono uppercase` eyebrows. Wider tracking,
+                     semibold, never shouted in the accent colour.
+   4. Controls     — 12px cards (`rounded-lg`), 6px controls
                      (`rounded-md`), 28x28 minimum hit area.
-   4. Motion       — three curves: standard 0.2s, emphasized
+   5. Motion       — three curves: standard 0.2s, emphasized
                      0.3s, spring 0.42s. No global `*` transition;
                      every element opts in explicitly.
-   5. A11y         — one baseline `:focus-visible` halo, plus
+   6. A11y         — one baseline `:focus-visible` halo, plus
                      prefers-reduced-motion / -transparency /
                      -contrast fallbacks.
 
@@ -33,45 +40,55 @@
    ============================================================ */
 
 /* ----------------------------------------------------------------
-   Light mode — warm-tinted off-white, not a flat #ffffff
+   Light mode — cool off-white, not a flat #ffffff
    ---------------------------------------------------------------- */
 :root {
-  /* Three depth layers so cards and overlays have a real sense of
-     lift without relying on shadow alone. */
-  --background:          oklch(0.982 0.004 250);
-  --background-elevated: oklch(0.994 0.003 250);
+  /* Elevation ladder (v3). Five levels, each visibly distinct:
+     lightness steps toward white as the surface rises and the shadow
+     deepens with it. `surface-0` is the page floor, `surface-3` the
+     floating layer. v2 had only four levels and every content panel
+     shared one recipe, so the page read as a grid of equals. */
+  --background:          oklch(0.972 0.005 250);
+  --background-elevated: oklch(0.986 0.004 250);
   --background-overlay:  oklch(1     0     0);   /* modal / popover */
-  --surface-hero:        oklch(0.99  0.004 250);
+  --surface-hero:        oklch(0.985 0.004 250);
 
-  /* Panel language. The canvas is tinted, the panels are pure
-     white: depth comes from that contrast plus one hairline of light
-     along the top edge, not from a heavy drop shadow. */
-  --surface-panel:       oklch(1     0     0);
-  --surface-inset:       oklch(0.966 0.004 250);
-  --hairline-top:        oklch(1     0     0 / 0.9);
+  /* Panel language. v2 made every panel pure white on a tinted
+     canvas; the eye could not tell one card from another. v3 keeps
+     the canvas tint, gives the panels a barely-warm off-white and
+     lets elevation come from shadow rather than a harder border. */
+  --surface-panel:       oklch(0.9955 0.0025 250);
+  --surface-inset:       oklch(0.958 0.005 250);
+  --hairline-top:        oklch(1     0     0 / 0.92);
   --panel-shadow:
-    0 1px 1px 0 oklch(0.26 0.02 250 / 0.035),
-    0 10px 24px -16px oklch(0.26 0.02 250 / 0.10),
-    0 32px 64px -44px oklch(0.26 0.02 250 / 0.16);
+    0 1px 1px 0 oklch(0.26 0.02 250 / 0.04),
+    0 6px 16px -10px oklch(0.26 0.02 250 / 0.10);
 
-  /* ---- Material ladder (4 levels only) --------------------- */
+  /* Elevation level 2 — raised blocks (metric strips, selected rows).
+     One step deeper than a plain panel. */
+  --elevated-shadow:
+    0 1px 1px 0 oklch(0.26 0.02 250 / 0.05),
+    0 2px 4px -2px oklch(0.26 0.02 250 / 0.08),
+    0 12px 28px -16px oklch(0.26 0.02 250 / 0.14);
+
+  /* ---- Material ladder (5 levels now) ------------------------ */
   --material-canvas:        var(--background);
-  --material-sidebar:       oklch(0.988 0.003 250 / 0.78);
-  --material-sidebar-solid: oklch(0.975 0.003 250);
+  --material-sidebar:       oklch(0.985 0.003 250 / 0.82);
+  --material-sidebar-solid: oklch(0.968 0.004 250);
   --material-panel:         var(--surface-panel);
   --material-overlay:       var(--background-overlay);
   --material-hairline:      var(--border);
   --overlay-shadow:
-    0 1px 2px 0 oklch(0.26 0.02 250 / 0.06),
-    0 18px 44px -18px oklch(0.26 0.02 250 / 0.22),
-    0 48px 96px -60px oklch(0.26 0.02 250 / 0.28);
+    0 1px 2px 0 oklch(0.26 0.02 250 / 0.07),
+    0 18px 44px -18px oklch(0.26 0.02 250 / 0.24),
+    0 48px 96px -60px oklch(0.26 0.02 250 / 0.30);
 
-  --foreground:          oklch(0.18  0.015 250);
+  --foreground:          oklch(0.17  0.015 250);
   --foreground-muted:    oklch(0.42  0.012 250);
-  --foreground-subtle:   oklch(0.52  0.012 250);
+  --foreground-subtle:   oklch(0.53  0.012 250);
 
-  --border:        oklch(0.895 0.01 250);
-  --border-strong: oklch(0.79 0.014 250);
+  --border:        oklch(0.885 0.008 250);
+  --border-strong: oklch(0.775 0.012 250);
 
   /* Single primary — electric blue, slightly deeper so it has body
      on white. Saturation < 80% per the skill's colour rule. */
@@ -85,17 +102,17 @@
   --accent-rose:    oklch(0.58 0.22  25);
 
   /* Ambient gradient halos for hero / empty states. */
-  --ambient-blue:    oklch(0.50 0.20 250 / 0.08);
-  --ambient-emerald: oklch(0.58 0.18 152 / 0.06);
-  --ambient-amber:   oklch(0.65 0.18  75 / 0.05);
+  --ambient-blue:    oklch(0.50 0.20 250 / 0.07);
+  --ambient-emerald: oklch(0.58 0.18 152 / 0.05);
+  --ambient-amber:   oklch(0.65 0.18  75 / 0.04);
 
-  --muted:            oklch(0.96 0.005 250);
+  --muted:            oklch(0.955 0.005 250);
   --muted-foreground: oklch(0.5  0.012 250);
-  --accent:           oklch(0.95 0.005 250);
-  --accent-foreground: oklch(0.18 0.015 250);
+  --accent:           oklch(0.945 0.005 250);
+  --accent-foreground: oklch(0.17  0.015 250);
   --destructive:          oklch(0.55 0.22  25);
   --destructive-foreground: oklch(0.99 0 0);
-  --input:  oklch(0.91 0.01 250);
+  --input:  oklch(0.90 0.008 250);
   --ring:   oklch(0.50 0.20 250);
   --radius: 0.5rem;
 
@@ -105,24 +122,30 @@
 }
 
 /* ----------------------------------------------------------------
-   Dark mode — cool charcoal, never #000, with three depth layers
-   and an emerald secondary accent for status surfaces.
+   Dark mode — cool charcoal, never #000, with five depth levels.
    ---------------------------------------------------------------- */
 .dark {
-  --background:          oklch(0.125 0.012 255);
-  --background-elevated: oklch(0.165 0.014 255);
+  --background:          oklch(0.118 0.012 255);
+  --background-elevated: oklch(0.152 0.014 255);
   --background-overlay:  oklch(0.205 0.016 255);
-  --surface-hero:        oklch(0.145 0.013 255);
+  --surface-hero:        oklch(0.138 0.013 255);
 
-  --surface-panel:       oklch(0.178 0.014 255);
-  --surface-inset:       oklch(0.152 0.012 255);
-  --hairline-top:        oklch(1     0     0 / 0.055);
+  /* In dark mode "raised" means *lighter*, so the elevation ladder
+     inverts: surface-3 is the brightest, the canvas the darkest. */
+  --surface-panel:       oklch(0.168 0.013 255);
+  --surface-inset:       oklch(0.138 0.011 255);
+  --hairline-top:        oklch(1     0     0 / 0.06);
   --panel-shadow:
-    0 1px 2px 0 oklch(0     0     0 / 0.45),
-    0 18px 44px -28px oklch(0 0 0 / 0.72);
+    0 1px 2px 0 oklch(0     0     0 / 0.40),
+    0 12px 32px -24px oklch(0     0     0 / 0.70);
+
+  --elevated-shadow:
+    0 1px 2px 0 oklch(0     0     0 / 0.46),
+    0 2px 6px -2px oklch(0     0     0 / 0.42),
+    0 16px 40px -22px oklch(0     0     0 / 0.76);
 
   --material-canvas:        var(--background);
-  --material-sidebar:       oklch(0.145 0.013 255 / 0.78);
+  --material-sidebar:       oklch(0.138 0.013 255 / 0.82);
   --material-sidebar-solid: oklch(0.152 0.013 255);
   --material-panel:         var(--surface-panel);
   --material-overlay:       var(--background-overlay);
@@ -133,10 +156,10 @@
     0 56px 112px -64px oklch(0 0 0 / 0.8);
 
   --foreground:          oklch(0.97  0.005 250);
-  --foreground-muted:    oklch(0.72  0.012 250);
-  --foreground-subtle:   oklch(0.55  0.012 250);
+  --foreground-muted:    oklch(0.73  0.012 250);
+  --foreground-subtle:   oklch(0.57  0.012 250);
 
-  --border:        oklch(0.27 0.018 255 / 0.88);
+  --border:        oklch(0.268 0.016 255 / 0.88);
   --border-strong: oklch(0.39 0.022 255);
 
   --primary:           oklch(0.72 0.17 240);
@@ -203,6 +226,12 @@
   --color-surface-hero:        var(--surface-hero);
   --color-surface-panel:       var(--surface-panel);
   --color-surface-inset:       var(--surface-inset);
+  /* Elevation ladder (v3): surface-0 is the canvas, surface-3 the
+     floating overlay layer. */
+  --color-surface-0:           var(--background);
+  --color-surface-1:           var(--surface-panel);
+  --color-surface-2:           var(--background-elevated);
+  --color-surface-3:           var(--background-overlay);
   --color-material-canvas:        var(--material-canvas);
   --color-material-sidebar:       var(--material-sidebar);
   --color-material-sidebar-solid: var(--material-sidebar-solid);
@@ -572,15 +601,20 @@
 }
 
 /* ============================================================
-   Materials (4 levels) — the only surface recipes in the app.
+   Materials (5 levels) — the only surface recipes in the app.
+
+   v3 introduced a real elevation ladder. v2 had four levels and every
+   content panel used the same recipe, so a page read as a grid of
+   equals. The ladder is expressed through **surface lightness and
+   shadow strength together** — a border alone never carries depth.
    ============================================================ */
 
-/* Level 1 — the page floor. */
+/* Level 0 — the page floor. */
 @utility material-canvas {
   background-color: var(--material-canvas);
 }
 
-/* Level 2 — navigation chrome (sidebar rail, top bar). Translucent +
+/* Level 1 — navigation chrome (sidebar rail, top bar). Translucent +
    blurred, with a solid fallback for reduced-transparency users
    (below). The separating hairline is declared by the element itself
    (`border-r` / `border-b`) because it sits on different sides. */
@@ -594,8 +628,7 @@
   background-color: var(--material-sidebar);
 }
 
-/* Level 3 — content panels: solid surface + top hairline of light
-   + one layered shadow. This is the single card recipe. */
+/* Level 2 — content panels: the default card recipe. */
 @utility material-panel {
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
@@ -603,6 +636,18 @@
   box-shadow:
     inset 0 1px 0 0 var(--hairline-top),
     var(--panel-shadow);
+}
+
+/* Level 3 — raised blocks: metric strips, selected rows, hovered
+   cards. One shadow step above a panel so the hierarchy reads even
+   in a dense table. */
+@utility material-elevated {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+  box-shadow:
+    inset 0 1px 0 0 var(--hairline-top),
+    var(--elevated-shadow);
 }
 
 /* Level 4 — overlays: modals, menus, popovers, tooltips. */
@@ -627,7 +672,7 @@
     var(--overlay-shadow);
 }
 
-/* ---- Aliases of the four levels, kept so existing pages do not
+/* ---- Aliases of the levels, kept so existing pages do not
    invent a fifth grey. Do not add new near-duplicate surfaces. ---- */
 
 /* `panel` == material-panel (historical name, 37 call sites). */
@@ -705,6 +750,40 @@
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "ss01", "cv01", "tnum";
   letter-spacing: -0.02em;
+}
+
+/* Eyebrow (v3): the small label that sits above a title or beside a
+   section heading.
+
+   v2 spelled these as `font-mono text-caption uppercase` in the
+   accent colour — the scattered English strings ("MARKET MONITOR /
+   DAILY RESEARCH") were the single strongest "2019 quant terminal"
+   signal in the whole UI. v3 keeps the *role* (a quiet structural
+   label) but drops the shout: wider tracking, semibold, subtle
+   foreground, and no monospace unless the caller asks for it.
+
+   Abbreviations stay uppercase ("AI / ANALYSIS"), prose does not. */
+@utility eyebrow {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--foreground-subtle);
+}
+
+/* Eyebrow in the primary accent — only for the one label that names
+   the current section, never for every label on the page. */
+@utility eyebrow-accent {
+  color: var(--primary);
+}
+
+/* Section heading: the title paired with an eyebrow. Tighter tracking
+   than a default `text-title*` so it reads as a heading rather than a
+   shouted banner. */
+@utility heading-tight {
+  letter-spacing: -0.022em;
+  line-height: 1.15;
 }
 
 /* Fading rule: separators that dissolve at both ends instead of

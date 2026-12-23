@@ -31,14 +31,18 @@ export function EmptyState({
     <div
       className={cn(
         "ambient-halo relative grid place-items-center overflow-hidden px-6 text-center",
-        size === "compact" && "py-8",
-        size === "default" && "min-h-[200px] py-10",
-        size === "tall" && "min-h-[280px] py-14",
+        // v3: the empty states used to claim 200/280px of a 720px
+        // viewport, which turned "no data yet" into a full-screen
+        // void. The strip below now carries the real content, so the
+        // empty state only needs enough room to breathe.
+        size === "compact" && "py-6",
+        size === "default" && "min-h-[160px] py-8",
+        size === "tall" && "min-h-[220px] py-10",
         className,
       )}
     >
       <div className="relative flex flex-col items-center">
-        <span className="icon-plate grid h-11 w-11 place-items-center">
+        <span className="icon-plate grid h-10 w-10 place-items-center">
           <span
             className={cn(
               "grid place-items-center",
@@ -52,7 +56,7 @@ export function EmptyState({
             {icon}
           </span>
         </span>
-        <p className="mt-4 text-body font-semibold tracking-[-0.01em] text-foreground">
+        <p className="mt-3.5 text-body font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </p>
         {description ? (

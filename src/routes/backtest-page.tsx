@@ -141,8 +141,8 @@ export function BacktestPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
-            RESEARCH / BACKTEST ENGINE
+          <div className="eyebrow eyebrow-accent">
+            研究 / 回测引擎
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">回测研究</h1>

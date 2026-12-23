@@ -29,7 +29,7 @@ const BOUNDARY_SUMMARY = [
 
 const STOCK_PROFILE: SmartScreenProfile = {
   kind: "stock",
-  eyebrow: "AI / SMART SCREENING",
+  eyebrow: "智能选股 / 智能选基",
   heading: "智能选股",
   tagline: "全市场粗筛 · 多模型共识 · 研究信号留痕",
   boundarySummary: BOUNDARY_SUMMARY,

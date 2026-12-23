@@ -15,7 +15,7 @@ export function NotFoundPage() {
       />
       <div className="relative flex w-full max-w-sm flex-col items-center">
         <div className="font-mono text-caption font-semibold tracking-[0.18em] text-primary">
-          SIGNAL LOST
+          信号丢失
         </div>
         <div className="numeric mt-3 text-5xl font-semibold leading-none text-foreground">
           404

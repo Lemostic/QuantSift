@@ -100,8 +100,8 @@ export function AlertsPage() {
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="font-mono text-caption font-semibold text-primary">
-            DELIVERY / ALERT CENTER
+          <div className="eyebrow eyebrow-accent">
+            推送 / 提醒中心
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">提醒中心</h1>
