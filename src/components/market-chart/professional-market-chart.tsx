@@ -112,6 +112,16 @@ export const CHART_COLORS = {
 } as const;
 
 /**
+ * 「没有关键点」的稳定默认值。
+ *
+ * 默认参数写成 `[]` 会在**每次渲染**都产生一个新数组：下游按引用比较的
+ * `useMemo` 随之失效，图表生命周期 effect（dispose + init）每渲染一次
+ * 就重跑一遍，画布节点被反复销毁重建 —— 表现为元素不断「脱离 DOM」、
+ * 交互掉帧。
+ */
+const EMPTY_KEY_POINTS: KeyPoint[] = [];
+
+/**
  * 均线配色按**周期**固定，而不是按「第几条线」。
  * 用户增删均线时颜色不会跟着漂移，MA5 永远是橙色、MA20 永远是蓝色。
  */
@@ -557,6 +567,10 @@ function findIndicatorInstanceId(chart: Chart, key: string): string | undefined 
 /**
  * 按容器实际高度分配主图与副图。klinecharts 默认给每个指标窗格同样的高度，
  * 会把 K 线压成缩略图；这里统一用一套确定性的分配，首页与弹窗一致。
+ *
+ * 时序很重要：`setPaneOptions` 对**尚不存在**的窗格 id 是静默空操作，
+ * 所以这段必须在窗格创建之后执行，否则新窗格会沿用 klinecharts 的默认高度，
+ * 反过来把主图挤成 0。
  */
 function applyPaneLayout(
   chart: Chart,
@@ -568,6 +582,34 @@ function applyPaneLayout(
   panes.forEach((pane, index) => {
     chart.setPaneOptions({ id: pane.id, order: index + 1, height: sub });
   });
+}
+
+/** 读主图窗格的实际高度；窗格还不存在时返回 0。 */
+function readCandlePaneHeight(chart: Chart): number {
+  const options = chart.getPaneOptions("candle_pane");
+  return options && !Array.isArray(options) ? options.height : 0;
+}
+
+/**
+ * 主图窗格自愈 + 测试缝。
+ *
+ * klinecharts 在窗格总高超出容器时会重新分配高度：副图按各自上限占位，
+ * 主图被挤成 0。重排之后复查一次主图高度，必要时再排一次，
+ * 保证「有 K 线」这件事不依赖某一次调用的先后顺序。
+ *
+ * 实际高度写进 `data-candle-pane-height`：排查「K 线不见了」时，
+ * 测试与排查都能直接读这个值，不用再靠猜。
+ */
+function ensureCandlePaneHeight(
+  chart: Chart,
+  container: HTMLElement,
+  panes: readonly SubPaneDefinition[],
+): void {
+  if (readCandlePaneHeight(chart) <= 0) {
+    applyPaneLayout(chart, container, panes);
+    chart.resize();
+  }
+  container.dataset.candlePaneHeight = String(readCandlePaneHeight(chart));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1327,7 +1369,7 @@ export const ProfessionalMarketChart = memo(
         bars,
         markers: externalMarkers,
         sellMarkers: externalSellMarkers,
-        keyPoints = [],
+        keyPoints = EMPTY_KEY_POINTS,
         instrument = null,
         aiDeepEnabled = false,
         height = 430,
@@ -1521,6 +1563,7 @@ export const ProfessionalMarketChart = memo(
           }
           applyPaneLayout(chart, container, visibleSubPanesRef.current);
           chart.resize();
+          ensureCandlePaneHeight(chart, container, visibleSubPanesRef.current);
           syncPaneLabels();
         };
 
@@ -1565,6 +1608,13 @@ export const ProfessionalMarketChart = memo(
           createSubPane(chart, pane, currentDirection);
         }
         appliedConfigRef.current = currentConfig;
+
+        // 副图窗格此时才存在：高度必须在这里重排一次。
+        // 早先的 applyFill() 里 setPaneOptions 对还不存在的窗格 id 是空操作，
+        // 新窗格会沿用 klinecharts 的默认高度，反过来把主图挤成 0。
+        applyPaneLayout(chart, container, visibleSubPanesRef.current);
+        chart.resize();
+        ensureCandlePaneHeight(chart, container, visibleSubPanesRef.current);
 
         // ── Key-point marker circles ─────────────────────────────────
         for (const point of visibleKeyPoints) {
@@ -1635,7 +1685,13 @@ export const ProfessionalMarketChart = memo(
           if (!range || typeof range.from !== "number" || typeof range.to !== "number") {
             return;
           }
-          setVisibleRange({ from: range.from, to: range.to });
+          const from = range.from;
+          const to = range.to;
+          setVisibleRange((current) =>
+            current && current.from === from && current.to === to
+              ? current
+              : { from, to },
+          );
         };
         chart.subscribeAction("onVisibleRangeChange", onVisibleRangeChange);
 
@@ -1816,6 +1872,7 @@ export const ProfessionalMarketChart = memo(
         appliedConfigRef.current = config;
         applyPaneLayout(chart, container, visibleSubPanes);
         chart.resize();
+        ensureCandlePaneHeight(chart, container, visibleSubPanes);
         syncPaneLabels();
       }, [config, direction, syncPaneLabels, visibleSubPanes]);
 

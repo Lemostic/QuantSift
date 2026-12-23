@@ -108,6 +108,13 @@ export interface PaneHeights {
 export interface PaneHeightOptions {
   /** 时间轴占用的高度。 */
   axisHeight?: number;
+  /**
+   * 窗格之间分隔条占用的高度（每两个相邻窗格之间一条）。
+   *
+   * 这条必须算进预算：少算它会让窗格总高超出容器，klinecharts 只好把
+   * 主图挤成 0，页面表现为「有副图、没有 K 线」。
+   */
+  separatorHeight?: number;
   /** 全部副图都打开时，主图的目标占比（副图最小高度允许的前提下）。 */
   candleShare?: number;
   /** 副图槽位总数：单个副图的高度按「全部打开」时计算，隐藏的副图把高度让给主图。 */
@@ -123,6 +130,10 @@ export interface PaneHeightOptions {
  * 单个副图的高度 = (1 - candleShare) 的预算平分给 subPaneSlots 个槽位（不低于 minSub），
  * 主图拿走剩余部分 —— 因此每隐藏一个副图，主图就长高一个副图的高度。
  * 容器太矮时优先保住主图的 minCandle，再压缩副图。
+ *
+ * 预算里先扣掉时间轴与窗格之间的分隔条：这两个是容器里真实存在、但不归
+ * 任何一个窗格的高度。漏算它们会让窗格总高超出容器，klinecharts 只能把
+ * 主图压到 0（页面看起来「有副图、没有 K 线」）。
  */
 export function computePaneHeights(
   containerHeight: number,
@@ -131,12 +142,17 @@ export function computePaneHeights(
 ): PaneHeights {
   const {
     axisHeight = 18,
+    separatorHeight = 1,
     candleShare = 0.55,
     subPaneSlots = SUB_PANES.length,
     minSub = 46,
     minCandle = 96,
   } = options;
-  const total = Math.max(Math.round(containerHeight) - axisHeight, 0);
+  // 主图 + N 个副图之间一共有 N 条分隔条。
+  const total = Math.max(
+    Math.round(containerHeight) - axisHeight - separatorHeight * subPaneCount,
+    0,
+  );
   if (total === 0) return { candle: 0, sub: 0 };
   if (subPaneCount <= 0) return { candle: total, sub: 0 };
 
