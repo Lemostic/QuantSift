@@ -64,10 +64,16 @@ test("selecting an index shows its detail and chart", async ({ page }) => {
 
   await heatTile(page, "创业板指").click();
   await expect(page.getByRole("heading", { name: "创业板指" })).toBeVisible();
-  // 详情区展示 20/60 日、波动与区间位置
-  await expect(page.getByText("20 日").first()).toBeVisible();
-  await expect(page.getByText("60 日").first()).toBeVisible();
-  await expect(page.getByText("20 日波动").first()).toBeVisible();
+  // 详情区展示 20/60 日、波动与区间位置。
+  // 断言必须限定在指标条里：图表工具条也有「20 日 / 60 日」周期按钮，
+  // 全页匹配会撞车。
+  const stats = page.getByTestId("index-stat-grid");
+  await expect(stats.getByText("20 日", { exact: true })).toBeVisible();
+  await expect(stats.getByText("60 日", { exact: true })).toBeVisible();
+  await expect(stats.getByText("20 日波动", { exact: true })).toBeVisible();
+  await expect(stats.getByText("区间位置", { exact: true })).toBeVisible();
+  // 60 日区间振幅是后端算好的指标，必须露出来而不是只往前端传数据
+  await expect(stats.getByText(/60 日振幅 \d+\.\d+%/)).toBeVisible();
   // 指数 K 线画出来了：主图窗格必须有实际高度。
   // （曾被挤成 0，页面表现为「有副图、没有 K 线」—— 见 bugfixes.md D1）
   const chart = page.locator(".chart-canvas").first();

@@ -655,8 +655,9 @@ mod tests {
         let position = entry.range_position_20d.expect("position");
         assert!(position > 0.99, "expected the top of the range, got {position}");
         let width = entry.range_width_60d_pct.expect("width");
-        // 60 closes from 100 → 159 spans 59 / 100 = 59%.
-        assert!((width - 59.0).abs() < 0.5, "unexpected width {width}");
+        // 最近 60 根收盘价是 110 → 169，振幅 = (169 - 110) / 110 = 53.636…%
+        let expected = (169.0 - 110.0) / 110.0 * 100.0;
+        assert!((width - expected).abs() < 0.01, "unexpected width {width}");
     }
 
     #[test]

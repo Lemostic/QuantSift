@@ -378,7 +378,10 @@ export function IndicesPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 divide-x divide-border/60 border-b border-border/70 sm:grid-cols-4">
+                    <div
+                      data-testid="index-stat-grid"
+                      className="grid grid-cols-2 divide-x divide-border/60 border-b border-border/70 sm:grid-cols-4"
+                    >
                       <StatCell
                         label="20 日"
                         value={`${selected.change20dPct >= 0 ? "+" : ""}${selected.change20dPct.toFixed(2)}%`}
@@ -399,6 +402,11 @@ export function IndicesPage() {
                           selected.rangePosition20d === null
                             ? "—"
                             : `${(selected.rangePosition20d * 100).toFixed(0)}%`
+                        }
+                        hint={
+                          selected.rangeWidth60dPct === null
+                            ? "60 日振幅 —"
+                            : `60 日振幅 ${selected.rangeWidth60dPct.toFixed(2)}%`
                         }
                       />
                     </div>
@@ -465,10 +473,13 @@ function BreadthCard({
 function StatCell({
   label,
   value,
+  hint,
   tone,
 }: {
   label: string;
   value: string;
+  /** Optional second line under the value. */
+  hint?: string;
   tone?: "up" | "down";
 }) {
   return (
@@ -483,6 +494,11 @@ function StatCell({
       >
         {value}
       </div>
+      {hint ? (
+        <div className="numeric mt-0.5 text-caption text-foreground-subtle">
+          {hint}
+        </div>
+      ) : null}
     </div>
   );
 }
