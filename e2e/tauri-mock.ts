@@ -151,6 +151,76 @@ function makeUniverseBars(instrumentId: string): unknown[] {
   });
 }
 
+// ---- v1.5 指数看板：全目录确定性夹具 ----
+
+/**
+ * 指数看板夹具。
+ *
+ * 覆盖目录里的一小批代表性指数（国内 + 海外），并刻意包含两个
+ * 边界情形，让看板的两个降级分支在 e2e 里可被断言：
+ * - `sh000905`：历史只有 25 根 → `fullHistory: false`，MA60 不可用；
+ * - `jpN225`：本次不可用 → 出现在 `unavailable` 里。
+ */
+const INDEX_BOARD_FIXTURE: Array<{
+  id: string;
+  name: string;
+  region: "domestic" | "global";
+  close: number;
+  changePct: number;
+  change20dPct: number;
+  change60dPct: number;
+  aboveMa20: boolean;
+  aboveMa60: boolean;
+  volatility20d: number;
+  regimeLabel: string;
+  rangePosition20d: number | null;
+  rangeWidth60dPct: number | null;
+  fullHistory: boolean;
+}> = [
+  { id: "sh000300", name: "沪深300", region: "domestic", close: 3986.5, changePct: 0.42, change20dPct: 1.85, change60dPct: 4.12, aboveMa20: true, aboveMa60: true, volatility20d: 0.86, regimeLabel: "上行", rangePosition20d: 0.78, rangeWidth60dPct: 7.4, fullHistory: true },
+  { id: "sh000001", name: "上证指数", region: "domestic", close: 3388.2, changePct: 0.28, change20dPct: 1.2, change60dPct: 3.4, aboveMa20: true, aboveMa60: true, volatility20d: 0.72, regimeLabel: "上行", rangePosition20d: 0.71, rangeWidth60dPct: 6.1, fullHistory: true },
+  { id: "sz399006", name: "创业板指", region: "domestic", close: 2145.9, changePct: 1.24, change20dPct: -0.6, change60dPct: 2.1, aboveMa20: false, aboveMa60: true, volatility20d: 1.44, regimeLabel: "震荡", rangePosition20d: 0.42, rangeWidth60dPct: 12.8, fullHistory: true },
+  { id: "sz399001", name: "深证成指", region: "domestic", close: 10782.3, changePct: -0.35, change20dPct: -1.8, change60dPct: 0.4, aboveMa20: false, aboveMa60: false, volatility20d: 1.18, regimeLabel: "下行", rangePosition20d: 0.19, rangeWidth60dPct: 10.2, fullHistory: true },
+  { id: "sh000905", name: "中证500", region: "domestic", close: 5842.7, changePct: -0.62, change20dPct: -2.4, change60dPct: 1.1, aboveMa20: false, aboveMa60: false, volatility20d: 1.32, regimeLabel: "下行", rangePosition20d: 0.23, rangeWidth60dPct: null, fullHistory: false },
+  { id: "hkHSI", name: "恒生指数", region: "global", close: 21890.4, changePct: -0.31, change20dPct: -1.1, change60dPct: 5.2, aboveMa20: false, aboveMa60: true, volatility20d: 1.12, regimeLabel: "震荡", rangePosition20d: 0.55, rangeWidth60dPct: 9.6, fullHistory: true },
+  { id: "usSPX", name: "标普500", region: "global", close: 6125.3, changePct: 0.55, change20dPct: 2.3, change60dPct: 6.8, aboveMa20: true, aboveMa60: true, volatility20d: 0.64, regimeLabel: "上行", rangePosition20d: 0.83, rangeWidth60dPct: 5.2, fullHistory: true },
+  { id: "usNDX", name: "纳斯达克100", region: "global", close: 21540.2, changePct: 0.9, change20dPct: 3.1, change60dPct: 9.5, aboveMa20: true, aboveMa60: true, volatility20d: 1.05, regimeLabel: "上行", rangePosition20d: 0.91, rangeWidth60dPct: 8.1, fullHistory: true },
+];
+
+const INDEX_BOARD_UNAVAILABLE = ["jpN225"];
+
+function indexBoardPayload(): unknown {
+  const domestic = INDEX_BOARD_FIXTURE.filter((entry) => entry.region === "domestic");
+  const global = INDEX_BOARD_FIXTURE.filter((entry) => entry.region === "global");
+  return {
+    asOfDate: "2026-08-14",
+    fetchedAt: "2026-08-15T15:30:00+08:00",
+    indices: INDEX_BOARD_FIXTURE.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      region: entry.region,
+      provider: "eastmoney",
+      asOfDate: "2026-08-14",
+      close: entry.close,
+      changePct: entry.changePct,
+      change20dPct: entry.change20dPct,
+      change60dPct: entry.change60dPct,
+      aboveMa20: entry.aboveMa20,
+      aboveMa60: entry.aboveMa60,
+      volatility20d: entry.volatility20d,
+      regimeLabel: entry.regimeLabel,
+      rangePosition20d: entry.rangePosition20d,
+      rangeWidth60dPct: entry.rangeWidth60dPct,
+      fullHistory: entry.fullHistory,
+    })),
+    unavailable: INDEX_BOARD_UNAVAILABLE,
+    domesticUp20d: domestic.filter((entry) => entry.change20dPct > 0).length,
+    domesticTotal: domestic.length,
+    globalUp20d: global.filter((entry) => entry.change20dPct > 0).length,
+    globalTotal: global.length,
+  };
+}
+
 // ---- v1.2 智能选基：确定性基金夹具（R27-5，字段与 FundUniverseRowPayload 对齐） ----
 
 /**
@@ -305,6 +375,11 @@ export async function installTauriMock(
     sh000300: makeUniverseBars("sh000300"),
     sh000001: makeUniverseBars("sh000001"),
   };
+  // v1.5 指数看板：夹具里的每个指数都要有日线，否则看板的 K 线区
+  // 只能走「没有该指数的日线」降级分支。
+  for (const entry of INDEX_BOARD_FIXTURE) {
+    indexBarsPayload[entry.id] = makeUniverseBars(entry.id);
+  }
 
   // 应用本身自选从空开始（无内置种子）；e2e 需要确定性数据，
   // 这里预置与旧版一致的 4 个自选（不含 000001，spec 会搜索添加它）
@@ -369,11 +444,15 @@ export async function installTauriMock(
       ? oldSelectionSessionDoc(options.seedOldSelectionSession === "fund" ? "fund" : "stock")
       : null,
   };
+  // 指数看板载荷在 Node 侧算好后作为 init script 的参数传入 ——
+  // init script 运行在浏览器上下文里，拿不到本文件的模块作用域函数
+  // （这是本文件早已记录过的坑：`market_get_index_daily_bars` 曾因此抛错）。
+  const indexBoardFixture = indexBoardPayload();
 
   await page.addInitScript(
     ({
       instruments, bars, contextProvider, watchlistSeed, appStateKey, appState,
-      universe, fundUniverse, mockLlm, indexBars,
+      universe, fundUniverse, mockLlm, indexBars, indexBoardFixture,
     }) => {
       localStorage.setItem("quantsift.watchlist.v1", JSON.stringify(watchlistSeed));
       localStorage.setItem(
@@ -494,6 +573,9 @@ export async function installTauriMock(
           }
           if (cmd === "market_get_context") {
             return contextProvider.getMarketContext();
+          }
+          if (cmd === "market_get_index_board") {
+            return indexBoardFixture;
           }
           if (cmd === "market_list_stock_universe") {
             if (mockLlm.failUniverseFetch) {
@@ -743,6 +825,7 @@ export async function installTauriMock(
       fundUniverse: fundUniversePayload,
       mockLlm: mockLlmFixture,
       indexBars: indexBarsPayload,
+      indexBoardFixture,
     },
   );
 }

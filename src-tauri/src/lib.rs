@@ -110,6 +110,7 @@ pub fn run() {
             market::market_check_sources,
             market::market_source_status,
             market::context::market_get_context,
+            market::context::market_get_index_board,
             ai::llm_chat_completion,
             push::bark_push,
             push::push_schedule_tick,

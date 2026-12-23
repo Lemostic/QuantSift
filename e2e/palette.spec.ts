@@ -1,30 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installTauriMock } from "./tauri-mock";
+import { NAV_ROUTES } from "../src/nav/nav-registry";
 
 async function openApp(page: Page, route: string) {
   await installTauriMock(page);
   await page.goto(route);
 }
 
-/** 导航注册表（`src/nav/nav-registry.ts`）的 15 条路由，字面量副本用于交叉校验。 */
-const PALETTE_ROUTES: { label: string; path: string }[] = [
-  { label: "研究工作台", path: "/" },
-  { label: "我的观察列表", path: "/watchlist" },
-  { label: "智能分析", path: "/intelligence" },
-  { label: "智能选股", path: "/smart-stocks" },
-  { label: "智能选基", path: "/smart-funds" },
-  { label: "研究回放", path: "/replay" },
-  { label: "因子实验室", path: "/experiments" },
-  { label: "持仓研究", path: "/portfolio" },
-  { label: "回测研究", path: "/backtest" },
-  { label: "研究任务包", path: "/mission" },
-  { label: "情景剧场", path: "/scenario" },
-  { label: "主动监控", path: "/monitor" },
-  { label: "自动扫描", path: "/scans" },
-  { label: "提醒中心", path: "/alerts" },
-  { label: "术语手册", path: "/glossary" },
-  { label: "偏好设置", path: "/modules/preferences" },
-];
+/**
+ * 导航注册表（`src/nav/nav-registry.ts`）的全部路由。
+ *
+ * 直接引用注册表而不是抄一份字面量：抄写的那份曾在新增路由时漏更新，
+ * 断言「面板里有 N 个页面」就跟着失真了。
+ */
+const PALETTE_ROUTES: { label: string; path: string }[] = NAV_ROUTES.map(
+  (route) => ({ label: route.label, path: route.path }),
+);
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -59,7 +50,7 @@ test("command palette exposes every route from the navigation registry", async (
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  // 空查询下注册表里的 15 条路由全部在面板中（列表可滚动）。
+  // 空查询下注册表里的全部路由都在面板中（列表可滚动）。
   for (const route of PALETTE_ROUTES) {
     await expect(
       dialog.getByRole("button", { name: new RegExp(escapeRegExp(route.label)) }),
@@ -96,7 +87,9 @@ test("command palette shows the real keyboard shortcuts", async ({ page }) => {
   const dialog = page.locator('[role="dialog"]');
   await expect(dialog).toBeVisible();
 
-  await expect(dialog.getByText(/17 个页面/)).toBeVisible();
+  await expect(
+    dialog.getByText(new RegExp(`${PALETTE_ROUTES.length} 个页面`)),
+  ).toBeVisible();
   await expect(
     dialog.getByText("⌘/Ctrl", { exact: true }),
   ).toBeVisible();

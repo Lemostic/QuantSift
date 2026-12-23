@@ -120,8 +120,17 @@ export function createCachedMarketDataProvider(
       return (await getDailyBarsCached(instrumentId, limit)).bars;
     },
     async searchInstruments(query: string): Promise<Instrument[]> {
-      return base.searchInstruments ? base.searchInstruments(query) : [];
+      return base.searchInstruments ? await base.searchInstruments(query) : [];
     },
+    // 指数日线同样透传：指数看板要画指数 K 线，而指数序列有独立的
+    // 缓存键空间，不与个股 bar 混在一起。基础 provider 未实现时缺省，
+    // 调用方据此显示「没有该指数的日线」。
+    ...(base.getIndexDailyBars
+      ? {
+          getIndexDailyBars: (indexId: string, limit: number) =>
+            base.getIndexDailyBars!(indexId, limit),
+        }
+      : {}),
     // 快照**永不进缓存**：缓存的不变式是「只存已收盘 bar」，因此实时快照
     // 只是透传给基础 provider（R17）。基础 provider 未实现时该字段缺省，
     // 调用方据此回落到日线口径。

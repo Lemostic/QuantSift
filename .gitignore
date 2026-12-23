@@ -35,6 +35,8 @@ __pycache__
 test-results
 playwright-report
 blob-report
+# Rust 编译用的工作区内 TEMP 目录（%TEMP% 不可写时的退路）
+.rust-tmp/
 
 # 密钥与凭据 —— 死命令：永不提交（只允许存在于本机 localStorage）
 .env

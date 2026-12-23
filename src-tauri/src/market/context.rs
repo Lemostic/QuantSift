@@ -39,6 +39,17 @@ pub fn market_environment_indices() -> Vec<&'static IndexMeta> {
         .collect()
 }
 
+/// Every index in the catalogue — the full set the dashboard shows.
+///
+/// `market_get_context` deliberately uses only the 10 market-environment
+/// indices (network cost is that path's dominant expense). The index
+/// dashboard is a different job: it wants the *whole* verified
+/// catalogue so the user can compare breadth, not just the anchors the
+/// AI calibration happens to read.
+pub fn all_catalogue_indices() -> Vec<&'static IndexMeta> {
+    index_catalog::INDEX_CATALOG.iter().collect()
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexSnapshot {
@@ -308,6 +319,180 @@ pub async fn market_get_context() -> Result<MarketContextPayload, String> {
     fetch_market_context(client, &crate::market::catalog::shanghai_today()).await
 }
 
+// ---------------------------------------------------------------------------
+// Index dashboard (v1.5)
+// ---------------------------------------------------------------------------
+
+/// A fuller index snapshot for the dashboard.
+///
+/// `IndexSnapshot` is the AI-calibration shape: it carries exactly what
+/// the prompt needs and nothing else. The dashboard is a *comparison*
+/// surface, so it needs a couple of extra facts per index — how far the
+/// index sits inside its own 20-day range, and the widest gap the 60-day
+/// window opened between high and low — plus a flag for the indices whose
+/// daily history was too short to compute those numbers at all.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexBoardEntry {
+    #[serde(flatten)]
+    pub snapshot: IndexSnapshot,
+    /// Position inside the 20-day range, 0..1. `None` when unavailable.
+    pub range_position_20d: Option<f64>,
+    /// Widest high-low gap of the 60-day window, in %. `None` when unavailable.
+    pub range_width_60d_pct: Option<f64>,
+    /// True when the history was long enough for the MA60 comparison.
+    pub full_history: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexBoardPayload {
+    pub as_of_date: String,
+    pub fetched_at: String,
+    /// Indices that answered, in catalogue order.
+    pub indices: Vec<IndexBoardEntry>,
+    /// Indices in the catalogue that did not answer this time.
+    pub unavailable: Vec<String>,
+    /// 国内指数中 20 日上涨的数量 / 总数。
+    pub domestic_up_20d: usize,
+    pub domestic_total: usize,
+    /// 全球指数中 20 日上涨的数量 / 总数。
+    pub global_up_20d: usize,
+    pub global_total: usize,
+}
+
+fn range_position(closes: &[f64], period: usize) -> Option<f64> {
+    if closes.len() < period {
+        return None;
+    }
+    let window = &closes[closes.len() - period..];
+    let high = window.iter().cloned().fold(f64::MIN, f64::max);
+    let low = window.iter().cloned().fold(f64::MAX, f64::min);
+    if high <= low {
+        return None;
+    }
+    let last = *window.last()?;
+    Some(((last - low) / (high - low)).clamp(0.0, 1.0))
+}
+
+fn range_width_pct(closes: &[f64], period: usize) -> Option<f64> {
+    if closes.len() < period {
+        return None;
+    }
+    let window = &closes[closes.len() - period..];
+    let high = window.iter().cloned().fold(f64::MIN, f64::max);
+    let low = window.iter().cloned().fold(f64::MAX, f64::min);
+    if low <= 0.0 {
+        return None;
+    }
+    Some((high - low) / low * 100.0)
+}
+
+/// Builds the dashboard payload from already-fetched snapshots.
+///
+/// Kept separate from the fetching so it can be unit-tested with
+/// synthetic data — the same split the rest of this module uses.
+pub fn build_index_board(
+    entries: Vec<IndexBoardEntry>,
+    unavailable: Vec<String>,
+    today: &str,
+) -> IndexBoardPayload {
+    let as_of_date = entries
+        .iter()
+        .map(|entry| entry.snapshot.as_of_date.as_str())
+        .max()
+        .unwrap_or(today)
+        .to_string();
+
+    let domestic: Vec<&IndexBoardEntry> = entries
+        .iter()
+        .filter(|entry| entry.snapshot.region == "domestic")
+        .collect();
+    let global: Vec<&IndexBoardEntry> = entries
+        .iter()
+        .filter(|entry| entry.snapshot.region == "global")
+        .collect();
+
+    IndexBoardPayload {
+        as_of_date,
+        fetched_at: super::catalog::shanghai_iso_now(),
+        domestic_up_20d: domestic
+            .iter()
+            .filter(|entry| entry.snapshot.change_20d_pct > 0.0)
+            .count(),
+        domestic_total: domestic.len(),
+        global_up_20d: global
+            .iter()
+            .filter(|entry| entry.snapshot.change_20d_pct > 0.0)
+            .count(),
+        global_total: global.len(),
+        unavailable,
+        indices: entries,
+    }
+}
+
+/// Fetches every catalogue index concurrently and assembles the board.
+///
+/// Individual index failures are tolerated and reported as "unavailable"
+/// rather than failing the whole board — a dashboard that shows 23 of 24
+/// indices is far more useful than an error page.
+#[tauri::command]
+pub async fn market_get_index_board() -> Result<IndexBoardPayload, String> {
+    let client = crate::market::http_client()?;
+    let today = crate::market::catalog::shanghai_today();
+
+    let tasks = all_catalogue_indices().into_iter().map(|meta| {
+        let target = client::KlineTarget::for_index(
+            meta.em_secid,
+            meta.sina_symbol,
+            meta.tencent_symbol,
+            None,
+        );
+        let today = today.to_string();
+        let id = meta.id.to_string();
+        async move {
+            match client::fetch_kline_with_fallback(client, &target, 70, &today).await {
+                Ok((rows, provider)) => {
+                    match build_index_snapshot(meta, &rows, provider) {
+                        Some(snapshot) => (None, Some((snapshot, rows))),
+                        // 数据回来了但快照算不出来（历史太短）：算作不可用。
+                        None => (Some(id), None),
+                    }
+                }
+                Err(_) => (Some(id), None),
+            }
+        }
+    });
+
+    let results = futures::future::join_all(tasks).await;
+    let mut entries: Vec<IndexBoardEntry> = Vec::new();
+    let mut unavailable: Vec<String> = Vec::new();
+
+    for (failed_id, payload) in results {
+        match payload {
+            Some((snapshot, rows)) => {
+                let closes: Vec<f64> = rows.iter().map(|row| row.close).collect();
+                entries.push(IndexBoardEntry {
+                    range_position_20d: range_position(&closes, 20),
+                    range_width_60d_pct: range_width_pct(&closes, 60),
+                    full_history: closes.len() >= 61,
+                    snapshot,
+                });
+            }
+            None => {
+                if let Some(id) = failed_id {
+                    unavailable.push(id);
+                }
+            }
+        }
+    }
+
+    if entries.is_empty() {
+        return Err("所有指数数据源均不可用".to_string());
+    }
+    Ok(build_index_board(entries, unavailable, &today))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,5 +608,64 @@ mod tests {
             "stale date must be flagged: {}",
             payload.summary
         );
+    }
+
+    // ---- Index board (v1.5) ----
+
+    fn board_entry(meta: &IndexMeta, closes: &[f64]) -> IndexBoardEntry {
+        let snapshot = build_index_snapshot(meta, &rows(closes, "2026-05"), "eastmoney").expect("snap");
+        IndexBoardEntry {
+            range_position_20d: range_position(closes, 20),
+            range_width_60d_pct: range_width_pct(closes, 60),
+            full_history: closes.len() >= 61,
+            snapshot,
+        }
+    }
+
+    #[test]
+    fn board_counts_breadth_by_region() {
+        let domestic = index_catalog::find_index_by_id("sh000300").expect("沪深300");
+        let global = index_catalog::find_index_by_id("usSPX").expect("标普500");
+        let rising: Vec<f64> = (0..70).map(|i| 100.0 + i as f64).collect();
+        let falling: Vec<f64> = (0..70).map(|i| 300.0 - i as f64).collect();
+
+        let entries = vec![
+            board_entry(domestic, &rising),
+            board_entry(global, &rising),
+            board_entry(index_catalog::find_index_by_id("sh000001").expect("上证"), &falling),
+        ];
+        let payload = build_index_board(entries, vec!["jpN225".to_string()], "2026-08-14");
+
+        assert_eq!(payload.domestic_total, 2);
+        assert_eq!(payload.domestic_up_20d, 1);
+        assert_eq!(payload.global_total, 1);
+        assert_eq!(payload.global_up_20d, 1);
+        assert_eq!(payload.unavailable, vec!["jpN225".to_string()]);
+        assert_eq!(payload.indices.len(), 3);
+        assert_eq!(payload.as_of_date, "2026-05-70");
+    }
+
+    #[test]
+    fn board_reports_range_position_and_width() {
+        let meta = index_catalog::find_index_by_id("sh000300").expect("沪深300");
+        // A monotone rise puts the last close at the very top of its range.
+        let closes: Vec<f64> = (0..70).map(|i| 100.0 + i as f64).collect();
+        let entry = board_entry(meta, &closes);
+        assert!(entry.full_history);
+        let position = entry.range_position_20d.expect("position");
+        assert!(position > 0.99, "expected the top of the range, got {position}");
+        let width = entry.range_width_60d_pct.expect("width");
+        // 60 closes from 100 → 159 spans 59 / 100 = 59%.
+        assert!((width - 59.0).abs() < 0.5, "unexpected width {width}");
+    }
+
+    #[test]
+    fn board_degrades_when_history_is_short() {
+        let meta = index_catalog::find_index_by_id("sh000905").expect("中证500");
+        let closes: Vec<f64> = (0..25).map(|i| 100.0 + i as f64).collect();
+        let entry = board_entry(meta, &closes);
+        assert!(!entry.full_history, "25 bars cannot support MA60");
+        assert!(entry.range_position_20d.is_some(), "20-day range still fits");
+        assert!(entry.range_width_60d_pct.is_none(), "60-day width needs 60 bars");
     }
 }

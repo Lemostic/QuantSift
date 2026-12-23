@@ -48,18 +48,18 @@ function firstEnglishKeyword(route: (typeof NAV_ROUTES)[number]): string {
 }
 
 describe("navigation registry", () => {
-  it("covers exactly the 17 routes declared in App.tsx with unique paths", () => {
+  it("covers exactly the 18 routes declared in App.tsx with unique paths", () => {
     const registryPaths = NAV_ROUTES.map((route) => route.path);
 
-    expect(NAV_ROUTES).toHaveLength(17);
-    expect(new Set(registryPaths).size).toBe(17);
+    expect(NAV_ROUTES).toHaveLength(18);
+    expect(new Set(registryPaths).size).toBe(18);
     expect([...registryPaths].sort()).toEqual(appRoutePaths().sort());
   });
 
-  it("keeps the rail layout contract: 15 primary routes plus a footer entry", () => {
+  it("keeps the rail layout contract: 17 primary routes plus a footer entry", () => {
     const primary = NAV_ROUTES.filter((route) => route.primary);
 
-    expect(primary).toHaveLength(16);
+    expect(primary).toHaveLength(17);
     expect(primary.map((route) => route.path)).not.toContain("/modules/preferences");
     expect(
       NAV_ROUTES.find((route) => route.path === "/modules/preferences")?.primary,
@@ -77,6 +77,7 @@ describe("navigation registry", () => {
       "/intelligence",
       "/smart-stocks",
       "/smart-funds",
+      "/indices",
       "/replay",
       "/experiments",
     ]);
