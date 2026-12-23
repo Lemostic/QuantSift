@@ -543,7 +543,12 @@
 }
 
 /* 更矮的窗口（≤640px 高）：28px 已是下限，不再继续压缩；
-   轨道内部滚动（滚动条隐藏），保证命中区不被牺牲。 */
+   轨道内部滚动（滚动条隐藏），保证命中区不被牺牲。
+
+   一级入口增加到 17 个后，960x600 下 17×28 = 476px 已经超过导航区
+   可用高度，仅靠压缩条目排不下。这里改为收紧三处「非交互」的留白：
+   轨道头部（只放 logo）、导航上下内边距、底栏内边距 —— 交互区域
+   （条目命中区、底栏按钮）尺寸一律不动。 */
 @media (max-height: 640px) {
   [data-nav-rail="compact"] {
     --rail-item: 28px;
@@ -551,6 +556,20 @@
 
   [data-nav-rail="expanded"] {
     --rail-item-expanded: 28px;
+  }
+
+  /* 轨道头部只承载 logo：矮窗口下收窄，腾出导航空间。 */
+  [data-nav-rail] > div:first-child {
+    height: 48px;
+  }
+
+  /* 导航区上下不再留白：17 个条目必须一屏排完。 */
+  [data-nav-rail] [data-nav-scroll] {
+    padding-block: 0;
+  }
+
+  [data-nav-rail] [data-nav-footer] {
+    padding-block: 2px;
   }
 }
 
