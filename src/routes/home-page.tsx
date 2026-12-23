@@ -71,6 +71,7 @@ import {
   type MarketChartHandle,
 } from "@/components/market-chart/professional-market-chart";
 import { buildKeyPoints } from "@/quant/key-points";
+import { PathForecastPanel } from "@/components/market-chart/path-forecast-panel";
 import { useAppStore } from "@/store/app-store";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -209,6 +210,14 @@ export function HomePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [chartBars, setChartBars] = useState<DailyBar[]>([]);
+  /**
+   * 路径预测用的**完整**历史序列。
+   *
+   * 与 `chartBars` 分开是必要的：`chartBars` 会被 `range` 裁成
+   * 7~120 根供图表显示，而概率化预测需要至少 30 根完整历史来估计
+   * 收益率分布。共用一份数据会让「切到 7 日区间」把预测算崩。
+   */
+  const [forecastBars, setForecastBars] = useState<DailyBar[]>([]);
   const [chartLoading, setChartLoading] = useState(false);
   const [range, setRange] = useState<7 | 20 | 30 | 60 | 120>(120);
   const keyPointSetting = useAppStore((state) => state.chartKeyPointAnalysis);
@@ -383,6 +392,7 @@ export function HomePage() {
   useEffect(() => {
     if (!selected) {
       setChartBars([]);
+      setForecastBars([]);
       return;
     }
     let cancelled = false;
@@ -390,7 +400,10 @@ export function HomePage() {
     void cachedProvider
       .getDailyBarsCached(selected.instrument.id, 120)
       .then((result: CachedBarsResult) => {
-        if (!cancelled) setChartBars(result.bars);
+        if (cancelled) return;
+        setChartBars(result.bars);
+        // 预测用同一份缓存序列（未经 range 裁剪）。
+        setForecastBars(result.bars);
       })
       .catch((cause) => {
         if (!cancelled) {
@@ -658,6 +671,13 @@ export function HomePage() {
               cacheAsOf={cacheAsOf}
             />
           )}
+
+          {selected && forecastBars.length >= 30 ? (
+            <PathForecastPanel
+              bars={forecastBars}
+              currentPrice={selected.price}
+            />
+          ) : null}
         </>
       )}
 
