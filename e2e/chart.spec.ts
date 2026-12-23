@@ -387,11 +387,21 @@ test("removing a moving average redraws the chart canvas", async ({ page }) => {
   await page.getByRole("button", { name: "指标设置" }).click();
   const panel = page.getByTestId("chart-indicator-settings");
   await panel.getByRole("button", { name: "MA5", exact: true }).click();
-  await page.waitForTimeout(600);
 
-  const after = await canvas.screenshot();
   // 少画一条均线，画布像素必须变化：图例与图上线条不能各说各话。
-  expect(Buffer.compare(before, after)).not.toBe(0);
+  //
+  // 图表重绘是异步的（requestAnimationFrame + klinecharts 自己的绘制循环），
+  // 固定 sleep 是竞态：睡够时可能还没重画，没睡够时又会被别的等待吃掉。
+  // 这里改成轮询「像素是否已经变化」，既不 flaky，失败时也能看出是超时。
+  await expect
+    .poll(
+      async () => {
+        const after = await canvas.screenshot();
+        return Buffer.compare(before, after) !== 0;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
 });
 
 test("clicking a signal entry moves the chart to that trading day", async ({
