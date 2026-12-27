@@ -76,9 +76,9 @@ interface AppState {
   aiFactorCatalog: FactorTag[];
   aiIntradaySchedule: IntradaySchedule;
 
-  /** K 线关键点分析：悬停标记点查看指标快照与信号，可再按点调用 AI。 */
+  /** K 线关键点分析：点击标记点查看指标快照与信号，可再按点调用 AI。 */
   chartKeyPointAnalysis: {
-    /** 总开关：识别关键点、画标记、显示悬停分析。 */
+    /** 总开关：识别关键点、画标记、点击查看分析。 */
     enabled: boolean;
     /** 面板上的 "AI 分析此点" 按钮（按点调用模型，有本地缓存）。 */
     aiDeep: boolean;
@@ -444,7 +444,7 @@ export function migrateAppState(
   }
 
   // ---- v11 ----
-  // K 线关键点分析（默认开启：识别标记 + 悬停分析；AI 深度分析按点付费）。
+  // K 线关键点分析（默认开启：识别标记 + 点击分析；AI 深度分析按点付费）。
   if (fromVersion < 11) {
     if (
       !p.chartKeyPointAnalysis ||

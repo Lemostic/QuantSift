@@ -1468,14 +1468,14 @@ function KeyPointSettings() {
   return (
     <SettingsGroup
       title="K 线关键点分析"
-      description="加载行情时用本地规则识别关键点（放量突破、金叉/死叉、趋势反转、支撑/压力测试等），在 K 线图上打标记；鼠标悬停标记可查看该点全部指标快照、规则解释与信号提醒。AI 深度分析按点调用模型，结果本地缓存，不重复消耗。"
+      description="加载行情时用本地规则识别关键点（放量突破、金叉/死叉、趋势反转、支撑/压力测试等），在 K 线图上打标记；点击标记可查看该点全部指标快照、规则解释与信号提醒。AI 深度分析按点调用模型，结果本地缓存，不重复消耗。"
       icon={<Sparkle className="h-4 w-4" />}
     >
       <label className="flex items-center justify-between gap-4 border-b border-border/60 py-3">
         <span>
-          <span className="block text-xs font-medium">启用关键点识别与悬停分析</span>
+          <span className="block text-xs font-medium">启用关键点识别与点击分析</span>
           <span className="mt-0.5 block text-caption text-muted-foreground">
-            关闭后图表不再绘制关键点标记，悬停只显示常规十字光标读数。
+            关闭后图表不再绘制关键点标记，十字光标只显示常规读数。
           </span>
         </span>
         <input
@@ -1490,7 +1490,7 @@ function KeyPointSettings() {
         <span>
           <span className="block text-xs font-medium">允许 AI 深度分析（按点调用模型）</span>
           <span className="mt-0.5 block text-caption text-muted-foreground">
-            悬停面板显示「AI 分析此点」按钮；同一标的同一日期只计费一次，结果缓存 30 天。
+            点击关键点打开的面板显示「AI 分析此点」按钮；同一标的同一日期只计费一次，结果缓存 30 天。
           </span>
         </span>
         <input

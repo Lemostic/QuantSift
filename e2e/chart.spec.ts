@@ -424,7 +424,7 @@ test("clicking a signal entry moves the chart to that trading day", async ({
   await expect(page.getByTestId("chart-readout-date")).toHaveText(date!);
 });
 
-test("key point panel follows the pointer and survives moving onto it", async ({
+test("key point panel opens only after clicking a key point", async ({
   page,
 }) => {
   await openApp(page, "/");
@@ -434,6 +434,8 @@ test("key point panel follows the pointer and survives moving onto it", async ({
   await page.getByRole("button", { name: "全屏查看 K 线" }).click();
   const dialog = page.locator('[role="dialog"]').first();
   await expect(dialog).toBeVisible();
+  // 等弹窗入场动画结束，再量画布位置，避免坐标偏移。
+  await page.waitForTimeout(350);
 
   const canvas = dialog.locator(".chart-canvas canvas").first();
   await expect(canvas).toBeVisible();
@@ -441,18 +443,34 @@ test("key point panel follows the pointer and survives moving onto it", async ({
   const y = box.y + 60;
   const panel = page.getByTestId("key-point-panel");
 
-  // 沿蜡烛区扫描，命中某个关键点。
-  let anchor: { x: number; y: number } | null = null;
-  for (let i = 1; i <= 90 && !anchor; i += 1) {
-    const x = box.x + 8 + ((box.width - 70) * i) / 100;
-    await page.mouse.move(x, y);
-    await page.waitForTimeout(40);
-    if ((await panel.count()) > 0) anchor = { x, y };
+  const xs: number[] = [];
+  for (let i = 1; i <= 90; i += 1) {
+    xs.push(box.x + 8 + ((box.width - 70) * i) / 100);
   }
-  expect(anchor, "夹具里应当存在可悬停的关键点").not.toBeNull();
+
+  // 悬停扫描：只更新十字光标，不弹出浮窗。
+  for (const x of xs) {
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(20);
+    await expect(panel).toHaveCount(0);
+  }
+
+  // 点击命中关键点才打开浮窗；记录一个未命中的空白位置用于后续关闭测试。
+  let anchor: { x: number; y: number } | null = null;
+  let blank: { x: number; y: number } | null = null;
+  for (const x of xs) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(40);
+    if ((await panel.count()) > 0) {
+      anchor = { x, y };
+      break;
+    }
+    blank = { x, y };
+  }
+  expect(anchor, "夹具里应当存在可点击的关键点").not.toBeNull();
   await expect(panel).toBeVisible();
 
-  // 浮窗贴着鼠标出现（左右翻转后与鼠标相距约 14px），而不是固定在图表左下角。
+  // 浮窗贴着点击位置出现（左右翻转后与点击点相距约 14px），而不是固定在角落。
   const pbox = (await panel.boundingBox())!;
   const gap = Math.min(
     Math.abs(pbox.x - (anchor!.x + 14)),
@@ -462,16 +480,28 @@ test("key point panel follows the pointer and survives moving onto it", async ({
   expect(pbox.x).toBeGreaterThanOrEqual(box.x - 16);
   expect(pbox.x + pbox.width).toBeLessThanOrEqual(box.x + box.width + 40);
 
-  // 鼠标移进浮窗：不能在移过去的过程中消失。
+  // 点击打开后移开鼠标仍在：悬停不再控制浮窗开关。
   await page.mouse.move(pbox.x + pbox.width / 2, pbox.y + 24, { steps: 16 });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(300);
+  await expect(panel).toBeVisible();
+  await page.mouse.move(4, 4);
+  await page.waitForTimeout(300);
   await expect(panel).toBeVisible();
 
-  // 固定后鼠标移开仍在；Esc 关闭。
+  // 点击空白处收起；再点关键点重新打开。
+  if (blank) {
+    await page.mouse.click(blank.x, blank.y);
+    await expect(panel).toHaveCount(0);
+    await page.mouse.click(anchor!.x, anchor!.y);
+    await expect(panel).toBeVisible();
+  }
+
+  // 固定后点击空白仍在；Esc 关闭。
   await panel.getByRole("button", { name: "固定分析面板" }).click();
   await expect(panel).toHaveAttribute("data-pinned", "true");
-  await page.mouse.move(4, 4);
-  await page.waitForTimeout(450);
+  const away = blank ?? { x: box.x + 12, y };
+  await page.mouse.click(away.x, away.y);
+  await page.waitForTimeout(150);
   await expect(panel).toBeVisible();
 
   await page.keyboard.press("Escape");

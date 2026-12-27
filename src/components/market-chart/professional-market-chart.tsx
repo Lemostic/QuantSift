@@ -144,9 +144,9 @@ interface ProfessionalMarketChartProps {
   bars: DailyBar[];
   markers?: BuyTimingMarker[];
   sellMarkers?: SellTimingMarker[];
-  /** 关键点（本地规则识别）；悬停标记显示分析面板。 */
+  /** 关键点（本地规则识别）；点击标记显示分析面板。 */
   keyPoints?: KeyPoint[];
-  /** 悬停面板 AI 深度分析所需的标的（未传则不显示面板）。 */
+  /** 关键点面板 AI 深度分析所需的标的（未传则不显示面板）。 */
   instrument?: Instrument | null;
   /** 面板上 "AI 分析此点" 按钮开关。 */
   aiDeepEnabled?: boolean;
@@ -1428,20 +1428,16 @@ export const ProfessionalMarketChart = memo(
     ) {
       const containerRef = useRef<HTMLDivElement>(null);
       const chartRef = useRef<Chart | null>(null);
-      /** 关键点浮窗延迟关闭计时器（离开关键点后给鼠标留出移到浮窗的时间）。 */
-      const closeTimerRef = useRef<number | null>(null);
-      /** 浮窗是否固定：固定后不再跟随鼠标开关。 */
+      /** 浮窗是否固定：固定后点击图表别处也不关闭。 */
       const pinnedRef = useRef(false);
-      /** 指针当前是否停在浮窗上。 */
-      const panelHoveredRef = useRef(false);
       const [mode, setMode] = useState<ChartMode>(() =>
         document.documentElement.classList.contains("dark") ? "dark" : "light",
       );
-      /** 当前悬停命中的关键点（无则 null）。 */
+      /** 当前点击打开的关键点（无则 null）。 */
       const [activeKeyPoint, setActiveKeyPoint] = useState<KeyPoint | null>(null);
-      /** 关键点浮窗是否被固定（点击 Pin 或「AI 分析此点」后鼠标移开也不消失）。 */
+      /** 关键点浮窗是否被固定（点击 Pin 或「AI 分析此点」后点击图表别处也不消失）。 */
       const [keyPointPinned, setKeyPointPinned] = useState(false);
-      /** 浮窗锚点：鼠标在图表画布内的坐标（px）。 */
+      /** 浮窗锚点：点击位置在图表画布内的坐标（px）。 */
       const [keyPointAnchor, setKeyPointAnchor] = useState<{
         x: number;
         y: number;
@@ -1577,71 +1573,26 @@ export const ProfessionalMarketChart = memo(
       }, []);
 
       // ── Key-point panel lifecycle ────────────────────────────────────
-      const cancelKeyPointClose = useCallback(() => {
-        if (closeTimerRef.current !== null) {
-          window.clearTimeout(closeTimerRef.current);
-          closeTimerRef.current = null;
-        }
+      const setPinned = useCallback((next: boolean) => {
+        pinnedRef.current = next;
+        setKeyPointPinned(next);
       }, []);
 
-      /** 延迟关闭浮窗：鼠标离开关键点后留出移入浮窗的宽限时间。 */
-      const scheduleKeyPointClose = useCallback(
-        (delay = 220) => {
-          if (pinnedRef.current) return;
-          if (closeTimerRef.current !== null) {
-            window.clearTimeout(closeTimerRef.current);
-          }
-          closeTimerRef.current = window.setTimeout(() => {
-            closeTimerRef.current = null;
-            if (pinnedRef.current || panelHoveredRef.current) return;
-            setActiveKeyPoint(null);
-            setKeyPointAnchor(null);
-          }, delay);
-        },
-        [],
-      );
-
-      const setPinned = useCallback(
-        (next: boolean) => {
-          pinnedRef.current = next;
-          setKeyPointPinned(next);
-          if (next) cancelKeyPointClose();
-        },
-        [cancelKeyPointClose],
-      );
-
       const dismissKeyPoint = useCallback(() => {
-        cancelKeyPointClose();
         pinnedRef.current = false;
-        panelHoveredRef.current = false;
         setKeyPointPinned(false);
         setActiveKeyPoint(null);
         setKeyPointAnchor(null);
-      }, [cancelKeyPointClose]);
-
-      const handleKeyPointPanelEnter = useCallback(() => {
-        panelHoveredRef.current = true;
-        cancelKeyPointClose();
-      }, [cancelKeyPointClose]);
-
-      const handleKeyPointPanelLeave = useCallback(() => {
-        panelHoveredRef.current = false;
-        if (!pinnedRef.current) scheduleKeyPointClose(160);
-      }, [scheduleKeyPointClose]);
-
-      // 卸载时清掉挂起的计时器。
-      useEffect(() => () => cancelKeyPointClose(), [cancelKeyPointClose]);
+      }, []);
 
       // 切换标的时收起上一个标的的浮窗，避免张冠李戴。
       useEffect(() => {
-        cancelKeyPointClose();
         pinnedRef.current = false;
-        panelHoveredRef.current = false;
         setKeyPointPinned(false);
         setActiveKeyPoint(null);
         setKeyPointAnchor(null);
         setActiveTradeDate(null);
-      }, [instrument?.id, cancelKeyPointClose]);
+      }, [instrument?.id]);
 
       // Esc 关闭浮窗（固定态同样适用）。
       useEffect(() => {
@@ -1793,6 +1744,7 @@ export const ProfessionalMarketChart = memo(
         }
 
         // ── Crosshair readout ─────────────────────────────────────────
+        // 悬停只驱动十字光标读数；关键点浮窗必须由点击打开。
         const onCrosshairChange = (data?: unknown) => {
           // klinecharts v10 的 onCrosshairChange 只给出像素坐标（paneId / x / y），
           // 需要自己换算成数据下标；离开图表时回调不带坐标。
@@ -1814,28 +1766,68 @@ export const ProfessionalMarketChart = memo(
               ? sortedBars[Math.max(0, index)]
               : undefined;
           setActiveTradeDate(bar ? bar.tradeDate : null);
-          if (!coordinate || !bar) {
-            if (!pinnedRef.current && !panelHoveredRef.current) {
-              scheduleKeyPointClose();
-            }
-            return;
-          }
-          // 固定态：不再随鼠标切换或关闭，只更新十字光标读数。
-          if (pinnedRef.current) return;
-          const matched =
-            visibleKeyPoints.find(
-              (candidate) => candidate.tradeDate === bar.tradeDate,
-            ) ?? null;
-          if (matched) {
-            cancelKeyPointClose();
-            setActiveKeyPoint(matched);
-            setKeyPointAnchor({ x: coordinate.x ?? 0, y: coordinate.y ?? 0 });
-          } else if (!panelHoveredRef.current) {
-            // 指针离开关键点：延迟收起，给鼠标留出移到浮窗上点击的空档。
-            scheduleKeyPointClose();
-          }
         };
         chart.subscribeAction("onCrosshairChange", onCrosshairChange);
+
+        // ── Key-point click ──────────────────────────────────────────
+        // 点击主图里的关键点才弹出分析浮窗；点击空白处收起（固定态除外）。
+        // 拖拽平移后浏览器仍可能派发 click，用按下位置的位移过滤掉。
+        let pointerDownAt: { x: number; y: number } | null = null;
+        const onChartPointerDown = (event: PointerEvent) => {
+          pointerDownAt = { x: event.clientX, y: event.clientY };
+        };
+        const onChartClick = (event: MouseEvent) => {
+          const down = pointerDownAt;
+          pointerDownAt = null;
+          if (
+            down &&
+            (Math.abs(event.clientX - down.x) > 4 ||
+              Math.abs(event.clientY - down.y) > 4)
+          ) {
+            return;
+          }
+          const rect = container.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          // 关键点标记画在主图上：点击副图不参与命中。
+          // 主图窗格排在最上方，getSize 只给出宽高（left/top 恒为 0）。
+          const candleBox = chart.getSize("candle_pane");
+          const inCandlePane =
+            !candleBox ||
+            (x >= 0 &&
+              x <= candleBox.width &&
+              y >= 0 &&
+              y <= candleBox.height);
+          const converted = inCandlePane
+            ? (chart.convertFromPixel(
+                [{ x, y }],
+                { paneId: "candle_pane" },
+              ) as Array<{ dataIndex?: number }>)[0]
+            : null;
+          const index = converted?.dataIndex;
+          const bar =
+            typeof index === "number" && index >= 0 && index < sortedBars.length
+              ? sortedBars[index]
+              : undefined;
+          const matched = bar
+            ? visibleKeyPoints.find(
+                (candidate) => candidate.tradeDate === bar.tradeDate,
+              ) ?? null
+            : null;
+          if (matched) {
+            pinnedRef.current = false;
+            setKeyPointPinned(false);
+            setActiveKeyPoint(matched);
+            setKeyPointAnchor({ x, y });
+            return;
+          }
+          if (!pinnedRef.current) {
+            setActiveKeyPoint(null);
+            setKeyPointAnchor(null);
+          }
+        };
+        container.addEventListener("pointerdown", onChartPointerDown, true);
+        container.addEventListener("click", onChartClick, true);
         chart.subscribeAction("onPaneDrag", syncPaneLabels);
 
         // 可见区间（第一根到最后一根的可见下标）暴露成 DOM 属性：
@@ -1868,12 +1860,9 @@ export const ProfessionalMarketChart = memo(
         chart.subscribeAction("onScroll", onUserScroll);
 
         // 指针离开图表时 klinecharts 不会触发 onCrosshairChange（它只在有 paneId 时派发），
-        // 读数需要自己复位到最新一根。
+        // 读数需要自己复位到最新一根；浮窗由点击控制，不随鼠标离开关闭。
         const onPointerLeave = () => {
           setActiveTradeDate(null);
-          if (!pinnedRef.current && !panelHoveredRef.current) {
-            scheduleKeyPointClose();
-          }
         };
         container.addEventListener("mouseleave", onPointerLeave);
 
@@ -1974,6 +1963,8 @@ export const ProfessionalMarketChart = memo(
         return () => {
           ro.disconnect();
           container.removeEventListener("mouseleave", onPointerLeave);
+          container.removeEventListener("pointerdown", onChartPointerDown, true);
+          container.removeEventListener("click", onChartClick, true);
           try {
             chart.unsubscribeAction("onCrosshairChange", onCrosshairChange);
             chart.unsubscribeAction("onPaneDrag", syncPaneLabels);
@@ -1997,8 +1988,6 @@ export const ProfessionalMarketChart = memo(
         externalMarkers,
         externalSellMarkers,
         syncPaneLabels,
-        cancelKeyPointClose,
-        scheduleKeyPointClose,
       ]);
 
       // ── Indicator config sync ───────────────────────────────────────
@@ -2131,14 +2120,13 @@ export const ProfessionalMarketChart = memo(
           // 从信号列表定位时鼠标不在图上：直接固定浮窗，并锚定到画布内一个不会被裁掉的位置。
           pinnedRef.current = true;
           setKeyPointPinned(true);
-          cancelKeyPointClose();
           setActiveKeyPoint(target);
           setKeyPointAnchor({
             x: Math.round(container.clientWidth * 0.45),
             y: Math.round(container.clientHeight * 0.28),
           });
         },
-        [sortedBars, visibleKeyPoints, cancelKeyPointClose],
+        [sortedBars, visibleKeyPoints],
       );
 
       useImperativeHandle(
@@ -2258,8 +2246,6 @@ export const ProfessionalMarketChart = memo(
                 onTogglePin={() => setPinned(!keyPointPinned)}
                 onPin={() => setPinned(true)}
                 onClose={dismissKeyPoint}
-                onPointerEnter={handleKeyPointPanelEnter}
-                onPointerLeave={handleKeyPointPanelLeave}
               />
             )}
           </div>

@@ -93,7 +93,7 @@ export interface KeyPointPanelProps {
   aiDeepEnabled: boolean;
   /** 图表卡片的涨跌配色（A 股红涨绿跌）。 */
   direction: DirectionPalette;
-  /** 鼠标（或信号定位点）在图表容器内的坐标。 */
+  /** 点击位置（或信号定位点）在图表容器内的坐标。 */
   anchor: { x: number; y: number };
   /** 图表容器尺寸：用于把浮窗夹在容器内并自动翻转。 */
   container: { width: number; height: number };
@@ -101,12 +101,10 @@ export interface KeyPointPanelProps {
   onTogglePin: () => void;
   onPin: () => void;
   onClose: () => void;
-  onPointerEnter?: () => void;
-  onPointerLeave?: () => void;
 }
 
 /**
- * 关键点分析浮窗：锚定在鼠标附近，支持悬停移入与固定查看。
+ * 关键点分析浮窗：点击关键点后锚定在点击位置附近，支持固定查看。
  *
  * 指标快照 + 规则解释 + 信号提醒；可选调用 AI 模型对这一点做深度分析
  * （结果本地缓存）。点击「AI 分析此点」会自动固定浮窗，分析完成后仍
@@ -123,8 +121,6 @@ export function KeyPointPanel({
   onTogglePin,
   onPin,
   onClose,
-  onPointerEnter,
-  onPointerLeave,
 }: KeyPointPanelProps) {
   const providers = useAppStore((s) => s.aiProviders);
   const [aiState, setAiState] = useState<
@@ -222,8 +218,6 @@ export function KeyPointPanel({
       data-testid="key-point-panel"
       data-placement={position.side}
       data-pinned={pinned ? "true" : "false"}
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
       className="pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-lg border border-border bg-background-overlay shadow-diffusion"
       style={{
         left: position.left,
@@ -261,7 +255,7 @@ export function KeyPointPanel({
             onClick={onTogglePin}
             aria-label={pinned ? "取消固定分析面板" : "固定分析面板"}
             aria-pressed={pinned}
-            title={pinned ? "取消固定（Esc 关闭）" : "固定，鼠标移开也不消失"}
+            title={pinned ? "取消固定（Esc 关闭）" : "固定，点击图表别处也不消失"}
             className={
               pinned
                 ? "grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary transition-colors hover:bg-primary/15"
