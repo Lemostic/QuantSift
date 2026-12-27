@@ -59,8 +59,8 @@ function HorizonRow({
           horizon.avgReturn === null
             ? "text-foreground-subtle"
             : horizon.avgReturn >= 0
-              ? "text-accent-emerald"
-              : "text-accent-rose",
+              ? "text-market-up-strong"
+              : "text-market-down-strong",
         )}
       >
         {formatPercent(horizon.avgReturn)}

@@ -31,7 +31,7 @@ const signalMeta: Record<
 > = {
   buy_watch: {
     label: "买入观察",
-    className: "border-accent-emerald/40 text-accent-emerald",
+    className: "border-market-up/40 bg-market-up-tint text-market-up-strong",
   },
   hold: {
     label: "继续观察",
@@ -39,7 +39,7 @@ const signalMeta: Record<
   },
   avoid: {
     label: "暂不交易",
-    className: "border-accent-rose/40 text-accent-rose",
+    className: "border-market-down/40 bg-market-down-tint text-market-down-strong",
   },
 };
 
@@ -246,7 +246,7 @@ export function MarketChartDialog({
                       历史买点轨道
                     </h3>
                     <span className="font-mono text-caption text-foreground-subtle">
-                      {visibleMarkers.length} SIGNALS
+                      {visibleMarkers.length} 个信号
                     </span>
                   </div>
                   {visibleMarkers.length > 0 ? (
@@ -266,7 +266,7 @@ export function MarketChartDialog({
                               <span className="font-mono text-caption text-foreground-muted">
                                 {marker.tradeDate}
                               </span>
-                              <span className="text-caption font-medium text-accent-emerald">
+                              <span className="text-caption font-medium text-market-up-strong">
                                 {marker.label}
                               </span>
                             </div>

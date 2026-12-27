@@ -14,9 +14,9 @@ const TONE_STYLES: Record<
   { ring: string; bg: string; text: string; icon: typeof CheckCircle }
 > = {
   positive: {
-    ring: "border-accent-emerald/40",
-    bg: "bg-accent-emerald/[0.05]",
-    text: "text-accent-emerald",
+    ring: "border-market-up/40",
+    bg: "bg-market-up-tint",
+    text: "text-market-up-strong",
     icon: CheckCircle,
   },
   neutral: {
@@ -32,9 +32,9 @@ const TONE_STYLES: Record<
     icon: Eye,
   },
   negative: {
-    ring: "border-accent-rose/40",
-    bg: "bg-accent-rose/[0.05]",
-    text: "text-accent-rose",
+    ring: "border-market-down/40",
+    bg: "bg-market-down-tint",
+    text: "text-market-down-strong",
     icon: XCircle,
   },
 };
@@ -77,10 +77,10 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <span className={`font-mono text-sm font-semibold ${tone.text}`}>
+          <span className={`text-sm font-semibold ${tone.text}`}>
             {signal.verdictLabel}
           </span>
-          <span className="font-mono text-caption text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {VERDICT_HINT[signal.verdict]}
           </span>
         </div>
@@ -92,7 +92,7 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
             {signal.reasons.map((reason, index) => (
               <li
                 key={index}
-                className="flex items-start gap-1.5 font-mono leading-tight"
+                className="flex items-start gap-1.5 leading-tight"
               >
                 <span aria-hidden className="text-foreground-subtle">
                   ·
@@ -105,7 +105,7 @@ export function BeginnerSignalCard({ signal }: BeginnerSignalCardProps) {
         {signal.caution && (
           <p className="mt-2 flex items-center gap-1.5 text-caption text-accent-rose">
             <ShieldWarning size={12} weight="duotone" aria-hidden />
-            <span className="font-mono">{signal.caution}</span>
+            <span>{signal.caution}</span>
           </p>
         )}
         {signal.verdict === "consider_buy" && (

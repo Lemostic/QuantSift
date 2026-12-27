@@ -50,7 +50,7 @@ function NumberField({ label, value, min, max, step = 1, onCommit }: NumberField
     <div className="flex items-center gap-1.5">
       <label
         htmlFor={id}
-        className="font-mono text-caption uppercase tracking-wider text-foreground-subtle"
+        className="text-caption text-foreground-subtle"
       >
         {label}
       </label>
@@ -110,7 +110,7 @@ function ToggleChip({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
+    <div className="text-caption text-foreground-subtle">
       {children}
     </div>
   );

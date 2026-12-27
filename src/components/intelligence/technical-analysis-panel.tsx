@@ -23,10 +23,10 @@ const DIMENSION_LABEL: Record<string, string> = {
 };
 
 function toneClass(score: number): string {
-  if (score >= 70) return "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald";
+  if (score >= 70) return "border-market-up/35 bg-market-up-tint text-market-up-strong";
   if (score >= 50) return "border-primary/30 bg-primary/[0.06] text-primary";
   if (score >= 30) return "border-accent-amber/35 bg-accent-amber/[0.06] text-accent-amber";
-  return "border-accent-rose/35 bg-accent-rose/[0.06] text-accent-rose";
+  return "border-market-down/35 bg-market-down-tint text-market-down-strong";
 }
 
 function strengthLabel(s: DimensionScore["strength"]): string {
@@ -58,12 +58,12 @@ function DimensionBar({ dimension }: { dimension: DimensionScore }) {
           className={cn(
             "h-full rounded-full transition-all",
             dimension.score >= 70
-              ? "bg-accent-emerald"
+              ? "bg-market-up"
               : dimension.score >= 50
                 ? "bg-primary"
                 : dimension.score >= 30
                   ? "bg-accent-amber"
-                  : "bg-accent-rose",
+                  : "bg-market-down",
           )}
           style={{ width: dimension.score + "%" }}
         />
@@ -169,8 +169,8 @@ function TechnicalTab({ technicalScore }: { technicalScore: TechnicalScore }) {
         <DimensionBar key={dim.key} dimension={dim} />
       ))}
       {technicalScore.weaknesses.length > 0 && (
-        <div className="mt-2 rounded-md border border-accent-rose/30 bg-accent-rose/[0.05] p-2">
-          <div className="text-caption font-semibold text-accent-rose">关注弱项</div>
+        <div className="mt-2 rounded-md border border-market-down/30 bg-market-down-tint p-2">
+          <div className="text-caption font-semibold text-market-down-strong">关注弱项</div>
           <ul className="mt-1 space-y-0.5 text-caption leading-4 text-foreground-muted">
             {technicalScore.weaknesses.map((dim) => (
               <li key={dim.key}>
@@ -187,9 +187,9 @@ function TechnicalTab({ technicalScore }: { technicalScore: TechnicalScore }) {
 function alignmentLabel(alignment: string): { label: string; tone: string } {
   switch (alignment) {
     case "all_up":
-      return { label: "全周期上行", tone: "text-accent-emerald" };
+      return { label: "全周期上行", tone: "text-market-up-strong" };
     case "all_down":
-      return { label: "全周期下行", tone: "text-accent-rose" };
+      return { label: "全周期下行", tone: "text-market-down-strong" };
     case "weekly_up_only":
       return { label: "仅周线支持上行", tone: "text-accent-amber" };
     case "weekly_down_only":
@@ -200,8 +200,8 @@ function alignmentLabel(alignment: string): { label: string; tone: string } {
 }
 
 function TrendIcon({ trend }: { trend: "up" | "down" | "range" }) {
-  if (trend === "up") return <ArrowUp size={11} weight="bold" className="text-accent-emerald" />;
-  if (trend === "down") return <ArrowDown size={11} weight="bold" className="text-accent-rose" />;
+  if (trend === "up") return <ArrowUp size={11} weight="bold" className="text-market-up" />;
+  if (trend === "down") return <ArrowDown size={11} weight="bold" className="text-market-down" />;
   return <Pulse size={11} weight="bold" className="text-foreground-subtle" />;
 }
 
@@ -210,9 +210,9 @@ function TimeframePanel({ snapshot, label }: { snapshot: TimeframeSnapshot; labe
     <div className="rounded-md border border-border/60 bg-background/30 p-2">
       <div className="flex items-center justify-between">
         <span className="text-caption font-semibold">{label}</span>
-        <span className="inline-flex items-center gap-1 font-mono text-caption uppercase tracking-wider text-foreground-subtle">
+        <span className="inline-flex items-center gap-1 text-caption text-foreground-subtle">
           <TrendIcon trend={snapshot.trend} />
-          {snapshot.trend}
+          {snapshot.trend === "up" ? "上行" : snapshot.trend === "down" ? "下行" : "震荡"}
         </span>
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-x-2 text-caption">
@@ -288,8 +288,8 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
             className={cn(
               "rounded-md border px-1.5 py-0.5 font-mono text-caption",
               isOutperform
-                ? "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald"
-                : "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
+                ? "border-market-up/35 bg-market-up-tint text-market-up-strong"
+                : "border-market-down/35 bg-market-down-tint text-market-down-strong",
             )}
           >
             α {backtest.alphaPct > 0 ? "+" : ""}{backtest.alphaPct.toFixed(2)}%
@@ -301,7 +301,7 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
             <div
               className={cn(
                 "font-mono text-footnote font-semibold",
-                backtest.cumulativeReturnPct >= 0 ? "text-accent-emerald" : "text-accent-rose",
+                backtest.cumulativeReturnPct >= 0 ? "text-market-up-strong" : "text-market-down-strong",
               )}
             >
               {backtest.cumulativeReturnPct >= 0 ? "+" : ""}
@@ -317,7 +317,7 @@ function BacktestTab({ backtest }: { backtest: SignalBacktestResult | null }) {
           </div>
           <div>
             <div className="text-foreground-subtle">最大回撤</div>
-            <div className="font-mono text-footnote font-semibold text-accent-rose">
+            <div className="font-mono text-footnote font-semibold text-market-down-strong">
               -{backtest.maxDrawdownPct.toFixed(2)}%
             </div>
           </div>

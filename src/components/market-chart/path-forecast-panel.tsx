@@ -45,7 +45,7 @@ export function PathForecastPanel({
   if (forecast.status === "insufficient") {
     return (
       <div className={cn("panel px-4 py-5", className)}>
-        <div className="eyebrow eyebrow-accent">路径预测</div>
+        <div className="text-caption font-medium text-primary">路径预测</div>
         <p className="mt-2 text-caption leading-5 text-foreground-muted">
           {forecast.reason ?? "历史数据不足，无法给出概率化路径预测"}
         </p>
@@ -60,10 +60,10 @@ export function PathForecastPanel({
     <section data-testid="path-forecast" className={cn("panel overflow-hidden", className)}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-4 py-3">
         <div className="min-w-0">
-          <div className="eyebrow eyebrow-accent">路径预测 / 概率分布</div>
+          <div className="text-caption font-medium text-primary">路径预测 / 概率分布</div>
           <h3 className="mt-1 text-footnote font-semibold">未来价格分布</h3>
-          <p className="mt-0.5 font-mono text-caption text-foreground-subtle">
-            {forecast.asOfDate} · {forecast.provider} · 基准价 {reference.toFixed(3)}
+          <p className="mt-0.5 text-caption text-foreground-subtle">
+            <span className="numeric">{forecast.asOfDate}</span> · {forecast.provider} · 基准价 <span className="numeric">{reference.toFixed(3)}</span>
           </p>
         </div>
         <p className="max-w-[280px] text-caption leading-4 text-foreground-subtle">
@@ -178,7 +178,7 @@ function FanChart({
           />
         ))}
       </svg>
-      <div className="mt-1 flex items-center justify-between font-mono text-caption text-foreground-subtle">
+      <div className="mt-1 flex items-center justify-between text-caption text-foreground-subtle">
         <span>今天</span>
         <span>+{result.horizon} 个交易日</span>
       </div>
@@ -208,7 +208,7 @@ function HorizonChip({
           : "border-border/70 bg-background/40",
       )}
     >
-      <div className="font-mono text-caption text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {result.horizon} 日
       </div>
       <div className="numeric mt-0.5 text-caption font-semibold text-foreground">
@@ -232,18 +232,18 @@ function ProbabilityBlock({
   const collapsed = diversity < 0.2;
   return (
     <div className="rounded-md border border-border/70 bg-background/40 p-3">
-      <div className="eyebrow">方向概率</div>
+      <div className="text-caption font-medium text-foreground-muted">方向概率</div>
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className={cn("text-caption", collapsed ? "text-foreground-subtle" : "text-accent-rose")}>
+        <span className={cn("text-caption", collapsed ? "text-foreground-subtle" : "text-market-up-strong")}>
           上涨 {upPct}%
         </span>
-        <span className={cn("text-caption", collapsed ? "text-foreground-subtle" : "text-accent-emerald")}>
+        <span className={cn("text-caption", collapsed ? "text-foreground-subtle" : "text-market-down-strong")}>
           下跌 {downPct}%
         </span>
       </div>
       {/* 上涨占比的横条：红涨绿跌，与全站口径一致 */}
-      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-accent-emerald/30">
-        <div className="bg-accent-rose/70" style={{ width: `${upPct}%` }} />
+      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-market-down/30">
+        <div className="bg-market-up/70" style={{ width: `${upPct}%` }} />
       </div>
       {collapsed ? (
         <p className="mt-1.5 text-caption leading-4 text-accent-amber/90">
@@ -290,7 +290,7 @@ function TouchRow({
 function DisclosureBlock({ forecast }: { forecast: PathForecast }) {
   return (
     <div className="rounded-md border border-border/70 bg-background/40 p-3">
-      <div className="eyebrow">方法与披露</div>
+      <div className="text-caption font-medium text-foreground-muted">方法与披露</div>
       <p className="mt-1.5 text-caption leading-4 text-foreground-subtle">
         {forecast.sampleNote}
       </p>
@@ -298,7 +298,7 @@ function DisclosureBlock({ forecast }: { forecast: PathForecast }) {
       {/* 因子分：AGENTS.md 要求每条研究结论都保留因子构成 */}
       {forecast.factors.length > 0 ? (
         <div className="mt-2.5">
-          <div className="eyebrow">因子构成</div>
+          <div className="text-caption font-medium text-foreground-muted">因子构成</div>
           <div className="mt-1.5 space-y-1.5">
             {forecast.factors.map((factor) => (
               <div key={factor.key}>
