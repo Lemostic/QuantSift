@@ -423,3 +423,57 @@ test("clicking a signal entry moves the chart to that trading day", async ({
   await signal.click();
   await expect(page.getByTestId("chart-readout-date")).toHaveText(date!);
 });
+
+test("key point panel follows the pointer and survives moving onto it", async ({
+  page,
+}) => {
+  await openApp(page, "/");
+  await expect(page.getByText("信号排名")).toBeVisible();
+  // 创业板ETF 夹具包含突破形态，图上有关键点标记。
+  await page.locator("aside").getByText("创业板ETF").first().click();
+  await page.getByRole("button", { name: "全屏查看 K 线" }).click();
+  const dialog = page.locator('[role="dialog"]').first();
+  await expect(dialog).toBeVisible();
+
+  const canvas = dialog.locator(".chart-canvas canvas").first();
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const y = box.y + 60;
+  const panel = page.getByTestId("key-point-panel");
+
+  // 沿蜡烛区扫描，命中某个关键点。
+  let anchor: { x: number; y: number } | null = null;
+  for (let i = 1; i <= 90 && !anchor; i += 1) {
+    const x = box.x + 8 + ((box.width - 70) * i) / 100;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(40);
+    if ((await panel.count()) > 0) anchor = { x, y };
+  }
+  expect(anchor, "夹具里应当存在可悬停的关键点").not.toBeNull();
+  await expect(panel).toBeVisible();
+
+  // 浮窗贴着鼠标出现（左右翻转后与鼠标相距约 14px），而不是固定在图表左下角。
+  const pbox = (await panel.boundingBox())!;
+  const gap = Math.min(
+    Math.abs(pbox.x - (anchor!.x + 14)),
+    Math.abs(anchor!.x - (pbox.x + pbox.width + 14)),
+  );
+  expect(gap).toBeLessThan(24);
+  expect(pbox.x).toBeGreaterThanOrEqual(box.x - 16);
+  expect(pbox.x + pbox.width).toBeLessThanOrEqual(box.x + box.width + 40);
+
+  // 鼠标移进浮窗：不能在移过去的过程中消失。
+  await page.mouse.move(pbox.x + pbox.width / 2, pbox.y + 24, { steps: 16 });
+  await page.waitForTimeout(500);
+  await expect(panel).toBeVisible();
+
+  // 固定后鼠标移开仍在；Esc 关闭。
+  await panel.getByRole("button", { name: "固定分析面板" }).click();
+  await expect(panel).toHaveAttribute("data-pinned", "true");
+  await page.mouse.move(4, 4);
+  await page.waitForTimeout(450);
+  await expect(panel).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});

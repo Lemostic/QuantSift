@@ -97,42 +97,36 @@ import {
  * （A 股红涨绿跌），指标线因此避开红/绿，避免与阴阳线混淆。
  */
 export const CHART_COLORS = {
-  ma5: "#f97316",
-  ma20: "#2563eb",
-  bollUpper: "#7c3aed",
-  bollMid: "#db2777",
-  bollLower: "#0f766e",
-  macdDif: "#d97706",
-  macdDea: "#0891b2",
-  kdjK: "#7c3aed",
-  kdjD: "#db2777",
-  kdjJ: "#2563eb",
-  rsi: "#ea580c",
+  ma5: "#f59e0b",
+  ma20: "#3b82f6",
+  bollUpper: "#8b5cf6",
+  bollMid: "#a78bfa",
+  bollLower: "#7c3aed",
+  macdDif: "#f59e0b",
+  macdDea: "#3b82f6",
+  kdjK: "#8b5cf6",
+  kdjD: "#f59e0b",
+  kdjJ: "#3b82f6",
+  rsi: "#f59e0b",
   secondary: "#94a3b8",
 } as const;
 
 /**
  * 「没有关键点」的稳定默认值。
- *
- * 默认参数写成 `[]` 会在**每次渲染**都产生一个新数组：下游按引用比较的
- * `useMemo` 随之失效，图表生命周期 effect（dispose + init）每渲染一次
- * 就重跑一遍，画布节点被反复销毁重建 —— 表现为元素不断「脱离 DOM」、
- * 交互掉帧。
  */
 const EMPTY_KEY_POINTS: KeyPoint[] = [];
 
 /**
- * 均线配色按**周期**固定，而不是按「第几条线」。
- * 用户增删均线时颜色不会跟着漂移，MA5 永远是橙色、MA20 永远是蓝色。
+ * 均线配色按**周期**固定：用户增删均线时颜色不会跟着漂移。
  */
 const MA_PERIOD_COLORS: Record<number, string> = {
   5: CHART_COLORS.ma5,
-  10: "#0891b2",
+  10: "#06b6d4",
   20: CHART_COLORS.ma20,
-  30: "#7c3aed",
-  60: "#0f766e",
-  120: "#db2777",
-  250: "#d97706",
+  30: CHART_COLORS.kdjK,
+  60: "#14b8a6",
+  120: "#ec4899",
+  250: "#94a3b8",
 };
 
 function maColor(period: number): string {
@@ -183,33 +177,42 @@ interface ChartPalette {
   flat: string;
   primary: string;
   secondary: string;
+  onPrimary: string;
+  labelBg: string;
+  labelText: string;
 }
 
 const darkDirection = directionPalette("dark");
 const lightDirection = directionPalette("light");
 
 const darkPalette: ChartPalette = {
-  background: "#0b1018",
+  background: "#11151c",
   text: "#8b95a5",
-  grid: "rgba(95,105,125,0.12)",
-  border: "rgba(95,105,125,0.22)",
+  grid: "rgba(139,149,165,0.12)",
+  border: "rgba(139,149,165,0.22)",
   up: darkDirection.up,
   down: darkDirection.down,
   flat: darkDirection.flat,
-  primary: "#5c8df7",
+  primary: "#6bb6ff",
   secondary: "#8b95a5",
+  onPrimary: "#08111f",
+  labelBg: "#2a3140",
+  labelText: "#f2f4f7",
 };
 
 const lightPalette: ChartPalette = {
-  background: "#f8f9fb",
-  text: "#697586",
-  grid: "rgba(71,85,105,0.10)",
-  border: "rgba(71,85,105,0.18)",
+  background: "#ffffff",
+  text: "#667085",
+  grid: "rgba(15,23,42,0.08)",
+  border: "#e4e7ed",
   up: lightDirection.up,
   down: lightDirection.down,
   flat: lightDirection.flat,
-  primary: "#3b66f0",
-  secondary: "#8490a0",
+  primary: "#1d6fd0",
+  secondary: "#98a2b3",
+  onPrimary: "#ffffff",
+  labelBg: "#1f2329",
+  labelText: "#ffffff",
 };
 
 /* ------------------------------------------------------------------ */
@@ -275,14 +278,21 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
   return {
     grid: {
       show: true,
-      horizontal: { show: true, size: 1, color: palette.grid, style: "dashed", dashedValue: [4, 4] },
+      horizontal: {
+        show: true,
+        size: 1,
+        color: palette.grid,
+        style: "dashed",
+        dashedValue: [3, 3],
+      },
       vertical: { show: false, size: 1, color: palette.grid, style: "solid", dashedValue: [0, 0] },
     },
     candle: {
-      type: "candle_solid",
+      // 阳线空心、阴线实心：减少满屏红绿块的压迫感，也更接近主流 A 股终端。
+      type: "candle_up_stroke",
       bar: {
         compareRule: "current_open",
-        upColor: palette.up,
+        upColor: palette.background,
         downColor: palette.down,
         noChangeColor: palette.secondary,
         upBorderColor: palette.up,
@@ -305,29 +315,29 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
           line: { show: true, size: 1, color: palette.text, dashedValue: [2, 4] } as any,
           text: {
             show: true,
-            color: palette.text,
+            color: palette.onPrimary,
             size: 11,
             family: '"Geist Mono Variable", monospace',
-            weight: "500",
+            weight: "600",
             paddingLeft: 6,
             paddingTop: 2,
             paddingRight: 6,
             paddingBottom: 2,
-            borderRadius: 3,
+            borderRadius: 4,
+            backgroundColor: palette.primary,
           } as any,
           extendTexts: [],
         },
       },
       tooltip: {
-        // K 线内置 tooltip 会固定在右上角，容易遮挡走势；读数移到图外
-        // 的头部条中，由 React 负责展示和无障碍交互。
+        // 读数由 React 头部条承担，图表内不再叠加第二个 tooltip。
         showRule: "none",
         showType: "standard",
         offsetLeft: 8,
         offsetTop: 8,
         features: [],
         title: {
-          show: true,
+          show: false,
           template: "{time}",
           color: palette.text,
           size: 11,
@@ -383,7 +393,7 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       tickText: {
         show: true,
         color: palette.text,
-        size: 10,
+        size: 11,
         family: '"Geist Mono Variable", monospace',
         weight: "400",
         marginStart: 4,
@@ -398,7 +408,7 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       tickText: {
         show: true,
         color: palette.text,
-        size: 10,
+        size: 11,
         family: '"Geist Mono Variable", monospace',
         weight: "400",
         marginStart: 4,
@@ -409,26 +419,32 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       size: 1,
       color: palette.border,
       fill: true,
-      activeBackgroundColor: "rgba(92,141,247,0.06)",
+      activeBackgroundColor: "rgba(64,158,255,0.08)",
     },
     crosshair: {
       show: true,
       horizontal: {
         show: true,
         features: [],
-        line: { show: true, style: "dashed", size: 1, color: "rgba(127,139,153,0.35)", dashedValue: [4, 4] },
+        line: {
+          show: true,
+          style: "dashed",
+          size: 1,
+          color: palette.border,
+          dashedValue: [4, 4],
+        },
         text: {
           show: true,
-          color: "#ffffff",
-          size: 10,
+          color: palette.labelText,
+          size: 11,
           family: '"Geist Mono Variable", monospace',
           weight: "500",
           paddingLeft: 6,
           paddingTop: 2,
           paddingRight: 6,
           paddingBottom: 2,
-          borderRadius: 3,
-          backgroundColor: "#354052",
+          borderRadius: 4,
+          backgroundColor: palette.labelBg,
           borderSize: 0,
           borderColor: "",
           borderStyle: "solid",
@@ -438,18 +454,24 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       },
       vertical: {
         show: true,
-        line: { show: true, style: "dashed", size: 1, color: "rgba(92,141,247,0.50)", dashedValue: [4, 4] },
+        line: {
+          show: true,
+          style: "dashed",
+          size: 1,
+          color: palette.primary,
+          dashedValue: [4, 4],
+        },
         text: {
           show: true,
-          color: "#ffffff",
-          size: 10,
+          color: palette.onPrimary,
+          size: 11,
           family: '"Geist Mono Variable", monospace',
-          weight: "500",
+          weight: "600",
           paddingLeft: 6,
           paddingTop: 2,
           paddingRight: 6,
           paddingBottom: 2,
-          borderRadius: 3,
+          borderRadius: 4,
           backgroundColor: palette.primary,
           borderSize: 0,
           borderColor: "",
@@ -460,6 +482,16 @@ function buildStyles(palette: ChartPalette): DeepPartial<Styles> {
       },
     },
   } as DeepPartial<Styles>;
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return hex;
+  const r = Number.parseInt(value.slice(0, 2), 16);
+  const g = Number.parseInt(value.slice(2, 4), 16);
+  const b = Number.parseInt(value.slice(4, 6), 16);
+  if ([r, g, b].some((part) => Number.isNaN(part))) return hex;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -502,9 +534,9 @@ function createSubPane(
       ? {
           bars: [
             {
-              upColor: direction.up,
-              downColor: direction.down,
-              noChangeColor: direction.flat,
+              upColor: withAlpha(direction.up, 0.68),
+              downColor: withAlpha(direction.down, 0.68),
+              noChangeColor: withAlpha(direction.flat, 0.45),
             },
           ],
         }
@@ -622,11 +654,11 @@ function toneStyle(
 ): React.CSSProperties {
   switch (tone) {
     case "positive":
-      return { borderColor: direction.up, backgroundColor: direction.upTint, color: direction.up };
+      return { borderColor: direction.up, backgroundColor: direction.upTint, color: direction.upStrong };
     case "negative":
-      return { borderColor: direction.down, backgroundColor: direction.downTint, color: direction.down };
+      return { borderColor: direction.down, backgroundColor: direction.downTint, color: direction.downStrong };
     case "warn":
-      return { borderColor: "color-mix(in oklab, var(--accent-amber) 40%, transparent)", backgroundColor: "color-mix(in oklab, var(--accent-amber) 6%, transparent)", color: "var(--accent-amber)" };
+      return { borderColor: "color-mix(in oklab, var(--accent-amber) 40%, transparent)", backgroundColor: "color-mix(in oklab, var(--accent-amber) 10%, transparent)", color: "var(--accent-amber)" };
     default:
       return {};
   }
@@ -660,7 +692,7 @@ function IndicatorTooltip({
             <span className="font-mono text-caption font-semibold text-foreground">
               {displayName ?? guide.displayName}
             </span>
-            <span className="font-mono text-caption uppercase tracking-wider text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {guide.glossaryId}
             </span>
           </div>
@@ -676,7 +708,7 @@ function IndicatorTooltip({
               )}
               style={toneStyle(toneForLevel(reading.level), direction)}
             >
-              <span className="font-mono text-caption uppercase tracking-wider">
+              <span className="text-caption text-foreground-muted">
                 当前值
               </span>
               <span className="font-mono text-caption font-semibold">
@@ -686,7 +718,7 @@ function IndicatorTooltip({
             </div>
           )}
           <div>
-            <div className="mb-1 font-mono text-caption uppercase tracking-wider text-foreground-subtle">
+            <div className="mb-1 text-caption font-medium text-foreground-subtle">
               新手指引 · 重点关注
             </div>
             <ul className="space-y-0.5 text-caption leading-snug text-foreground-muted">
@@ -698,8 +730,8 @@ function IndicatorTooltip({
               ))}
             </ul>
           </div>
-          <p className="border-t border-border/60 pt-1.5 font-mono text-caption text-foreground-subtle">
-            术语手册中查看完整定义 → /glossary?term={guide.glossaryId}
+          <p className="border-t border-border/60 pt-1.5 text-caption text-foreground-subtle">
+            按 ? 打开术语手册查看完整定义
           </p>
         </div>
       </TooltipContent>
@@ -740,7 +772,7 @@ function LegendRow({
   if (parts.every((part) => part.value === "--")) return null;
   const currentValue = parts.map((part) => `${part.label} ${part.value}`).join(" · ");
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-primary/[0.05]">
+    <div className="inline-flex min-w-0 items-baseline gap-1.5 rounded-md px-1 py-0.5 text-caption transition-colors hover:bg-primary/[0.05]">
       <IndicatorTooltip
         guide={guide}
         displayName={displayName}
@@ -757,48 +789,30 @@ function LegendRow({
               style={{ borderColor: part.color }}
             />
           ))}
-          <span className="text-foreground-muted">{label}</span>
+          <span className="font-medium text-foreground-muted">{label}</span>
         </span>
       </IndicatorTooltip>
-      <span className="numeric min-w-0 text-right font-mono text-caption">
-        <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
-          {parts.map((part) =>
-            part.label ? (
-              <span key={part.key} className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-                <span style={{ color: part.color }}>{part.label}</span>
-                <strong className="font-semibold" style={{ color: part.color }}>
-                  {part.value}
-                </strong>
-              </span>
-            ) : (
-              <strong
-                key={part.key}
-                className="whitespace-nowrap font-semibold"
-                style={{ color: part.color }}
-              >
-                {part.value}
-              </strong>
-            ),
-          )}
-        </span>
+      <span className="numeric inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-caption">
+        {parts.map((part) =>
+          part.label ? (
+            <span key={part.key} className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+              <span className="text-foreground-subtle">{part.label}</span>
+              <strong className="font-semibold text-foreground">{part.value}</strong>
+            </span>
+          ) : (
+            <strong key={part.key} className="whitespace-nowrap font-semibold text-foreground">
+              {part.value}
+            </strong>
+          ),
+        )}
       </span>
     </div>
   );
 }
 
-/** 读数分组：组内按可用宽度自动排成多列（窄栏自动退化成单列）。 */
-function LegendSection({
-  minColumn,
-  children,
-}: {
-  minColumn: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minColumn}px, 1fr))` }}>
-      {children}
-    </div>
-  );
+/** 读数分组：自动换行，窄栏下不再挤成多列。 */
+function LegendSection({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">{children}</div>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1034,47 +1048,52 @@ function CrossSignalGuide({
   direction: DirectionPalette;
 }) {
   const latest = signals.at(-1);
-  const latestColor =
-    latest?.kind === "golden_cross" ? direction.up : direction.down;
+  const latestIsGolden = latest?.kind === "golden_cross";
+  const latestColor = latestIsGolden ? direction.upStrong : direction.downStrong;
   return (
-    <div className="divide-y divide-border/70 border-b border-border/70">
-      <div
-        className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5"
-        style={{ backgroundColor: direction.upTint }}
+    <div
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background-elevated px-3 py-1.5"
+      data-testid="chart-signal-guide"
+    >
+      <span className="shrink-0 text-caption font-medium text-foreground-subtle">均线信号</span>
+      <span
+        className="inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption font-semibold"
+        style={{
+          color: direction.upStrong,
+          backgroundColor: direction.upTint,
+          borderColor: direction.up,
+        }}
       >
-        <span
-          className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold"
-          style={{ color: direction.up }}
-        >
-          <ArrowUpRight size={13} weight="bold" aria-hidden />
-          金叉 · 关注买入
-        </span>
-        <p className="text-caption leading-4 text-foreground-muted">
-          MA5 上穿 MA20。等待收盘站稳并有成交量配合，再考虑分批观察。
-        </p>
-      </div>
-      <div
-        className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5"
-        style={{ backgroundColor: direction.downTint }}
+        <ArrowUpRight size={12} weight="bold" aria-hidden />
+        金叉 · 关注买入
+      </span>
+      <span className="text-caption text-foreground-muted">MA5 上穿 MA20。</span>
+      <span className="text-caption text-foreground-muted">等待收盘站稳并有成交量配合，再考虑分批观察。</span>
+      <span className="mx-0.5 hidden h-3 w-px bg-border sm:block" aria-hidden />
+      <span
+        className="inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption font-semibold"
+        style={{
+          color: direction.downStrong,
+          backgroundColor: direction.downTint,
+          borderColor: direction.down,
+        }}
       >
-        <span
-          className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold"
-          style={{ color: direction.down }}
-        >
-          <ArrowDownRight size={13} weight="bold" aria-hidden />
-          死叉 · 关注卖出
-        </span>
-        <p className="text-caption leading-4 text-foreground-muted">
-          MA5 下穿 MA20。检查支撑是否失守，再考虑减仓或退出。
-        </p>
-      </div>
+        <ArrowDownRight size={12} weight="bold" aria-hidden />
+        死叉 · 关注卖出
+      </span>
+      <span className="text-caption text-foreground-muted">MA5 下穿 MA20。</span>
+      <span className="text-caption text-foreground-muted">检查支撑是否失守，再考虑减仓或退出。</span>
       {latest && (
-        <div className="bg-background-elevated/65 px-3 py-1.5 text-caption">
-          <span style={{ color: latestColor }}>
-            最近交叉：{latest.tradeDate} · {latest.title} · {latest.action}
-          </span>
-          <span className="ml-2 text-foreground-subtle">{latest.detail}</span>
-        </div>
+        <span
+          className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption font-medium"
+          style={{
+            color: latestColor,
+            backgroundColor: latestIsGolden ? direction.upTint : direction.downTint,
+            borderColor: latestIsGolden ? direction.up : direction.down,
+          }}
+        >
+          最近交叉：{latest.tradeDate} · {latest.title} · {latest.action}
+        </span>
       )}
     </div>
   );
@@ -1153,6 +1172,8 @@ interface ChartHeaderProps {
   precision: number;
   config: ChartIndicatorConfig;
   onTogglePane: (key: keyof ChartIndicatorConfig["panes"]) => void;
+  /** 图表工具条：放在读数行右侧，不再单独占一行。 */
+  toolbar: React.ReactNode;
 }
 
 const ChartHeader = memo(function ChartHeader({
@@ -1163,6 +1184,7 @@ const ChartHeader = memo(function ChartHeader({
   precision,
   config,
   onTogglePane,
+  toolbar,
 }: ChartHeaderProps) {
   const changePct = stats?.changePct ?? null;
   const tone = changePct === null ? direction.flat : directionColor(direction, changePct);
@@ -1171,193 +1193,220 @@ const ChartHeader = memo(function ChartHeader({
     previousClose !== null && previousClose > 0
       ? ((bar.high - bar.low) / previousClose) * 100
       : null;
+  const hasSubLegend = Boolean(
+    stats &&
+      ((config.panes.macd && stats.macd) ||
+        (config.panes.kdj && stats.kdj) ||
+        (config.panes.rsi && stats.rsi !== null)),
+  );
 
   return (
-    <div className="border-b border-border/70 bg-background-elevated/75 px-3 py-2 font-mono text-caption leading-4 text-foreground-subtle [&_strong]:font-medium [&_strong]:text-foreground">
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
-        data-testid="chart-readout"
-      >
-        <span className="inline-flex shrink-0 items-center gap-1">
-          <Crosshair size={12} aria-hidden />
-          十字光标读数
-        </span>
-        <span className="shrink-0 text-foreground" data-testid="chart-readout-date">
-          {bar.tradeDate}
-        </span>
-        <span className="shrink-0">
-          收{" "}
-          <strong className="text-caption font-semibold" style={{ color: tone }}>
-            {bar.close.toFixed(precision)}
-          </strong>
-        </span>
-        <span
-          className="shrink-0 font-medium"
-          style={{ color: tone }}
-          data-testid="chart-readout-change"
-        >
-          {changePct === null
-            ? "--"
-            : `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%`}
-        </span>
-        <span className="shrink-0">
-          开 <strong style={{ color: tone }}>{bar.open.toFixed(precision)}</strong>
-        </span>
-        <span className="shrink-0">
-          高 <strong style={{ color: tone }}>{bar.high.toFixed(precision)}</strong>
-        </span>
-        <span className="shrink-0">
-          低 <strong style={{ color: tone }}>{bar.low.toFixed(precision)}</strong>
-        </span>
-        <span className="shrink-0">
-          量 <strong>{formatVolume(bar.volume)}</strong>
-        </span>
-        {amplitude !== null && (
-          <IndicatorTooltip
-            guide={INDICATOR_GUIDES.amplitude}
-            reading={readAmplitude(amplitude)}
-            currentValue={`${amplitude.toFixed(2)}%`}
-            direction={direction}
-          >
-            <span className="shrink-0 cursor-help transition-colors hover:bg-primary/[0.06]">
-              振幅 <strong>{amplitude.toFixed(2)}%</strong>
-            </span>
-          </IndicatorTooltip>
-        )}
+    <div className="border-b border-border bg-background-elevated px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div
-          className="ml-auto flex shrink-0 items-center gap-1"
-          role="group"
-          aria-label="副图开关"
+          className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-footnote text-foreground-subtle"
+          data-testid="chart-readout"
         >
-          <span>副图</span>
-          {SUB_PANES.map((pane) => {
-            const key =
-              pane.indicator === "VOL"
-                ? "volume"
-                : pane.indicator === "MACD"
-                  ? "macd"
-                  : pane.indicator === "KDJ"
-                    ? "kdj"
-                    : "rsi";
-            const on = config.panes[key];
-            return (
-              <button
-                key={pane.id}
-                type="button"
-                aria-pressed={on}
-                title={`${pane.title} · 点击${on ? "隐藏" : "显示"}`}
-                onClick={() => onTogglePane(key)}
-                className={cn(
-                  "h-7 rounded border px-1.5 text-caption transition-colors",
-                  on
-                    ? "border-primary/40 bg-primary/[0.08] text-primary"
-                    : "border-border text-foreground-subtle hover:text-foreground",
-                )}
-              >
-                {pane.label}
-              </button>
-            );
-          })}
+          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground-muted">
+            <Crosshair size={12} aria-hidden />
+            十字光标读数
+          </span>
+          <span
+            className="shrink-0 font-mono font-semibold text-foreground"
+            data-testid="chart-readout-date"
+          >
+            {bar.tradeDate}
+          </span>
+          <span className="shrink-0">
+            收{" "}
+            <strong className="font-mono font-semibold" style={{ color: tone }}>
+              {bar.close.toFixed(precision)}
+            </strong>
+          </span>
+          <span
+            className="shrink-0 font-mono font-semibold"
+            style={{ color: tone }}
+            data-testid="chart-readout-change"
+          >
+            {changePct === null
+              ? "--"
+              : `${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%`}
+          </span>
+          <span className="shrink-0">
+            开{" "}
+            <strong className="font-mono font-medium text-foreground">
+              {bar.open.toFixed(precision)}
+            </strong>
+          </span>
+          <span className="shrink-0">
+            高{" "}
+            <strong className="font-mono font-medium text-foreground">
+              {bar.high.toFixed(precision)}
+            </strong>
+          </span>
+          <span className="shrink-0">
+            低{" "}
+            <strong className="font-mono font-medium text-foreground">
+              {bar.low.toFixed(precision)}
+            </strong>
+          </span>
+          <span className="shrink-0">
+            量{" "}
+            <strong className="font-mono font-medium text-foreground">
+              {formatVolume(bar.volume)}
+            </strong>
+          </span>
+          {amplitude !== null && (
+            <IndicatorTooltip
+              guide={INDICATOR_GUIDES.amplitude}
+              reading={readAmplitude(amplitude)}
+              currentValue={`${amplitude.toFixed(2)}%`}
+              direction={direction}
+            >
+              <span className="shrink-0 cursor-help rounded px-0.5 transition-colors hover:bg-primary/[0.06]">
+                振幅{" "}
+                <strong className="font-mono font-medium text-foreground">
+                  {amplitude.toFixed(2)}%
+                </strong>
+              </span>
+            </IndicatorTooltip>
+          )}
         </div>
+        <div className="ml-auto shrink-0">{toolbar}</div>
       </div>
 
-      {stats && (
-        <div className="mt-2 space-y-1.5" data-testid="chart-legend">
-          <div className="flex items-center gap-2">
-            <span className="eyebrow">主图指标</span>
-            <span className="h-px flex-1 bg-border/60" />
-          </div>
-          <LegendSection minColumn={140}>
-            {config.maPeriods.map((period, index) => {
-              const value = stats.ma[index] ?? null;
-              return (
+      <div className="mt-1.5 space-y-1" data-testid="chart-legend">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="shrink-0 text-caption font-medium text-foreground-subtle">主图</span>
+          {stats && (
+            <LegendSection>
+              {config.maPeriods.map((period, index) => {
+                const value = stats.ma[index] ?? null;
+                return (
+                  <LegendRow
+                    key={period}
+                    label={`MA${period}`}
+                    parts={[
+                      {
+                        key: "ma",
+                        label: "",
+                        value: value === null ? "--" : fixed(value, precision),
+                        color: maColor(period),
+                      },
+                    ]}
+                    guide={INDICATOR_GUIDES.ma}
+                    displayName={`MA${period} · ${period} 日均线`}
+                    reading={
+                      value === null
+                        ? null
+                        : readMa(value, previous?.ma[index] ?? null)
+                    }
+                    direction={direction}
+                  />
+                );
+              })}
+              {config.boll && stats.boll && (
                 <LegendRow
-                  key={period}
-                  label={`MA${period}`}
+                  label="BOLL"
                   parts={[
-                    {
-                      key: "ma",
-                      label: "",
-                      value: value === null ? "--" : fixed(value, precision),
-                      color: maColor(period),
-                    },
+                    { key: "upper", label: "上", value: fixed(stats.boll.upper, precision), color: CHART_COLORS.bollUpper },
+                    { key: "mid", label: "中", value: fixed(stats.boll.mid, precision), color: CHART_COLORS.bollMid },
+                    { key: "lower", label: "下", value: fixed(stats.boll.lower, precision), color: CHART_COLORS.bollLower },
                   ]}
-                  guide={INDICATOR_GUIDES.ma}
-                  displayName={`MA${period} · ${period} 日均线`}
-                  reading={
-                    value === null
-                      ? null
-                      : readMa(value, previous?.ma[index] ?? null)
-                  }
+                  guide={INDICATOR_GUIDES.boll}
+                  reading={readBoll(stats.close, stats.boll.upper, stats.boll.lower)}
                   direction={direction}
                 />
+              )}
+            </LegendSection>
+          )}
+          <div
+            className="ml-auto flex shrink-0 items-center gap-1"
+            role="group"
+            aria-label="副图开关"
+          >
+            <span className="text-caption text-foreground-subtle">副图</span>
+            {SUB_PANES.map((pane) => {
+              const key =
+                pane.indicator === "VOL"
+                  ? "volume"
+                  : pane.indicator === "MACD"
+                    ? "macd"
+                    : pane.indicator === "KDJ"
+                      ? "kdj"
+                      : "rsi";
+              const on = config.panes[key];
+              return (
+                <button
+                  key={pane.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={`${pane.title} · 点击${on ? "隐藏" : "显示"}`}
+                  onClick={() => onTogglePane(key)}
+                  className={cn(
+                    "h-7 rounded-md border px-2 text-caption font-medium transition-colors",
+                    on
+                      ? "border-primary/50 bg-primary/10 text-primary"
+                      : "border-border bg-background-elevated text-foreground-subtle hover:border-border-strong hover:text-foreground",
+                  )}
+                >
+                  {pane.label}
+                </button>
               );
             })}
-            {config.boll && stats.boll && (
-              <LegendRow
-                label="BOLL"
-                parts={[
-                  { key: "upper", label: "上", value: fixed(stats.boll.upper, precision), color: CHART_COLORS.bollUpper },
-                  { key: "mid", label: "中", value: fixed(stats.boll.mid, precision), color: CHART_COLORS.bollMid },
-                  { key: "lower", label: "下", value: fixed(stats.boll.lower, precision), color: CHART_COLORS.bollLower },
-                ]}
-                guide={INDICATOR_GUIDES.boll}
-                reading={readBoll(stats.close, stats.boll.upper, stats.boll.lower)}
-                direction={direction}
-              />
-            )}
-          </LegendSection>
-
-          <div className="flex items-center gap-2 pt-1">
-            <span className="eyebrow">副图指标</span>
-            <span className="h-px flex-1 bg-border/60" />
           </div>
-          <LegendSection minColumn={210}>
-            {config.panes.macd && stats.macd && (
-              <LegendRow
-                label="MACD"
-                parts={[
-                  { key: "dif", label: "DIF", value: fixed(stats.macd.dif, 3), color: CHART_COLORS.macdDif },
-                  { key: "dea", label: "DEA", value: fixed(stats.macd.dea, 3), color: CHART_COLORS.macdDea },
-                  { key: "hist", label: "柱", value: fixed(stats.macd.hist, 3), color: CHART_COLORS.secondary },
-                ]}
-                guide={INDICATOR_GUIDES.macd}
-                reading={readMacd(stats.macd.dif, stats.macd.dea, stats.macd.hist)}
-                direction={direction}
-              />
-            )}
-            {config.panes.kdj && stats.kdj && (
-              <LegendRow
-                label="KDJ"
-                parts={[
-                  { key: "k", label: "K", value: fixed(stats.kdj.k, 1), color: CHART_COLORS.kdjK },
-                  { key: "d", label: "D", value: fixed(stats.kdj.d, 1), color: CHART_COLORS.kdjD },
-                  { key: "j", label: "J", value: fixed(stats.kdj.j, 1), color: CHART_COLORS.kdjJ },
-                ]}
-                guide={INDICATOR_GUIDES.kdj}
-                reading={readKdj(stats.kdj.k, stats.kdj.d)}
-                direction={direction}
-              />
-            )}
-            {config.panes.rsi && stats.rsi !== null && (
-              <LegendRow
-                label="RSI"
-                parts={[
-                  {
-                    key: "rsi",
-                    label: "",
-                    value: fixed(stats.rsi, 1),
-                    color: CHART_COLORS.rsi,
-                  },
-                ]}
-                guide={INDICATOR_GUIDES.rsi}
-                reading={readRsi(stats.rsi)}
-                direction={direction}
-              />
-            )}
-          </LegendSection>
         </div>
-      )}
+
+        {hasSubLegend && stats && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="shrink-0 text-caption font-medium text-foreground-subtle">副图</span>
+            <LegendSection>
+              {config.panes.macd && stats.macd && (
+                <LegendRow
+                  label="MACD"
+                  parts={[
+                    { key: "dif", label: "DIF", value: fixed(stats.macd.dif, 3), color: CHART_COLORS.macdDif },
+                    { key: "dea", label: "DEA", value: fixed(stats.macd.dea, 3), color: CHART_COLORS.macdDea },
+                    { key: "hist", label: "柱", value: fixed(stats.macd.hist, 3), color: CHART_COLORS.secondary },
+                  ]}
+                  guide={INDICATOR_GUIDES.macd}
+                  reading={readMacd(stats.macd.dif, stats.macd.dea, stats.macd.hist)}
+                  direction={direction}
+                />
+              )}
+              {config.panes.kdj && stats.kdj && (
+                <LegendRow
+                  label="KDJ"
+                  parts={[
+                    { key: "k", label: "K", value: fixed(stats.kdj.k, 1), color: CHART_COLORS.kdjK },
+                    { key: "d", label: "D", value: fixed(stats.kdj.d, 1), color: CHART_COLORS.kdjD },
+                    { key: "j", label: "J", value: fixed(stats.kdj.j, 1), color: CHART_COLORS.kdjJ },
+                  ]}
+                  guide={INDICATOR_GUIDES.kdj}
+                  reading={readKdj(stats.kdj.k, stats.kdj.d)}
+                  direction={direction}
+                />
+              )}
+              {config.panes.rsi && stats.rsi !== null && (
+                <LegendRow
+                  label="RSI"
+                  parts={[
+                    {
+                      key: "rsi",
+                      label: "",
+                      value: fixed(stats.rsi, 1),
+                      color: CHART_COLORS.rsi,
+                    },
+                  ]}
+                  guide={INDICATOR_GUIDES.rsi}
+                  reading={readRsi(stats.rsi)}
+                  direction={direction}
+                />
+              )}
+            </LegendSection>
+          </div>
+        )}
+      </div>
     </div>
   );
 });
@@ -1379,11 +1428,26 @@ export const ProfessionalMarketChart = memo(
     ) {
       const containerRef = useRef<HTMLDivElement>(null);
       const chartRef = useRef<Chart | null>(null);
+      /** 关键点浮窗延迟关闭计时器（离开关键点后给鼠标留出移到浮窗的时间）。 */
+      const closeTimerRef = useRef<number | null>(null);
+      /** 浮窗是否固定：固定后不再跟随鼠标开关。 */
+      const pinnedRef = useRef(false);
+      /** 指针当前是否停在浮窗上。 */
+      const panelHoveredRef = useRef(false);
       const [mode, setMode] = useState<ChartMode>(() =>
         document.documentElement.classList.contains("dark") ? "dark" : "light",
       );
       /** 当前悬停命中的关键点（无则 null）。 */
       const [activeKeyPoint, setActiveKeyPoint] = useState<KeyPoint | null>(null);
+      /** 关键点浮窗是否被固定（点击 Pin 或「AI 分析此点」后鼠标移开也不消失）。 */
+      const [keyPointPinned, setKeyPointPinned] = useState(false);
+      /** 浮窗锚点：鼠标在图表画布内的坐标（px）。 */
+      const [keyPointAnchor, setKeyPointAnchor] = useState<{
+        x: number;
+        y: number;
+      } | null>(null);
+      /** 图表容器尺寸：浮窗据此翻转与夹取。 */
+      const [chartBox, setChartBox] = useState({ width: 0, height: 0 });
       const [paneLabels, setPaneLabels] = useState<PaneLabel[]>([]);
       /** 当前可见的 K 线下标区间（缩放 / 滚动 / 复位后变化）。 */
       const [visibleRange, setVisibleRange] = useState<{
@@ -1512,6 +1576,83 @@ export const ProfessionalMarketChart = memo(
         );
       }, []);
 
+      // ── Key-point panel lifecycle ────────────────────────────────────
+      const cancelKeyPointClose = useCallback(() => {
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+      }, []);
+
+      /** 延迟关闭浮窗：鼠标离开关键点后留出移入浮窗的宽限时间。 */
+      const scheduleKeyPointClose = useCallback(
+        (delay = 220) => {
+          if (pinnedRef.current) return;
+          if (closeTimerRef.current !== null) {
+            window.clearTimeout(closeTimerRef.current);
+          }
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            if (pinnedRef.current || panelHoveredRef.current) return;
+            setActiveKeyPoint(null);
+            setKeyPointAnchor(null);
+          }, delay);
+        },
+        [],
+      );
+
+      const setPinned = useCallback(
+        (next: boolean) => {
+          pinnedRef.current = next;
+          setKeyPointPinned(next);
+          if (next) cancelKeyPointClose();
+        },
+        [cancelKeyPointClose],
+      );
+
+      const dismissKeyPoint = useCallback(() => {
+        cancelKeyPointClose();
+        pinnedRef.current = false;
+        panelHoveredRef.current = false;
+        setKeyPointPinned(false);
+        setActiveKeyPoint(null);
+        setKeyPointAnchor(null);
+      }, [cancelKeyPointClose]);
+
+      const handleKeyPointPanelEnter = useCallback(() => {
+        panelHoveredRef.current = true;
+        cancelKeyPointClose();
+      }, [cancelKeyPointClose]);
+
+      const handleKeyPointPanelLeave = useCallback(() => {
+        panelHoveredRef.current = false;
+        if (!pinnedRef.current) scheduleKeyPointClose(160);
+      }, [scheduleKeyPointClose]);
+
+      // 卸载时清掉挂起的计时器。
+      useEffect(() => () => cancelKeyPointClose(), [cancelKeyPointClose]);
+
+      // 切换标的时收起上一个标的的浮窗，避免张冠李戴。
+      useEffect(() => {
+        cancelKeyPointClose();
+        pinnedRef.current = false;
+        panelHoveredRef.current = false;
+        setKeyPointPinned(false);
+        setActiveKeyPoint(null);
+        setKeyPointAnchor(null);
+        setActiveTradeDate(null);
+      }, [instrument?.id, cancelKeyPointClose]);
+
+      // Esc 关闭浮窗（固定态同样适用）。
+      useEffect(() => {
+        if (!activeKeyPoint) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (event.key === "Escape") dismissKeyPoint();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+      }, [activeKeyPoint, dismissKeyPoint]);
+
       // ── Chart lifecycle ──────────────────────────────────────────────
       useEffect(() => {
         const container = containerRef.current;
@@ -1552,6 +1693,12 @@ export const ProfessionalMarketChart = memo(
 
         // barSpace 精确铺满容器（最后一根紧贴右缘，时间轴不会延伸出未来日期）。
         const applyFill = () => {
+          setChartBox((current) =>
+            current.width === container.clientWidth &&
+            current.height === container.clientHeight
+              ? current
+              : { width: container.clientWidth, height: container.clientHeight },
+          );
           // klinecharts 默认会在最新数据右侧预留 80px 的未来空间。
           // 对日频研究画布，这会让实际 K 线挤在左侧，必须显式归零。
           // 用户一旦缩放或滚动过，就不再覆盖他们的视口。
@@ -1624,7 +1771,7 @@ export const ProfessionalMarketChart = memo(
               ? currentDirection.up
               : point.signal === "bearish"
                 ? currentDirection.down
-                : "#f0b90b";
+                : "#f59e0b";
           chart.createOverlay({
             name: "circle",
             groupId: "key_points",
@@ -1667,13 +1814,26 @@ export const ProfessionalMarketChart = memo(
               ? sortedBars[Math.max(0, index)]
               : undefined;
           setActiveTradeDate(bar ? bar.tradeDate : null);
-          setActiveKeyPoint(
-            bar
-              ? (visibleKeyPoints.find(
-                  (candidate) => candidate.tradeDate === bar.tradeDate,
-                ) ?? null)
-              : null,
-          );
+          if (!coordinate || !bar) {
+            if (!pinnedRef.current && !panelHoveredRef.current) {
+              scheduleKeyPointClose();
+            }
+            return;
+          }
+          // 固定态：不再随鼠标切换或关闭，只更新十字光标读数。
+          if (pinnedRef.current) return;
+          const matched =
+            visibleKeyPoints.find(
+              (candidate) => candidate.tradeDate === bar.tradeDate,
+            ) ?? null;
+          if (matched) {
+            cancelKeyPointClose();
+            setActiveKeyPoint(matched);
+            setKeyPointAnchor({ x: coordinate.x ?? 0, y: coordinate.y ?? 0 });
+          } else if (!panelHoveredRef.current) {
+            // 指针离开关键点：延迟收起，给鼠标留出移到浮窗上点击的空档。
+            scheduleKeyPointClose();
+          }
         };
         chart.subscribeAction("onCrosshairChange", onCrosshairChange);
         chart.subscribeAction("onPaneDrag", syncPaneLabels);
@@ -1711,7 +1871,9 @@ export const ProfessionalMarketChart = memo(
         // 读数需要自己复位到最新一根。
         const onPointerLeave = () => {
           setActiveTradeDate(null);
-          setActiveKeyPoint(null);
+          if (!pinnedRef.current && !panelHoveredRef.current) {
+            scheduleKeyPointClose();
+          }
         };
         container.addEventListener("mouseleave", onPointerLeave);
 
@@ -1772,7 +1934,7 @@ export const ProfessionalMarketChart = memo(
 
         // Dedicated MA crossover labels stay visible even when key-point ranking
         // trims other events. They are explicit watch/confirmation signals.
-        for (const signal of visibleCrossSignals) {
+        for (const signal of visibleCrossSignals.slice(-2)) {
           const isGolden = signal.kind === "golden_cross";
           const color = isGolden ? currentDirection.up : currentDirection.down;
           chart.createOverlay({
@@ -1794,7 +1956,9 @@ export const ProfessionalMarketChart = memo(
                 size: 2,
               },
               text: {
-                color,
+                color: isGolden
+                  ? currentDirection.upStrong
+                  : currentDirection.downStrong,
                 size: 11,
                 family: '"Geist Mono Variable", monospace',
                 weight: "700",
@@ -1833,6 +1997,8 @@ export const ProfessionalMarketChart = memo(
         externalMarkers,
         externalSellMarkers,
         syncPaneLabels,
+        cancelKeyPointClose,
+        scheduleKeyPointClose,
       ]);
 
       // ── Indicator config sync ───────────────────────────────────────
@@ -1946,17 +2112,33 @@ export const ProfessionalMarketChart = memo(
       const focusDate = useCallback(
         (tradeDate: string) => {
           const chart = chartRef.current;
-          if (!chart) return;
+          const container = containerRef.current;
+          if (!chart || !container) return;
           if (!sortedBars.some((bar) => bar.tradeDate === tradeDate)) return;
           autoFitRef.current = false;
           setAutoFit(false);
           chart.scrollToTimestamp(toTimestamp(tradeDate), 200);
           setActiveTradeDate(tradeDate);
-          setActiveKeyPoint(
-            visibleKeyPoints.find((point) => point.tradeDate === tradeDate) ?? null,
-          );
+          const target =
+            visibleKeyPoints.find((point) => point.tradeDate === tradeDate) ?? null;
+          if (!target) {
+            pinnedRef.current = false;
+            setKeyPointPinned(false);
+            setActiveKeyPoint(null);
+            setKeyPointAnchor(null);
+            return;
+          }
+          // 从信号列表定位时鼠标不在图上：直接固定浮窗，并锚定到画布内一个不会被裁掉的位置。
+          pinnedRef.current = true;
+          setKeyPointPinned(true);
+          cancelKeyPointClose();
+          setActiveKeyPoint(target);
+          setKeyPointAnchor({
+            x: Math.round(container.clientWidth * 0.45),
+            y: Math.round(container.clientHeight * 0.28),
+          });
         },
-        [sortedBars, visibleKeyPoints],
+        [sortedBars, visibleKeyPoints, cancelKeyPointClose],
       );
 
       useImperativeHandle(
@@ -2016,25 +2198,20 @@ export const ProfessionalMarketChart = memo(
               precision={precision}
               config={config}
               onTogglePane={togglePane}
+              toolbar={
+                <ChartToolbar
+                  settingsOpen={settingsOpen}
+                  onToggleSettings={() => setSettingsOpen((current) => !current)}
+                  onZoomIn={() => zoomBy(1.2)}
+                  onZoomOut={() => zoomBy(0.8)}
+                  onReset={resetViewport}
+                  onExport={exportImage}
+                  exportState={exportState}
+                  autoFit={autoFit}
+                />
+              }
             />
           )}
-          {/* 工具条紧贴读数区：缩放 / 导出 / 指标设置在任何视口高度下都能直接看到，
-              不必滚动到图表底部才发现这些控件。 */}
-          <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-background-elevated/50 px-3 py-1">
-            <ChartToolbar
-              settingsOpen={settingsOpen}
-              onToggleSettings={() => setSettingsOpen((current) => !current)}
-              onZoomIn={() => zoomBy(1.2)}
-              onZoomOut={() => zoomBy(0.8)}
-              onReset={resetViewport}
-              onExport={exportImage}
-              exportState={exportState}
-              autoFit={autoFit}
-            />
-            <span className="hidden shrink-0 font-mono text-caption text-foreground-subtle sm:inline">
-              缩放与导出基于当前视口
-            </span>
-          </div>
           {settingsOpen && (
             <IndicatorSettingsPanel
               config={config}
@@ -2070,7 +2247,19 @@ export const ProfessionalMarketChart = memo(
                 instrument={instrument}
                 aiDeepEnabled={aiDeepEnabled}
                 direction={direction}
-                onClose={() => setActiveKeyPoint(null)}
+                anchor={
+                  keyPointAnchor ?? {
+                    x: Math.round(chartBox.width * 0.45),
+                    y: Math.round(chartBox.height * 0.28),
+                  }
+                }
+                container={chartBox}
+                pinned={keyPointPinned}
+                onTogglePin={() => setPinned(!keyPointPinned)}
+                onPin={() => setPinned(true)}
+                onClose={dismissKeyPoint}
+                onPointerEnter={handleKeyPointPanelEnter}
+                onPointerLeave={handleKeyPointPanelLeave}
               />
             )}
           </div>

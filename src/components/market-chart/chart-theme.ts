@@ -10,8 +10,12 @@ export type ChartMode = "dark" | "light";
 export interface DirectionPalette {
   /** 上涨 / 阳线 / 买入信号（红）。 */
   up: string;
+  /** 上涨文字在浅色底上的可读深色。 */
+  upStrong: string;
   /** 下跌 / 阴线 / 卖出信号（绿）。 */
   down: string;
+  /** 下跌文字在浅色底上的可读深色。 */
+  downStrong: string;
   /** 平盘。 */
   flat: string;
   /** 上涨语义行的淡背景。 */
@@ -21,19 +25,23 @@ export interface DirectionPalette {
 }
 
 const DARK_DIRECTION: DirectionPalette = {
-  up: "#ef5350",
-  down: "#26a69a",
+  up: "#f87171",
+  upStrong: "#fca5a5",
+  down: "#4ade80",
+  downStrong: "#86efac",
   flat: "#8b95a5",
-  upTint: "rgba(239,83,80,0.08)",
-  downTint: "rgba(38,166,154,0.08)",
+  upTint: "rgba(248,113,113,0.14)",
+  downTint: "rgba(74,222,128,0.12)",
 };
 
 const LIGHT_DIRECTION: DirectionPalette = {
   up: "#dc2626",
+  upStrong: "#b91c1c",
   down: "#15803d",
-  flat: "#8490a0",
-  upTint: "rgba(220,38,38,0.06)",
-  downTint: "rgba(21,128,61,0.06)",
+  downStrong: "#166534",
+  flat: "#667085",
+  upTint: "#fef2f2",
+  downTint: "#f0fdf4",
 };
 
 /**

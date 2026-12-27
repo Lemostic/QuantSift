@@ -326,7 +326,19 @@ export function buildKeyPoints(bars: DailyBar[], limit = 12): KeyPoint[] {
         ),
     );
     if (bucket) {
-      bucket.candidates = [...bucket.candidates, ...item.candidates];
+      // 同类候选只保留重要度最高的一条，避免同一信号在多日重复叠加。
+      for (const candidate of item.candidates) {
+        const existing = bucket.candidates.findIndex(
+          (candidate2) => candidate2.kind === candidate.kind,
+        );
+        if (existing === -1) {
+          bucket.candidates.push(candidate);
+        } else if (
+          candidate.importance > bucket.candidates[existing].importance
+        ) {
+          bucket.candidates[existing] = candidate;
+        }
+      }
     } else {
       merged.push({ index: item.index, candidates: [...item.candidates] });
     }
@@ -341,9 +353,13 @@ export function buildKeyPoints(bars: DailyBar[], limit = 12): KeyPoint[] {
       previousClose > 0 ? ((bar.close - previousClose) / previousClose) * 100 : 0;
     // 合并候选：重要度最高的类型作为主类型，其余并入解释。
     const best = [...item.candidates].sort((a, b) => b.importance - a.importance)[0];
-    const extras = item.candidates
-      .filter((candidate) => candidate !== best)
-      .map((candidate) => KEY_POINT_KIND_LABEL[candidate.kind]);
+    const extras = Array.from(
+      new Set(
+        item.candidates
+          .filter((candidate) => candidate.kind !== best.kind)
+          .map((candidate) => KEY_POINT_KIND_LABEL[candidate.kind]),
+      ),
+    );
     const importance = Math.min(
       100,
       item.candidates.reduce((sum, candidate) => sum + candidate.importance, 0) +
