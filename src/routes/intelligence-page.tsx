@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { useWatchlist } from "@/watchlist/use-watchlist";
 import {
   filterSessionsByDimension,
@@ -41,12 +42,12 @@ const SIGNAL_META: Record<
   buy: {
     label: "买入",
     className:
-      "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald",
+      "border-market-up/35 bg-market-up-tint text-market-up-strong",
   },
   sell: {
     label: "卖出",
     className:
-      "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
+      "border-market-down/35 bg-market-down-tint text-market-down-strong",
   },
   hold: {
     label: "持有",
@@ -125,55 +126,20 @@ export function IntelligencePage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            多模型 / 研判工作台
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">智能分析</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              多模型并行研判 · 网络研究 · 随机因子 · 会话留存
-            </p>
-            <div className="mt-1 flex items-center gap-1.5">
-              <Badge
-                variant="outline"
-                className="gap-1 font-mono text-caption text-primary"
-                title="提示词模板自迭代版本：每次分析后按反馈自动优化模板参数"
-              >
-                <Sparkle size={11} className="text-primary" />
-                模板 v{templateState.version}
-              </Badge>
-              {beginnerMode && (
-                <Badge
-                  variant="outline"
-                  className="gap-1 font-mono text-caption text-accent-emerald"
-                  title="AI 将使用短句、口语化解释和明确的操作方向"
-                >
-                  新手模式
-                </Badge>
-              )}
-              <Badge
-                variant="outline"
-                className="hidden font-mono text-caption text-foreground-muted sm:inline-flex"
-                title="当前模板可调参数（严格度 / 风险关注 / 校准权重 / 篇幅）"
-              >
-                严格 {templateState.params.strictness} · 风险 {templateState.params.riskFocus} · 校准{" "}
-                {templateState.params.calibrationWeight} · 篇幅 {templateState.params.verbosity}
-              </Badge>
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="font-mono text-caption text-foreground-subtle sm:text-right">
-            <div>SCHEDULE {schedule.enabled ? "ON" : "OFF"}</div>
-            <div className="mt-0.5 text-foreground-muted">{scheduleLabel}</div>
-          </div>
+      <PageHeader
+        title="智能分析"
+        description="多模型并行研判 · 网络研究 · 随机因子 · 会话留存"
+        meta={
+          <span className="text-caption text-foreground-subtle">
+            定时扫描{schedule.enabled ? "已开启" : "未开启"} · {scheduleLabel}
+          </span>
+        }
+        actions={
           <Button
             variant="outline"
             onClick={() => void runNow()}
             disabled={center.running || autoAnalyzeIds.length === 0}
-            className="gap-2 active:scale-[0.98]"
+            className="gap-2"
           >
             <Lightning
               size={15}
@@ -181,8 +147,35 @@ export function IntelligencePage() {
             />
             {center.running ? "分析中" : "立即分析"}
           </Button>
-        </div>
-      </header>
+        }
+      />
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <Badge
+          variant="outline"
+          className="gap-1 text-caption text-primary"
+          title="提示词模板自迭代版本：每次分析后按反馈自动优化模板参数"
+        >
+          <Sparkle size={11} className="text-primary" />
+          模板 v{templateState.version}
+        </Badge>
+        {beginnerMode && (
+          <Badge
+            variant="outline"
+            className="gap-1 text-caption text-accent-emerald"
+            title="AI 将使用短句、口语化解释和明确的操作方向"
+          >
+            新手模式
+          </Badge>
+        )}
+        <Badge
+          variant="outline"
+          className="hidden text-caption text-foreground-muted sm:inline-flex"
+          title="当前模板可调参数（严格度 / 风险关注 / 校准权重 / 篇幅）"
+        >
+          严格 {templateState.params.strictness} · 风险 {templateState.params.riskFocus} · 校准{" "}
+          {templateState.params.calibrationWeight} · 篇幅 {templateState.params.verbosity}
+        </Badge>
+      </div>
 
       {enabledProviderCount === 0 && (
         <div className="flex items-start justify-between gap-4 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5 sm:items-center sm:px-4">
@@ -245,7 +238,7 @@ export function IntelligencePage() {
             <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
               <h2 className="text-sm font-semibold">分析会话</h2>
               <span className="font-mono text-caption text-foreground-subtle">
-                {visible.length} SESSIONS
+                {visible.length} 个会话
               </span>
             </div>
             <div className="flex border-b border-border/70">
@@ -660,16 +653,16 @@ function ProviderCard({ outcome }: { outcome: ProviderOutcome }) {  if (outcome.
 }
 
 const REGIME_META: Record<MarketContext["globalRegime"], { label: string; className: string }> = {
-  risk_on: { label: "风险偏好偏暖", className: "text-accent-emerald" },
-  risk_off: { label: "风险偏好偏冷", className: "text-accent-rose" },
+  risk_on: { label: "风险偏好偏暖", className: "text-market-up-strong" },
+  risk_off: { label: "风险偏好偏冷", className: "text-market-down-strong" },
   mixed: { label: "风险偏好分化", className: "text-accent-amber" },
   unknown: { label: "数据不足", className: "text-foreground-subtle" },
 };
 
 const DOMESTIC_META: Record<MarketContext["domesticRegime"], { label: string; className: string }> = {
-  strong: { label: "A 股偏强", className: "text-accent-emerald" },
+  strong: { label: "A 股偏强", className: "text-market-up-strong" },
   neutral: { label: "A 股震荡", className: "text-accent-amber" },
-  weak: { label: "A 股偏弱", className: "text-accent-rose" },
+  weak: { label: "A 股偏弱", className: "text-market-down-strong" },
   unknown: { label: "数据缺失", className: "text-foreground-subtle" },
 };
 
@@ -715,7 +708,7 @@ function MarketContextPanel({ context }: { context: MarketContext }) {
             <span
               className={cn(
                 "shrink-0",
-                index.change20dPct >= 0 ? "text-accent-emerald" : "text-accent-rose",
+                index.change20dPct >= 0 ? "text-market-up-strong" : "text-market-down-strong",
               )}
             >
               {index.change20dPct >= 0 ? "+" : ""}

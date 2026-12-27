@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
 export function AlertsPage() {
@@ -98,19 +99,10 @@ export function AlertsPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            推送 / 提醒中心
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">提醒中心</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              管理扫描后的提醒策略、Bark 推送和本地发件箱
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="提醒中心"
+        description="管理扫描后的提醒策略、Bark 推送和本地发件箱"
+        actions={
           <Button
             onClick={() => void save()}
             disabled={alerts.busy || !alerts.ready}
@@ -119,8 +111,8 @@ export function AlertsPage() {
             <FloppyDisk className="h-4 w-4" />
             保存设置
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       {(alerts.error || validationError) && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -361,7 +353,7 @@ function PushLogSection() {
   const failed = pushes.jobs.filter((job) => job.status === "failed").length;
 
   return (
-    <section className="flex h-[196px] shrink-0 flex-col overflow-hidden panel">
+    <section className="flex h-[224px] shrink-0 flex-col overflow-hidden panel">
       <SectionHeader
         title="每日推送记录"
         detail={`Bark 推送 · ${sent} 已发送 / ${failed} 失败 · 最近 ${pushes.jobs.length} 条`}
@@ -401,6 +393,7 @@ function PushLogSection() {
           <div className="h-40 shimmer" aria-label="正在加载推送记录" />
         ) : pushes.jobs.length === 0 ? (
           <EmptyState
+            size="compact"
             icon={<PaperPlaneTilt size={20} weight="duotone" />}
             title="还没有推送记录"
             description="在上方配置 Bark 设备密钥与 Cron 调度后，到点自动推送。"

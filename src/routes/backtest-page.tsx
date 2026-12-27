@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
 const EXIT_REASON_LABEL: Record<BacktestExitReason, string> = {
@@ -139,27 +140,20 @@ export function BacktestPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            研究 / 回测引擎
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">回测研究</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              用历史日线验证研究信号的退出与成本边界
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={() => void run()}
-          disabled={loading || !selectedInstrument}
-          className="gap-2 active:scale-[0.98]"
-        >
-          <Play size={15} weight="fill" />
-          {loading ? "回测中" : "运行回测"}
-        </Button>
-      </header>
+      <PageHeader
+        title="回测研究"
+        description="用历史日线验证研究信号的退出与成本边界"
+        actions={
+          <Button
+            onClick={() => void run()}
+            disabled={loading || !selectedInstrument}
+            className="gap-2"
+          >
+            <Play size={15} weight="fill" />
+            {loading ? "回测中" : "运行回测"}
+          </Button>
+        }
+      />
 
       {error && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -223,13 +217,27 @@ export function BacktestPage() {
         </section>
       ) : (
         <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, index) => (
+          {(
+            [
+              { icon: ArrowUpRight, label: "累计收益" },
+              { icon: ChartLine, label: "年化收益" },
+              { icon: TrendDown, label: "最大回撤" },
+              { icon: Crosshair, label: "胜率" },
+              { icon: ListChecks, label: "交易次数" },
+              { icon: Calculator, label: "盈亏比" },
+            ] as const
+          ).map((item, index) => (
             <div
-              key={index}
-              className="h-20 border-l border-border p-3 first:border-l-0 sm:h-24 sm:p-4"
+              key={item.label}
+              className={cn("min-w-0 px-3 py-3 sm:px-4", index > 0 && "border-l border-border")}
             >
-              <div className="h-2 w-14 rounded bg-muted shimmer" />
-              <div className="mt-3 h-5 w-16 rounded bg-muted shimmer" />
+              <div className="flex items-center justify-between gap-2 text-caption text-foreground-subtle">
+                <span>{item.label}</span>
+                <item.icon size={14} className="text-foreground-subtle/70" />
+              </div>
+              <div className="mt-1.5 text-base font-semibold leading-none text-foreground-subtle">
+                --
+              </div>
             </div>
           ))}
         </section>
@@ -394,7 +402,7 @@ export function BacktestPage() {
                 </p>
               </div>
               <span className="font-mono text-caption text-foreground-subtle">
-                {result?.trades.length ?? 0} TRADES
+                {result?.trades.length ?? 0} 笔交易
               </span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="table">
@@ -439,8 +447,8 @@ export function BacktestPage() {
                           </td>
                           <td
                             className={cn(
-                              "px-2 py-2.5 text-right font-mono text-caption",
-                              positive ? "text-accent-emerald" : "text-accent-rose",
+                              "numeric px-2 py-2.5 text-right text-caption",
+                              positive ? "text-market-up-strong" : "text-market-down-strong",
                             )}
                           >
                             {positive ? "+" : ""}
@@ -448,8 +456,8 @@ export function BacktestPage() {
                           </td>
                           <td
                             className={cn(
-                              "px-2 py-2.5 text-right font-mono text-caption",
-                              positive ? "text-accent-emerald" : "text-accent-rose",
+                              "numeric px-2 py-2.5 text-right text-caption",
+                              positive ? "text-market-up-strong" : "text-market-down-strong",
                             )}
                           >
                             {formatPct(trade.returnPct)}
@@ -524,8 +532,8 @@ function BacktestMetric({
       <div
         className={cn(
           "mt-1 truncate font-mono text-base font-semibold sm:text-xl",
-          tone === "positive" && "text-accent-emerald",
-          tone === "negative" && "text-accent-rose",
+          tone === "positive" && "text-market-up-strong",
+          tone === "negative" && "text-market-down-strong",
           tone === "warning" && "text-accent-amber",
         )}
       >

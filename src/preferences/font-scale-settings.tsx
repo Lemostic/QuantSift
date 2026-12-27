@@ -138,7 +138,7 @@ export function FontScaleSettings() {
               <tr className="border-b border-border/40">
                 <td className="py-1 pr-3 text-footnote">示例科技</td>
                 <td className="py-1 pr-3 font-mono text-footnote">88</td>
-                <td className="py-1 text-footnote text-accent-emerald">买入观察</td>
+                <td className="py-1 text-footnote text-market-up-strong">买入观察</td>
               </tr>
             </tbody>
           </table>

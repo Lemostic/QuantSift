@@ -14,6 +14,7 @@ import type { ScanRun } from "@/scans/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
 export function ScansPage() {
@@ -35,27 +36,20 @@ export function ScansPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            自动化 / 扫描引擎
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">扫描调度</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              在应用运行期间自动刷新研究信号
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={() => void scans.runNow(activeIds)}
-          disabled={scans.running || activeIds.length === 0}
-          className="gap-2 active:scale-[0.98]"
-        >
-          <Play size={15} weight="fill" />
-          {scans.running ? "扫描中" : "立即运行"}
-        </Button>
-      </header>
+      <PageHeader
+        title="扫描调度"
+        description="在应用运行期间自动刷新研究信号"
+        actions={
+          <Button
+            onClick={() => void scans.runNow(activeIds)}
+            disabled={scans.running || activeIds.length === 0}
+            className="gap-2"
+          >
+            <Play size={15} weight="fill" />
+            {scans.running ? "扫描中" : "立即运行"}
+          </Button>
+        }
+      />
 
       {scans.error && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -147,8 +141,8 @@ export function ScansPage() {
                 最近 50 次手动与定时扫描
               </p>
             </div>
-            <Badge variant="outline" className="font-mono text-caption">
-              {scans.runs.length} RUNS
+            <Badge variant="outline" className="text-caption">
+              {scans.runs.length} 次运行
             </Badge>
           </div>
           <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">

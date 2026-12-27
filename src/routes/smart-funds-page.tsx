@@ -67,7 +67,6 @@ function FundFactorsEvidence({ verdict }: { verdict: SelectionVerdict }) {
 
 const FUND_PROFILE: SmartScreenProfile = {
   kind: "fund",
-  eyebrow: "AI / SMART FUND SCREENING",
   heading: "智能选基",
   tagline: "场外与 ETF 基金粗筛 · 多模型共识 · 净值口径 T+1 披露",
   boundarySummary: "货币型默认剔除 · 近 1/3/6 月收益打分 · 数据不足行剔除",

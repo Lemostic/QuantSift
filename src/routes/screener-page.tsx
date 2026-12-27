@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState as EmptyStateView } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_SCREENER_CONFIG,
@@ -38,9 +39,9 @@ import { useAutomaticScreener, useScreener } from "@/scans/use-screener";
 import type { ScreenerRun } from "@/scans/screener-repository";
 
 const SIGNAL_CLASS: Record<ScreenerMatch["signal"], string> = {
-  strong: "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald",
+  strong: "border-market-up/35 bg-market-up-tint text-market-up-strong",
   watch: "border-primary/35 bg-primary/[0.07] text-primary",
-  weak: "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
+  weak: "border-market-down/35 bg-market-down-tint text-market-down-strong",
 };
 
 const SIGNAL_LABEL: Record<ScreenerMatch["signal"], string> = {
@@ -104,39 +105,32 @@ export function ScreenerPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            自动化 / 选股筛选
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">选股筛选</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              全 A 股 F10 + 量价因子，每日自动跑 / 手动跑
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            disabled={!csvHref}
-            className="gap-2 active:scale-[0.98]"
-          >
-            <Download size={14} weight="bold" />
-            导出 CSV
-          </Button>
-          <Button
-            onClick={handleRun}
-            disabled={screener.running}
-            className="gap-2 active:scale-[0.98]"
-          >
-            <Play size={15} weight="fill" />
-            {screener.running ? "扫描中" : "立即运行"}
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title="选股筛选"
+        description="全 A 股 F10 + 量价因子，每日自动跑 / 手动跑"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={!csvHref}
+              className="gap-2"
+            >
+              <Download size={14} weight="bold" />
+              导出 CSV
+            </Button>
+            <Button
+              onClick={handleRun}
+              disabled={screener.running}
+              className="gap-2"
+            >
+              <Play size={15} weight="fill" />
+              {screener.running ? "扫描中" : "立即运行"}
+            </Button>
+          </>
+        }
+      />
 
       {screener.error && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -252,7 +246,7 @@ export function ScreenerPage() {
               </p>
             </div>
             <Badge variant="outline" className="font-mono text-caption">
-              {matches.length} HITS
+              {matches.length} 个命中
             </Badge>
           </div>
           <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="table">
@@ -318,7 +312,7 @@ function ResultsTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[920px] table-fixed text-xs">
-        <thead className="bg-muted/30 text-caption uppercase tracking-wider text-foreground-muted">
+        <thead className="bg-muted/30 text-caption text-foreground-muted">
           <tr>
             <th className="w-[88px] px-3 py-2 text-left">代码</th>
             <th className="px-3 py-2 text-left">名称</th>
@@ -380,10 +374,10 @@ function FragmentRow({
           )}
         </td>
         <td className="px-3 py-2 text-right">{formatNumber(inst.price, 2)}</td>
-        <td className={cn("px-3 py-2 text-right", (inst.changePct ?? 0) >= 0 ? "text-accent-emerald" : "text-accent-rose")}>
+        <td className={cn("numeric px-3 py-2 text-right", (inst.changePct ?? 0) >= 0 ? "text-market-up-strong" : "text-market-down-strong")}>
           {formatPct(inst.changePct)}
         </td>
-        <td className={cn("px-3 py-2 text-right", (inst.changePct60d ?? 0) >= 0 ? "text-accent-emerald" : "text-accent-rose")}>
+        <td className={cn("numeric px-3 py-2 text-right", (inst.changePct60d ?? 0) >= 0 ? "text-market-up-strong" : "text-market-down-strong")}>
           {formatPct(inst.changePct60d)}
         </td>
         <td className="px-3 py-2 text-right">{formatNumber(inst.peTtm, 1)}</td>
@@ -409,7 +403,7 @@ function FragmentRow({
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
               {match.factors.map((factor: ScreenerFactorScore) => (
                 <div key={factor.key} className="rounded border border-border/70 bg-background px-3 py-2">
-                  <div className="flex items-center justify-between text-caption uppercase text-foreground-muted">
+                  <div className="flex items-center justify-between text-caption text-foreground-muted">
                     <span>{factor.label}</span>
                     <span className="font-mono">{factor.score ?? "--"} / 100</span>
                   </div>
@@ -419,7 +413,7 @@ function FragmentRow({
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <div className="text-caption uppercase text-foreground-muted">Reasons</div>
+                <div className="text-caption font-medium text-foreground-muted">理由</div>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {match.reasons.map((reason: string) => (
                     <li key={reason} className="text-foreground">{reason}</li>
@@ -428,7 +422,7 @@ function FragmentRow({
               </div>
               {match.risks.length > 0 && (
                 <div>
-                  <div className="text-caption uppercase text-accent-rose">Risks</div>
+                  <div className="text-caption font-medium text-accent-rose">风险</div>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
                     {match.risks.map((risk: string) => (
                       <li key={risk} className="text-accent-rose">{risk}</li>
@@ -611,7 +605,7 @@ function ConfigPanel({
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-md border border-border/70 bg-background/40 p-3">
-      <div className="text-caption font-semibold uppercase text-foreground-muted">{title}</div>
+      <div className="text-caption font-semibold text-foreground-muted">{title}</div>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">{children}</div>
     </div>
   );

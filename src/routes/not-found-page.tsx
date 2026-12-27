@@ -14,7 +14,7 @@ export function NotFoundPage() {
         className="surface-grid pointer-events-none absolute inset-0 opacity-25"
       />
       <div className="relative flex w-full max-w-sm flex-col items-center">
-        <div className="font-mono text-caption font-semibold tracking-[0.18em] text-primary">
+        <div className="text-caption font-semibold text-primary">
           信号丢失
         </div>
         <div className="numeric mt-3 text-5xl font-semibold leading-none text-foreground">
@@ -48,7 +48,7 @@ export function NotFoundPage() {
         </div>
         <div className="mt-8 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span className="h-1.5 w-1.5 rounded-full bg-primary/60" />
-          QUANTSIFT · LOCAL RESEARCH
+          QuantSift · 本地研究
         </div>
       </div>
     </div>

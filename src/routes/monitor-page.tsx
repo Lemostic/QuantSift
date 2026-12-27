@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState as EmptyStateView } from "@/components/ui/empty-state";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { BUY_SIGNAL_LABELS, type BuySignalType } from "@/signals/buy-signal";
 import { useMonitorCenter } from "@/monitor/use-monitor-center";
@@ -37,8 +38,8 @@ const SIGNAL_ORDER: BuySignalType[] = [
 ];
 
 const SIGNAL_TONE: Record<BuySignalType, string> = {
-  STRONG_BUY_CANDIDATE: "border-accent-emerald/45 bg-accent-emerald/10 text-accent-emerald",
-  BUY_CANDIDATE: "border-accent-emerald/35 text-accent-emerald",
+  STRONG_BUY_CANDIDATE: "border-market-up/45 bg-market-up-tint text-market-up-strong",
+  BUY_CANDIDATE: "border-market-up/35 bg-market-up-tint text-market-up-strong",
   WATCH: "border-accent-amber/35 text-accent-amber",
   HOLD: "border-border text-foreground-muted",
   RISK_WARNING: "border-accent-rose/45 bg-accent-rose/10 text-accent-rose",
@@ -88,27 +89,20 @@ export function MonitorPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            自动化 / 主动监控
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">主动监控</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              每个交易日自动校验行情、判定买入候选并推送提醒
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={() => void monitor.runNow()}
-          disabled={monitor.running || monitor.scopeInstrumentIds.length === 0}
-          className="gap-2 active:scale-[0.98]"
-        >
-          <Play size={15} weight="fill" />
-          {monitor.running ? "监控中" : "立即运行"}
-        </Button>
-      </header>
+      <PageHeader
+        title="主动监控"
+        description="每个交易日自动校验行情、判定买入候选并推送提醒"
+        actions={
+          <Button
+            onClick={() => void monitor.runNow()}
+            disabled={monitor.running || monitor.scopeInstrumentIds.length === 0}
+            className="gap-2"
+          >
+            <Play size={15} weight="fill" />
+            {monitor.running ? "监控中" : "立即运行"}
+          </Button>
+        }
+      />
 
       {monitor.error && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -166,7 +160,7 @@ export function MonitorPage() {
           ) : (
             <table className="w-full min-w-[860px] border-collapse text-left">
               <thead>
-                <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-caption uppercase tracking-wide text-foreground-subtle">
+                <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 text-caption text-foreground-subtle">
                   <th className="px-4 py-2.5 font-medium">基金</th>
                   <th className="px-4 py-2.5 font-medium">综合评分</th>
                   <th className="px-4 py-2.5 font-medium">当前信号</th>
@@ -285,7 +279,7 @@ function MonitorMetric({
 }) {
   return (
     <div className={cn("px-4 py-3", bordered && "lg:border-l lg:border-border/70")}>
-      <div className="font-mono text-caption uppercase tracking-wide text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {label}
       </div>
       <div className="numeric mt-1.5 text-lg font-semibold leading-none text-foreground">{value}</div>
@@ -364,9 +358,10 @@ function SignalRow({ row }: { row: MonitorFundResult }) {
 function EmptyState({ ready }: { ready: boolean }) {
   return (
     <EmptyStateView
+      size="compact"
       icon={<ChartLineUp size={20} weight="duotone" />}
       title={ready ? "还没有监控结果" : "正在读取监控状态"}
-      description="在自选列表里启用标的后运行一次监控，这里会列出每只基金的评分、信号与主要风险。"
+      description="在自选列表里启用标的后运行一次监控，这里会列出评分、信号与主要风险。"
     />
   );
 }
@@ -425,7 +420,7 @@ function MonitorSetting({
 }) {
   return (
     <label className="block">
-      <span className="font-mono text-caption uppercase tracking-wide text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {label}
       </span>
       <span className="mt-1 block">{children}</span>

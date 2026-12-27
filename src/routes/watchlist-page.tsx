@@ -26,6 +26,7 @@ import type { WatchlistEntry } from "@/watchlist/repository";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
 
@@ -35,7 +36,7 @@ const signalMeta: Record<
 > = {
   buy_watch: {
     label: "买入观察",
-    className: "border-accent-emerald/35 text-accent-emerald",
+    className: "border-market-up/35 bg-market-up-tint text-market-up-strong",
   },
   hold: {
     label: "继续观察",
@@ -43,7 +44,7 @@ const signalMeta: Record<
   },
   avoid: {
     label: "暂不交易",
-    className: "border-accent-rose/35 text-accent-rose",
+    className: "border-market-down/35 bg-market-down-tint text-market-down-strong",
   },
 };
 
@@ -195,23 +196,16 @@ export function WatchlistPage() {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            WATCHLIST / SIGNAL MONITOR
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">监控中心</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              管理观察范围并校准每个标的的研究上下文
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-caption text-foreground-subtle">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent-emerald" />
-          {activeCount} ACTIVE / {watchlist.entries.length} TOTAL
-        </div>
-      </header>
+      <PageHeader
+        title="监控中心"
+        description="管理观察范围并校准每个标的的研究上下文"
+        meta={
+          <span className="flex items-center gap-1.5 text-caption text-foreground-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent-emerald" />
+            {activeCount} 已启用 / 共 {watchlist.entries.length}
+          </span>
+        }
+      />
 
       {(watchlist.error || actionError) && (
         <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
@@ -492,8 +486,8 @@ function WatchlistRow({
           {recommendation && (
             <div
               className={cn(
-                "mt-0.5 flex items-center justify-end font-mono text-caption",
-                positive ? "text-accent-emerald" : "text-accent-rose",
+                "numeric mt-0.5 flex items-center justify-end text-caption",
+                positive ? "text-market-up-strong" : "text-market-down-strong",
               )}
             >
               {positive ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
@@ -658,8 +652,7 @@ function MonitorInspector({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <div className="eyebrow">已选监控</div>
-          <h2 className="mt-1 truncate text-sm font-semibold">{instrument.name}</h2>
+          <h2 className="truncate text-sm font-semibold">{instrument.name}</h2>
           <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
             {instrument.symbol} · {instrument.exchange}
           </div>

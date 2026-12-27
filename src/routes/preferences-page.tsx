@@ -39,6 +39,7 @@ import {
   paddingToStyle,
   type PagePadding,
 } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   checkAllSources,
   getSourceStatus,
@@ -240,17 +241,10 @@ export function PreferencesPage() {
       className={cn(PAGE_CONTAINER_CLASS, "gap-5 overflow-y-auto max-sm:!px-4 max-sm:!py-4")}
       style={paddingToStyle(contentPadding)}
     >
-      <header className="border-b border-border/70 pb-4">
-        <div className="eyebrow eyebrow-accent">
-          SYSTEM / PREFERENCES
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">偏好设置</h1>
-          <p className="text-caption text-foreground-muted sm:text-xs">
-            调整研究界面的密度、主题与本地显示习惯
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="偏好设置"
+        description="调整研究界面的密度、主题与本地显示习惯"
+      />
 
       {/* 分区 Tab + 设置检索：新增的导航层，控件本身仍在各自设置组内 */}
       <section
@@ -1371,7 +1365,7 @@ function MarketDataSettings({
                   )}
                 />
                 <span className="truncate text-caption font-medium">{check.label}</span>
-                <span className="shrink-0 font-mono text-caption uppercase text-foreground-subtle">
+                <span className="shrink-0 text-caption text-foreground-subtle">
                   {SOURCE_KIND_LABELS[check.kind]}
                 </span>
               </div>
@@ -1690,7 +1684,7 @@ function PaddingPreview({ value }: { value: PagePadding }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border/60 bg-card/30 shadow-diffusion-sm">
       <div className="flex items-center justify-between border-b border-border/60 px-4 py-2.5">
-        <span className="text-caption font-medium uppercase tracking-[0.12em] text-muted-foreground/70">
+        <span className="text-caption font-medium text-foreground-subtle">
           实时预览
         </span>
         <span className="font-mono text-caption text-muted-foreground/60">
@@ -1783,7 +1777,7 @@ function PaddingEditor({
       {/* Divider */}
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border/60" />
-        <span className="font-mono text-caption uppercase tracking-[0.12em] text-muted-foreground/60">
+        <span className="text-caption text-foreground-subtle">
           单独调整
         </span>
         <div className="h-px flex-1 bg-border/60" />

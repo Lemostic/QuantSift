@@ -7,6 +7,7 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,8 +36,8 @@ type SortKey = "change" | "change20d" | "volatility" | "name";
 
 /** regime 标签 → 语义色。上行/下行用涨跌色，震荡用中性。 */
 function regimeTone(label: string): string {
-  if (label === "上行") return "text-accent-rose";
-  if (label === "下行") return "text-accent-emerald";
+  if (label === "上行") return "text-market-up-strong";
+  if (label === "下行") return "text-market-down-strong";
   return "text-foreground-muted";
 }
 
@@ -58,7 +59,7 @@ function heatStyle(pct: number, rank: number, total: number): CSSProperties {
   // rank: 0 = 跌得最多, total-1 = 涨得最多
   const intensity = Math.abs(rank / (total - 1) - 0.5) * 2;
   const alpha = Math.min(0.26, 0.06 + intensity * 0.2);
-  const token = pct >= 0 ? "var(--accent-rose)" : "var(--accent-emerald)";
+  const token = pct >= 0 ? "var(--market-up)" : "var(--market-down)";
   return {
     backgroundColor: `color-mix(in oklab, ${token} ${(alpha * 100).toFixed(1)}%, transparent)`,
   };
@@ -168,28 +169,25 @@ export function IndicesPage() {
         "gap-4 overflow-y-auto px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
-        <div>
-          <div className="eyebrow eyebrow-accent">市场广度 / 指数看板</div>
-          <h1 className="mt-1.5 heading-tight text-title2 font-semibold sm:text-title1">
-            指数看板
-          </h1>
-          <p className="mt-1 text-caption text-foreground-muted sm:text-footnote">
-            {board
-              ? `${board.indices.length} 个指数 · 数据截至 ${board.asOfDate}`
-              : "按涨跌、趋势与波动率比较市场广度"}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => void load()}
-          disabled={loading}
-          className="gap-2 self-start sm:self-auto"
-        >
-          <ArrowClockwise size={15} className={cn(loading && "animate-spin")} />
-          刷新
-        </Button>
-      </header>
+      <PageHeader
+        title="指数看板"
+        description={
+          board
+            ? `${board.indices.length} 个指数 · 数据截至 ${board.asOfDate}`
+            : "按涨跌、趋势与波动率比较市场广度"
+        }
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => void load()}
+            disabled={loading}
+            className="gap-2"
+          >
+            <ArrowClockwise size={15} className={cn(loading && "animate-spin")} />
+            刷新
+          </Button>
+        }
+      />
 
       {error ? (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-rose bg-accent-rose/[0.04] px-3 py-2.5">
@@ -308,9 +306,9 @@ export function IndicesPage() {
               <div className="flex items-center justify-between border-b border-border/70 px-4 py-2.5">
                 <h2 className="text-footnote font-semibold">涨跌热力</h2>
                 <div className="flex items-center gap-1.5 text-caption text-foreground-subtle">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-accent-emerald/20" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-market-down/25" />
                   跌
-                  <span className="ml-1 h-2.5 w-2.5 rounded-sm bg-accent-rose/20" />
+                  <span className="ml-1 h-2.5 w-2.5 rounded-sm bg-market-up/25" />
                   涨
                 </div>
               </div>
@@ -369,8 +367,8 @@ export function IndicesPage() {
                           className={cn(
                             "numeric text-caption",
                             selected.changePct >= 0
-                              ? "text-accent-rose"
-                              : "text-accent-emerald",
+                              ? "text-market-up-strong"
+                              : "text-market-down-strong",
                           )}
                         >
                           {selected.changePct >= 0 ? "+" : ""}
@@ -453,7 +451,7 @@ function BreadthCard({
   const clamped = Math.max(0, Math.min(1, ratio));
   return (
     <div className="bg-material-panel px-4 py-3">
-      <div className="eyebrow">{label}</div>
+      <div className="text-caption text-foreground-muted">{label}</div>
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="numeric text-title2 font-semibold leading-none">{value}</div>
@@ -484,12 +482,12 @@ function StatCell({
 }) {
   return (
     <div className="px-3 py-2.5">
-      <div className="eyebrow">{label}</div>
+      <div className="text-caption text-foreground-subtle">{label}</div>
       <div
         className={cn(
           "numeric mt-1 text-footnote font-semibold",
-          tone === "up" && "text-accent-rose",
-          tone === "down" && "text-accent-emerald",
+          tone === "up" && "text-market-up-strong",
+          tone === "down" && "text-market-down-strong",
         )}
       >
         {value}
@@ -547,7 +545,7 @@ function HeatTile({
         <span
           className={cn(
             "numeric text-caption",
-            entry.changePct >= 0 ? "text-accent-rose" : "text-accent-emerald",
+            entry.changePct >= 0 ? "text-market-up-strong" : "text-market-down-strong",
           )}
         >
           {entry.changePct >= 0 ? "+" : ""}

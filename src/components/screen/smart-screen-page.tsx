@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { useWatchlist } from "@/watchlist/use-watchlist";
 import { useAppStore } from "@/store/app-store";
 import { DEFAULT_SHORTLIST_CAP } from "@/screen/shortlist";
@@ -61,11 +62,11 @@ import type {
 export const SIGNAL_META: Record<AdviceSignal, { label: string; className: string }> = {
   buy: {
     label: "买入",
-    className: "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald",
+    className: "border-market-up/35 bg-market-up-tint text-market-up-strong",
   },
   sell: {
     label: "卖出",
-    className: "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
+    className: "border-market-down/35 bg-market-down-tint text-market-down-strong",
   },
   hold: {
     label: "持有",
@@ -128,7 +129,6 @@ function firstLine(text: string | undefined): string {
 export interface SmartScreenProfile {
   /** 传给 start() 与 listUniverse() 的标的类别。 */
   kind: InstrumentKind;
-  eyebrow: string;
   heading: string;
   tagline: string;
   /** 粗筛边界披露（只读文本 + title 提示）。 */
@@ -261,24 +261,15 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
         "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            {profile.eyebrow}
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">{profile.heading}</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              {profile.tagline}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {running ? (
+      <PageHeader
+        title={profile.heading}
+        description={profile.tagline}
+        actions={
+          running ? (
             <Button
               variant="outline"
               onClick={cancel}
-              className="gap-2 active:scale-[0.98]"
+              className="gap-2"
             >
               <X size={15} />
               取消筛选
@@ -287,7 +278,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
             <Button
               onClick={begin}
               disabled={enabledCount === 0}
-              className="gap-2 active:scale-[0.98]"
+              className="gap-2"
               title={
                 enabledCount === 0
                   ? "尚未启用任何 AI 模型（含密钥），无法发起筛选"
@@ -297,9 +288,9 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               <Play size={14} weight="fill" />
               开始筛选
             </Button>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
       {/* ---- 快照新鲜度头 ---- */}
       <section aria-label="全市场快照新鲜度" className="shrink-0">
@@ -320,15 +311,15 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           </div>
         ) : universe ? (
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-caption text-foreground-subtle">
-              <span>DATA {universe.snapshot.providerId}</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-foreground-subtle">
+              <span>数据源 <span className="font-mono">{universe.snapshot.providerId}</span></span>
               <span>市场日期 {universe.snapshot.tradingDay}</span>
               <span>抓取 {formatDateTime(universe.snapshot.fetchedAt)}</span>
-              <span>ROWS {universe.snapshot.rows.length}</span>
+              <span>快照 {universe.snapshot.rows.length} 条</span>
               <Badge
                 variant="outline"
                 className={cn(
-                  "font-mono text-caption",
+                  "text-caption",
                   universe.freshness.status === "fresh" && "text-accent-emerald",
                   universe.freshness.status === "stale" && "text-accent-amber",
                   universe.freshness.status === "missing" && "text-foreground-subtle",
@@ -364,7 +355,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
         aria-label="筛选控制"
         className="flex shrink-0 flex-col gap-3 border border-border/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
       >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
           <label className="flex items-center gap-2 text-caption text-foreground-muted">
             短名单上限
             <input
@@ -382,20 +373,20 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               className="w-16 border border-border bg-background px-2 py-1 font-mono text-xs text-foreground disabled:opacity-50"
             />
           </label>
-          <span className="font-mono text-caption text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             生效范围 10–50 · 默认 {DEFAULT_SHORTLIST_CAP}
           </span>
-          <span className="font-mono text-caption text-foreground-muted">
+          <span className="text-caption text-foreground-muted">
             预计模型调用 {estimatedCalls} 次（{cap} 标的 × {enabledCount} 模型）
           </span>
           <span
-            className="w-full font-mono text-caption text-foreground-subtle"
+            className="w-full text-caption text-foreground-subtle"
             title={profile.boundaryHint}
           >
             粗筛边界 {profile.boundarySummary}
           </span>
         </div>
-        <div className="flex items-center gap-2 font-mono text-caption text-foreground-subtle">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-caption text-foreground-subtle">
           {running && (
             <span className="text-primary">
               {PHASE_LABEL[state.phase]}
@@ -452,7 +443,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
       ) : (
         <section aria-label="共识结果" className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-caption text-foreground-subtle">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-foreground-subtle">
               <span>
                 会话 {formatDateTime(activeSession.startedAt)}
                 {pinnedId ? "（历史）" : ""}
@@ -461,7 +452,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
               {universe && <span>抓取 {formatDateTime(universe.snapshot.fetchedAt)}</span>}
               <span>短名单 {activeSession.shortlistIds.length}</span>
             </div>
-            <span className="font-mono text-caption text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {verdicts.length} 条共识结论
             </span>
           </div>
@@ -474,7 +465,7 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
             <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border" data-scroll-region="table">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <thead>
-                  <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 font-mono text-caption uppercase tracking-wide text-foreground-subtle">
+                  <tr className="sticky top-0 z-10 border-b border-border bg-muted/40 text-caption text-foreground-subtle">
                     <th scope="col" className="px-3 py-2 font-medium">标的</th>
                     <th scope="col" className="px-3 py-2 font-medium">共识信号</th>
                     <th scope="col" className="px-3 py-2 font-medium">置信度</th>
@@ -510,9 +501,9 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
                 {activeSession.skipped.map((entry) => (
                   <li
                     key={entry.id}
-                    className="font-mono text-caption leading-4 text-foreground-muted"
+                    className="text-caption leading-4 text-foreground-muted"
                   >
-                    {entry.id} · {entry.reason}
+                    <span className="font-mono">{entry.id}</span> · {entry.reason}
                   </li>
                 ))}
               </ul>
@@ -527,8 +518,8 @@ export function SmartScreenPage({ profile }: { profile: SmartScreenProfile }) {
           <div className="flex items-center gap-2">
             <Clock size={13} className="text-primary" />
             <h2 className="text-sm font-semibold">历史会话</h2>
-            <span className="font-mono text-caption text-foreground-subtle">
-              {visibleHistory.length} / {kindHistory.length} SESSIONS
+            <span className="text-caption text-foreground-subtle">
+              {visibleHistory.length} / {kindHistory.length} 个会话
             </span>
           </div>
           <div className="flex border border-border/70">

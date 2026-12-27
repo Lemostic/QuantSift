@@ -65,6 +65,7 @@ import { Sparkline } from "@/components/ui/sparkline";
 import { useSignalTrends } from "@/signals/use-signal-trends";
 import { GlossaryText } from "@/components/glossary/term-tooltip";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
 import {
   ProfessionalMarketChart,
@@ -82,8 +83,8 @@ const signalMeta: Record<
   buy_watch: {
     label: "买入观察",
     className:
-      "border-accent-emerald/35 bg-accent-emerald/[0.07] text-accent-emerald",
-    dotClassName: "bg-accent-emerald",
+      "border-market-up/35 bg-market-up-tint text-market-up-strong",
+    dotClassName: "bg-market-up",
   },
   hold: {
     label: "继续观察",
@@ -94,8 +95,8 @@ const signalMeta: Record<
   avoid: {
     label: "暂不交易",
     className:
-      "border-accent-rose/35 bg-accent-rose/[0.07] text-accent-rose",
-    dotClassName: "bg-accent-rose",
+      "border-market-down/35 bg-market-down-tint text-market-down-strong",
+    dotClassName: "bg-market-down",
   },
 };
 /** 盘中重跑一次「快照 → 合成 bar → 推荐」的间隔：与缓存盘中预算一致（5 分钟）。 */
@@ -734,25 +735,14 @@ function DashboardHeader({
         : dataSource.toUpperCase()
   } · ${servedFromCache ? "缓存" : fellBack ? "回退夹具" : "实时"}`;
   return (
-    <header className="flex flex-col gap-3 border-b border-material-hairline pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 eyebrow eyebrow-accent">
-
-          <span className="flex items-center gap-1.5">
-            <span
-              className={cn(
-                "inline-block h-1.5 w-1.5 rounded-full",
-                fellBack || degraded ? "bg-accent-amber" : "bg-accent-emerald",
-              )}
-            />
-            市场监控
-          </span>
-          <span className="text-foreground-subtle">/</span>
-          <span className="text-foreground-muted">每日研究</span>
-          <span className="text-foreground-subtle">/</span>
+    <PageHeader
+      title="市场研究台"
+      description="排名、因子与买点轨迹同步联动"
+      meta={
+        <div className="flex items-center gap-2">
           <Link
             to="#today-inbox"
-            className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-material-hairline px-2 font-mono text-caption text-foreground-muted transition-standard hover:border-primary/45 hover:text-primary"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background-elevated px-2.5 text-caption text-foreground-muted transition-colors hover:border-border-strong hover:text-primary"
             aria-label={`跳转至今日待办 · ${inboxCount} 项`}
           >
             <span
@@ -763,42 +753,37 @@ function DashboardHeader({
             />
             今日待办 {inboxCount} 项
           </Link>
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-title2 font-semibold tracking-[-0.02em] sm:text-title1">市场研究台</h1>
-          <p className="text-caption text-foreground-muted sm:text-footnote">
-            排名、因子与买点轨迹同步联动
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <div className="font-mono text-caption text-foreground-subtle sm:text-right">
-          <div>{latestRun ? "上次扫描" : "引擎就绪"}</div>
-          <div className="mt-0.5 text-foreground-muted">
-            {latestRun
-              ? new Date(latestRun.startedAt).toLocaleString("zh-CN", {
-                  month: "2-digit",
-                  day: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
-              : sourceLabel}
+          <div className="hidden text-right sm:block">
+            <div className="text-caption leading-4 text-foreground-subtle">
+              {latestRun ? "上次扫描" : "引擎就绪"}
+              {fellBack || degraded ? " · 降级" : ""}
+            </div>
+            <div className="text-caption leading-4 text-foreground-muted">
+              {latestRun
+                ? new Date(latestRun.startedAt).toLocaleString("zh-CN", {
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : sourceLabel}
+            </div>
           </div>
+          <Button
+            variant="outline"
+            onClick={onRefresh}
+            disabled={loading}
+            className="gap-2"
+          >
+            <ArrowClockwise
+              size={16}
+              className={cn(loading && "animate-spin")}
+            />
+            {loading ? "扫描中" : "刷新信号"}
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          onClick={onRefresh}
-          disabled={loading}
-          className="gap-2 active:scale-[0.98]"
-        >
-          <ArrowClockwise
-            size={16}
-            className={cn(loading && "animate-spin")}
-          />
-          {loading ? "扫描中" : "刷新信号"}
-        </Button>
-      </div>
-    </header>
+      }
+    />
   );
 }
 
@@ -834,12 +819,9 @@ function TodayInboxPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="eyebrow eyebrow-accent">
-            今日待办
-          </span>
-          <span className="text-footnote font-medium">今日待办</span>
+          <span className="text-footnote font-semibold text-foreground">今日待办</span>
           {items.length > 0 && (
-            <span className="font-mono text-caption text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {items.length} 项待复核
             </span>
           )}
@@ -916,10 +898,7 @@ function DailyBriefingPanel() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="eyebrow eyebrow-accent">
-            今日简报
-          </span>
-          <span className="text-footnote font-medium">今日简报</span>
+          <span className="text-footnote font-semibold text-foreground">今日简报</span>
         </div>
         <span className="text-caption text-foreground-subtle">
           {latest
@@ -1076,7 +1055,7 @@ function MetricStrip({
             <div className="flex items-center justify-between gap-3">
               <GlossaryText
                 text={item.label}
-                className="eyebrow truncate"
+                className="truncate text-caption text-foreground-muted"
               />
               <Icon
                 size={14}
@@ -1193,8 +1172,8 @@ function ChartWorkspace({
             </div>
             <div
               className={cn(
-                "font-mono text-caption",
-                positive ? "text-accent-emerald" : "text-accent-rose",
+                "numeric text-caption",
+                positive ? "text-market-up-strong" : "text-market-down-strong",
               )}
             >
               {positive ? "+" : ""}
@@ -1259,7 +1238,7 @@ function ChartWorkspace({
               动态买卖点轨迹
             </div>
             <span className="font-mono text-caption text-foreground-subtle">
-              {markers.length + sellMarkers.length} SIGNALS
+              {markers.length + sellMarkers.length} 个信号
             </span>
           </div>
           {markers.length + sellMarkers.length > 0 ? (
@@ -1287,8 +1266,8 @@ function ChartWorkspace({
                       className={cn(
                         "min-w-[210px] flex-1 border-l-2 px-2.5 py-2 text-left transition-standard",
                         isSell
-                          ? "border-accent-rose bg-accent-rose/[0.04] hover:bg-accent-rose/[0.09]"
-                          : "border-accent-emerald bg-accent-emerald/[0.035] hover:bg-accent-emerald/[0.08]",
+                          ? "border-market-down bg-market-down-tint hover:bg-market-down/15"
+                          : "border-market-up bg-market-up-tint hover:bg-market-up/15",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1298,7 +1277,7 @@ function ChartWorkspace({
                         <span
                           className={cn(
                             "text-caption font-medium",
-                            isSell ? "text-accent-rose" : "text-accent-emerald",
+                            isSell ? "text-market-down-strong" : "text-market-up-strong",
                           )}
                         >
                           {isSell ? "卖 · " : "买 · "}
@@ -1425,7 +1404,7 @@ function RecommendationRow({
           <span
             className={cn(
               "inline-flex items-center",
-              positive ? "text-accent-emerald" : "text-accent-rose",
+              positive ? "text-market-up-strong" : "text-market-down-strong",
             )}
           >
             {positive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}

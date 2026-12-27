@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { useGlossary, useGlossarySearch } from "@/glossary/use-glossary";
 import { GLOSSARY_CATEGORIES } from "@/glossary/types";
 import type { GlossaryCategory } from "@/glossary/types";
@@ -54,32 +55,23 @@ export function GlossaryPage() {
         "gap-4 overflow-y-auto px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-4">
-        <div>
-          <div className="eyebrow eyebrow-accent">
-            参考 / 术语手册
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">投资术语手册</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              炒股与基金专有名词速查 · 界面任意虚线下划线词语均可悬停查看
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="font-mono text-caption text-foreground-subtle sm:text-right">
-            <div>{glossary.terms.length} TERMS</div>
-            <div className="mt-0.5 text-foreground-muted">
-              {glossary.updatedAt
-                ? `更新于 ${new Date(glossary.updatedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}`
-                : "内置版本"}
-            </div>
-          </div>
+      <PageHeader
+        title="投资术语手册"
+        description="炒股与基金专有名词速查 · 界面任意虚线下划线词语均可悬停查看"
+        meta={
+          <span className="text-caption text-foreground-subtle">
+            {glossary.terms.length} 条术语
+            {glossary.updatedAt
+              ? ` · 更新于 ${new Date(glossary.updatedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+              : " · 内置版本"}
+          </span>
+        }
+        actions={
           <Button
             variant="outline"
             onClick={() => void handleUpdate()}
             disabled={glossary.updating}
-            className="gap-2 active:scale-[0.98]"
+            className="gap-2"
           >
             <ArrowClockwise
               size={15}
@@ -87,8 +79,8 @@ export function GlossaryPage() {
             />
             {glossary.updating ? "更新中" : "更新手册"}
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       {glossary.error && (
         <div className="flex items-start gap-2.5 border-l-2 border-accent-amber bg-accent-amber/[0.05] px-3 py-2.5">

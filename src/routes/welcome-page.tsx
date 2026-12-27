@@ -25,6 +25,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { useAppStore } from "@/store/app-store";
 import { usePersistHydrated } from "@/store/use-persist-hydrated";
 import {
@@ -161,17 +162,10 @@ export function WelcomePage() {
   return (
     <div data-scroll-region="page" className={cn(PAGE_CONTAINER_CLASS, "overflow-y-auto")}>
       <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:py-12">
-        <header className="border-b border-border/70 pb-4">
-          <div className="eyebrow eyebrow-accent">
-            SYSTEM / GETTING STARTED
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">首次启动引导</h1>
-            <p className="text-caption text-foreground-muted sm:text-xs">
-              五步走完数据源、自选与扫描的初始化，随时可以跳过
-            </p>
-          </div>
-        </header>
+        <PageHeader
+          title="首次启动引导"
+          description="五步走完数据源、自选与扫描的初始化，随时可以跳过"
+        />
 
         <ol
           aria-label="引导步骤"
@@ -554,7 +548,7 @@ function PickSourceStep({
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{meta.label}</span>
                   {recommended === liveId && (
-                    <span className="rounded border border-primary/40 px-1 font-mono text-caption uppercase text-primary">
+                    <span className="rounded border border-primary/40 px-1 text-caption text-primary">
                       推荐
                     </span>
                   )}
@@ -741,7 +735,7 @@ function AddInstrumentsStep() {
 
       <div className="rounded-md border border-border/60">
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-          <span className="text-caption uppercase text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {query.trim() ? "搜索结果" : "精选标的"}
           </span>
           {searching && (
