@@ -4,7 +4,7 @@
 @import "@fontsource-variable/geist-mono/index.css";
 
 /* ============================================================
-   QuantSift design system — v3
+   QuantSift design system — v4
 
    v3 相对 v2 的目标：去掉「2020 年代量化终端模板味」。那次重构解决的是
    **规范**（一套 token、四个材质级、三条动效曲线）；v3 解决的是
@@ -43,147 +43,149 @@
    Light mode — cool off-white, not a flat #ffffff
    ---------------------------------------------------------------- */
 :root {
-  /* Elevation ladder (v3). Five levels, each visibly distinct:
-     lightness steps toward white as the surface rises and the shadow
-     deepens with it. `surface-0` is the page floor, `surface-3` the
-     floating layer. v2 had only four levels and every content panel
-     shared one recipe, so the page read as a grid of equals. */
-  --background:          oklch(0.972 0.005 250);
-  --background-elevated: oklch(0.986 0.004 250);
-  --background-overlay:  oklch(1     0     0);   /* modal / popover */
-  --surface-hero:        oklch(0.985 0.004 250);
+  /* QuantSift design system v4 — Element Plus clarity with a modern
+     data-workbench surface. Three surface levels only:
+     canvas / panel / overlay. Light is the primary experience. */
+  --background:          #f5f7fa;   /* page canvas */
+  --background-elevated: #ffffff;   /* panel surface */
+  --background-overlay:  #ffffff;   /* modal / popover */
+  --surface-hero:        #ffffff;
 
-  /* Panel language. v2 made every panel pure white on a tinted
-     canvas; the eye could not tell one card from another. v3 keeps
-     the canvas tint, gives the panels a barely-warm off-white and
-     lets elevation come from shadow rather than a harder border. */
-  --surface-panel:       oklch(0.9955 0.0025 250);
-  --surface-inset:       oklch(0.958 0.005 250);
-  --hairline-top:        oklch(1     0     0 / 0.92);
+  --surface-panel:       #ffffff;
+  --surface-inset:       #f0f2f5;
+  --hairline-top:        rgba(255, 255, 255, 0.9);
   --panel-shadow:
-    0 1px 1px 0 oklch(0.26 0.02 250 / 0.04),
-    0 6px 16px -10px oklch(0.26 0.02 250 / 0.10);
+    0 1px 2px 0 rgba(15, 23, 42, 0.04),
+    0 4px 12px -8px rgba(15, 23, 42, 0.08);
 
-  /* Elevation level 2 — raised blocks (metric strips, selected rows).
-     One step deeper than a plain panel. */
   --elevated-shadow:
-    0 1px 1px 0 oklch(0.26 0.02 250 / 0.05),
-    0 2px 4px -2px oklch(0.26 0.02 250 / 0.08),
-    0 12px 28px -16px oklch(0.26 0.02 250 / 0.14);
+    0 1px 2px 0 rgba(15, 23, 42, 0.05),
+    0 8px 20px -12px rgba(15, 23, 42, 0.12);
 
-  /* ---- Material ladder (5 levels now) ------------------------ */
+  /* ---- Material ladder (3 levels, aliases kept for old call sites) ---- */
   --material-canvas:        var(--background);
-  --material-sidebar:       oklch(0.985 0.003 250 / 0.82);
-  --material-sidebar-solid: oklch(0.968 0.004 250);
+  --material-sidebar:       #ffffff;
+  --material-sidebar-solid: #ffffff;
   --material-panel:         var(--surface-panel);
   --material-overlay:       var(--background-overlay);
   --material-hairline:      var(--border);
   --overlay-shadow:
-    0 1px 2px 0 oklch(0.26 0.02 250 / 0.07),
-    0 18px 44px -18px oklch(0.26 0.02 250 / 0.24),
-    0 48px 96px -60px oklch(0.26 0.02 250 / 0.30);
+    0 2px 6px 0 rgba(15, 23, 42, 0.06),
+    0 16px 40px -16px rgba(15, 23, 42, 0.18);
 
-  --foreground:          oklch(0.17  0.015 250);
-  --foreground-muted:    oklch(0.42  0.012 250);
-  --foreground-subtle:   oklch(0.53  0.012 250);
+  --foreground:          #1f2329;
+  --foreground-muted:    #4e5969;
+  --foreground-subtle:   #667085;
 
-  --border:        oklch(0.885 0.008 250);
-  --border-strong: oklch(0.775 0.012 250);
+  --border:        #e4e7ed;
+  --border-strong: #c9cdd4;
 
-  /* Single primary — electric blue, slightly deeper so it has body
-     on white. Saturation < 80% per the skill's colour rule. */
-  --primary:           oklch(0.50 0.20 250);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-glow:      oklch(0.50 0.20 250 / 0.32);
+  /* Brand blue is Element Plus' #409EFF visually, but interactive
+     surfaces use a deeper step so white text clears 4.5:1. */
+  --primary:            #1d6fd0;
+  --primary-foreground: #ffffff;
+  --primary-glow:       rgba(64, 158, 255, 0.28);
+  --brand-blue:         #409eff;
 
-  /* Status accents — also single, never used as backgrounds. */
-  --accent-emerald: oklch(0.58 0.18 152);
-  --accent-amber:   oklch(0.65 0.18  75);
-  --accent-rose:    oklch(0.58 0.22  25);
+  /* System status accents: readable on white. */
+  --accent-emerald: #15803d;
+  --accent-amber:   #b45309;
+  --accent-rose:    #dc2626;
 
-  /* Ambient gradient halos for hero / empty states. */
-  --ambient-blue:    oklch(0.50 0.20 250 / 0.07);
-  --ambient-emerald: oklch(0.58 0.18 152 / 0.05);
-  --ambient-amber:   oklch(0.65 0.18  75 / 0.04);
+  /* A-share market direction: red up / green down, shared by chart and
+     UI so "涨" never flips colour between two panels. */
+  --market-up:         #dc2626;
+  --market-up-strong:  #b91c1c;
+  --market-up-tint:    #fef2f2;
+  --market-down:       #15803d;
+  --market-down-strong:#166534;
+  --market-down-tint:  #f0fdf4;
 
-  --muted:            oklch(0.955 0.005 250);
-  --muted-foreground: oklch(0.5  0.012 250);
-  --accent:           oklch(0.945 0.005 250);
-  --accent-foreground: oklch(0.17  0.015 250);
-  --destructive:          oklch(0.55 0.22  25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --input:  oklch(0.90 0.008 250);
-  --ring:   oklch(0.50 0.20 250);
+  /* No ambient gradient halos in v4. */
+  --ambient-blue:    transparent;
+  --ambient-emerald: transparent;
+  --ambient-amber:   transparent;
+
+  --muted:            #f0f2f5;
+  --muted-foreground: #606266;
+  --accent:           #eef4fb;
+  --accent-foreground:#1f2329;
+  --destructive:          #dc2626;
+  --destructive-foreground: #ffffff;
+  --input:  #d9dde5;
+  --ring:   #1d6fd0;
   --radius: 0.5rem;
 
-  /* ---- Focus halo: exactly one definition, used by the
-     baseline `:focus-visible` rule below. ------------------- */
-  --focus-halo: color-mix(in oklab, var(--primary) 55%, transparent);
+  --focus-halo: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 /* ----------------------------------------------------------------
    Dark mode — cool charcoal, never #000, with five depth levels.
    ---------------------------------------------------------------- */
 .dark {
-  --background:          oklch(0.118 0.012 255);
-  --background-elevated: oklch(0.152 0.014 255);
-  --background-overlay:  oklch(0.205 0.016 255);
-  --surface-hero:        oklch(0.138 0.013 255);
+  --background:          #0f1115;
+  --background-elevated: #161a22;
+  --background-overlay:  #1e2430;
+  --surface-hero:        #12161d;
 
-  /* In dark mode "raised" means *lighter*, so the elevation ladder
-     inverts: surface-3 is the brightest, the canvas the darkest. */
-  --surface-panel:       oklch(0.168 0.013 255);
-  --surface-inset:       oklch(0.138 0.011 255);
-  --hairline-top:        oklch(1     0     0 / 0.06);
+  --surface-panel:       #161a22;
+  --surface-inset:       #11151c;
+  --hairline-top:        rgba(255, 255, 255, 0.05);
   --panel-shadow:
-    0 1px 2px 0 oklch(0     0     0 / 0.40),
-    0 12px 32px -24px oklch(0     0     0 / 0.70);
+    0 1px 2px 0 rgba(0, 0, 0, 0.42),
+    0 10px 28px -22px rgba(0, 0, 0, 0.7);
 
   --elevated-shadow:
-    0 1px 2px 0 oklch(0     0     0 / 0.46),
-    0 2px 6px -2px oklch(0     0     0 / 0.42),
-    0 16px 40px -22px oklch(0     0     0 / 0.76);
+    0 1px 2px 0 rgba(0, 0, 0, 0.48),
+    0 14px 34px -22px rgba(0, 0, 0, 0.8);
 
   --material-canvas:        var(--background);
-  --material-sidebar:       oklch(0.138 0.013 255 / 0.82);
-  --material-sidebar-solid: oklch(0.152 0.013 255);
+  --material-sidebar:       #12161d;
+  --material-sidebar-solid: #12161d;
   --material-panel:         var(--surface-panel);
   --material-overlay:       var(--background-overlay);
   --material-hairline:      var(--border);
   --overlay-shadow:
-    0 1px 2px 0 oklch(0 0 0 / 0.5),
-    0 24px 56px -20px oklch(0 0 0 / 0.72),
-    0 56px 112px -64px oklch(0 0 0 / 0.8);
+    0 2px 8px 0 rgba(0, 0, 0, 0.5),
+    0 24px 56px -20px rgba(0, 0, 0, 0.72);
 
-  --foreground:          oklch(0.97  0.005 250);
-  --foreground-muted:    oklch(0.73  0.012 250);
-  --foreground-subtle:   oklch(0.57  0.012 250);
+  --foreground:          #f2f4f7;
+  --foreground-muted:    #b8c0cc;
+  --foreground-subtle:   #8b95a5;
 
-  --border:        oklch(0.268 0.016 255 / 0.88);
-  --border-strong: oklch(0.39 0.022 255);
+  --border:        #2a3140;
+  --border-strong: #3d4658;
 
-  --primary:           oklch(0.72 0.17 240);
-  --primary-foreground: oklch(0.14 0 0);
-  --primary-glow:      oklch(0.72 0.17 240 / 0.35);
+  --primary:            #6bb6ff;
+  --primary-foreground: #08111f;
+  --primary-glow:       rgba(107, 182, 255, 0.28);
+  --brand-blue:         #409eff;
 
-  --accent-emerald: oklch(0.75 0.17 152);
-  --accent-amber:   oklch(0.82 0.16  75);
-  --accent-rose:    oklch(0.72 0.2   25);
+  --accent-emerald: #4ade80;
+  --accent-amber:   #fbbf24;
+  --accent-rose:    #f87171;
 
-  --ambient-blue:    oklch(0.55 0.20 240 / 0.16);
-  --ambient-emerald: oklch(0.55 0.18 152 / 0.12);
-  --ambient-amber:   oklch(0.65 0.18  75 / 0.10);
+  --market-up:         #f87171;
+  --market-up-strong:  #fca5a5;
+  --market-up-tint:    #2a1719;
+  --market-down:       #4ade80;
+  --market-down-strong:#86efac;
+  --market-down-tint:  #0f2318;
 
-  --muted:            oklch(0.22 0.01  250);
-  --muted-foreground: oklch(0.65 0.012 250);
-  --accent:           oklch(0.25 0.014 250);
-  --accent-foreground: oklch(0.97 0.005 250);
-  --destructive:          oklch(0.65 0.22  25);
-  --destructive-foreground: oklch(0.97 0     0);
-  --input:  oklch(0.30 0.014 250);
-  --ring:   oklch(0.72 0.17 240);
+  --ambient-blue:    transparent;
+  --ambient-emerald: transparent;
+  --ambient-amber:   transparent;
 
-  --focus-halo: color-mix(in oklab, var(--primary) 70%, transparent);
+  --muted:            #1c222d;
+  --muted-foreground: #9aa4b2;
+  --accent:           #222a38;
+  --accent-foreground:#f2f4f7;
+  --destructive:          #f87171;
+  --destructive-foreground: #0b1220;
+  --input:  #343d4f;
+  --ring:   #6bb6ff;
+
+  --focus-halo: color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
 @theme inline {
@@ -200,13 +202,13 @@
     "Cascadia Code", "JetBrains Mono", "Fira Code", monospace;
 
   /* ---- Type scale (Apple HIG steps, px-locked) -------------- */
-  --text-caption: 11px;
-  --text-caption--line-height: 15px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
   --text-footnote: 12px;
-  --text-footnote--line-height: 16px;
-  --text-body: 13px;
-  --text-body--line-height: 18px;
-  --text-title3: 17px;
+  --text-footnote--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title3: 16px;
   --text-title3--line-height: 22px;
   --text-title2: 20px;
   --text-title2--line-height: 25px;
@@ -250,6 +252,13 @@
   --color-accent-emerald: var(--accent-emerald);
   --color-accent-amber:   var(--accent-amber);
   --color-accent-rose:    var(--accent-rose);
+  --color-brand-blue:     var(--brand-blue);
+  --color-market-up:      var(--market-up);
+  --color-market-up-strong: var(--market-up-strong);
+  --color-market-up-tint: var(--market-up-tint);
+  --color-market-down:    var(--market-down);
+  --color-market-down-strong: var(--market-down-strong);
+  --color-market-down-tint: var(--market-down-tint);
   --color-ambient-blue:    var(--ambient-blue);
   --color-ambient-emerald: var(--ambient-emerald);
   --color-ambient-amber:   var(--ambient-amber);
@@ -271,8 +280,8 @@
   /* ---- Radii: card 12px, control 6px ----------------------- */
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;  /* 6px  — controls */
-  --radius-lg: 0.75rem;   /* 12px — cards / panels */
-  --radius-xl: 0.875rem;  /* 14px — overlays */
+  --radius-lg: 0.625rem;  /* 10px — cards / panels */
+  --radius-xl: 0.75rem;   /* 12px — overlays */
   --radius-2xl: 1rem;
   --radius-3xl: 1.5rem;
 }
@@ -307,23 +316,13 @@
     background-color: var(--material-canvas);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
     font-feature-settings: "ss01", "cv01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
     text-rendering: optimizeLegibility;
-    /* Canvas material: one quiet wash from above, no wallpaper. */
-    background-image:
-      radial-gradient(
-        900px 420px at 100% -10%,
-        var(--ambient-blue),
-        transparent 68%
-      ),
-      radial-gradient(
-        720px 380px at -12% 108%,
-        var(--ambient-emerald),
-        transparent 66%
-      );
     transition:
       background-color 200ms var(--ease-apple),
       color 200ms var(--ease-apple);
@@ -639,8 +638,6 @@
    (`border-r` / `border-b`) because it sits on different sides. */
 @utility material-sidebar {
   background-color: var(--material-sidebar);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  backdrop-filter: blur(24px) saturate(1.6);
 }
 
 [data-nav-rail] {
@@ -652,9 +649,7 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
   background-color: var(--material-panel);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--panel-shadow);
+  box-shadow: var(--panel-shadow);
 }
 
 /* Level 3 — raised blocks: metric strips, selected rows, hovered
@@ -664,9 +659,7 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
   background-color: var(--material-panel);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--elevated-shadow);
+  box-shadow: var(--elevated-shadow);
 }
 
 /* Level 4 — overlays: modals, menus, popovers, tooltips. */
@@ -674,9 +667,7 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-xl);
   background-color: var(--material-overlay);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--overlay-shadow);
+  box-shadow: var(--overlay-shadow);
 }
 
 /* Same overlay material at the control radius (6px) — tooltips, toasts
@@ -686,9 +677,7 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-md);
   background-color: var(--material-overlay);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--overlay-shadow);
+  box-shadow: var(--overlay-shadow);
 }
 
 /* ---- Aliases of the levels, kept so existing pages do not
@@ -699,9 +688,7 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
   background-color: var(--material-panel);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--panel-shadow);
+  box-shadow: var(--panel-shadow);
 }
 
 /* `panel-flat` == material-panel without the lift, for nested strips. */
@@ -709,15 +696,12 @@
   border: 1px solid var(--material-hairline);
   border-radius: var(--radius-lg);
   background-color: var(--material-panel);
-  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+  box-shadow: none;
 }
 
 /* Sunken field: search inputs, code boxes, timeline wells. */
 @utility surface-inset {
   background-color: var(--surface-inset);
-  box-shadow:
-    inset 0 1px 2px 0 oklch(0.26 0.02 250 / 0.06),
-    inset 0 0 0 1px oklch(0.26 0.02 250 / 0.02);
 }
 .dark .surface-inset,
 .dark [class*="surface-inset"] {
@@ -728,35 +712,23 @@
 
 /* Legacy names, re-pointed at the material ladder. */
 @utility shadow-diffusion {
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    var(--overlay-shadow);
+  box-shadow: var(--overlay-shadow);
 }
 @utility shadow-diffusion-sm {
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    0 4px 12px -4px oklch(0.26 0.02 250 / 0.12);
-}
-.dark .shadow-diffusion-sm,
-.dark [class*="shadow-diffusion-sm"] {
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    0 4px 12px -4px oklch(0 0 0 / 0.45);
+  box-shadow: var(--panel-shadow);
 }
 
 @utility shadow-glow {
-  box-shadow:
-    0 0 0 1px var(--primary-glow),
-    0 0 24px -4px var(--primary-glow);
+  box-shadow: none;
 }
 
 /* Glass edge / metallic border: both are the same 1px bevel of the
    panel material, kept as aliases for the older call sites. */
 @utility glass-edge {
-  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+  box-shadow: none;
 }
 @utility border-metallic {
-  box-shadow: inset 0 1px 0 0 var(--hairline-top);
+  box-shadow: none;
 }
 
 /* ============================================================
@@ -786,9 +758,9 @@
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
   font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--foreground-subtle);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground-muted);
 }
 
 /* Eyebrow in the primary accent — only for the one label that names
@@ -808,15 +780,7 @@
 /* Fading rule: separators that dissolve at both ends instead of
    running edge to edge. Used under page headers and above footers. */
 @utility rule-fade {
-  background-image: linear-gradient(
-    to right,
-    transparent,
-    var(--border-strong),
-    transparent
-  );
-  background-repeat: no-repeat;
-  background-position: bottom;
-  background-size: 100% 1px;
+  background-image: none;
 }
 
 /* ============================================================
@@ -829,54 +793,25 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background-color: var(--material-panel);
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    0 10px 24px -18px oklch(0.26 0.02 250 / 0.55);
-}
-.dark .icon-plate,
-.dark [class*="icon-plate"] {
-  box-shadow:
-    inset 0 1px 0 0 var(--hairline-top),
-    0 12px 28px -18px oklch(0 0 0 / 0.8);
 }
 
 /* Ambient halo: a quiet wash behind empty-state content so the
    panel does not read as a blank rectangle. */
 @utility ambient-halo {
-  background-image: radial-gradient(
-    520px 220px at 50% -10%,
-    color-mix(in oklab, var(--primary) 6%, transparent),
-    transparent 72%
-  );
-}
-.dark .ambient-halo,
-.dark [class*="ambient-halo"] {
-  background-image: radial-gradient(
-    520px 220px at 50% -10%,
-    color-mix(in oklab, var(--primary) 12%, transparent),
-    transparent 74%
-  );
+  background-image: none;
 }
 
 /* Selected navigation item: a directional wash (strong at the edge
    that meets the indicator, fading out) plus one hairline of light,
    so the current page reads as a lit slot rather than a grey block. */
 @utility nav-active {
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--primary) 14%, transparent) 0%,
-    color-mix(in oklab, var(--primary) 3%, transparent) 100%
-  );
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.35);
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  box-shadow: none;
 }
 .dark .nav-active,
 .dark [class*="nav-active"] {
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--primary) 18%, transparent) 0%,
-    color-mix(in oklab, var(--primary) 4%, transparent) 100%
-  );
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.05);
+  background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: none;
 }
 
 /* Hero ambient surface: a multi-stop radial mesh that's heavily
@@ -884,44 +819,13 @@
    "this is a hero, not a regular card" work without a single flat
    colour. */
 @utility surface-hero {
-  background-image:
-    radial-gradient(
-      1200px 600px at 0% 0%,
-      var(--ambient-blue),
-      transparent 60%
-    ),
-    radial-gradient(
-      800px 400px at 100% 100%,
-      var(--ambient-emerald),
-      transparent 50%
-    ),
-    radial-gradient(
-      600px 300px at 50% 50%,
-      var(--ambient-amber),
-      transparent 60%
-    );
+  background-image: none;
 }
 
 /* Subtle dot grid for hero / empty-state backdrop. Masked so the
    pattern fades at the edges instead of looking like wallpaper. */
 @utility surface-grid {
-  background-image:
-    linear-gradient(
-      to right,
-      var(--border) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      var(--border) 1px,
-      transparent 1px
-    );
-  background-size: 32px 32px;
-  mask-image: radial-gradient(
-    ellipse 80% 60% at 50% 0%,
-    black 30%,
-    transparent 80%
-  );
+  background-image: none;
 }
 
 /* Shimmer keyframe for skeleton loaders */
@@ -957,20 +861,6 @@
 }
 @utility float {
   animation: float 4s ease-in-out infinite;
-}
-
-/* Fixed-position film-grain overlay (hardware accelerated, never
-   repaints the scroll layer). Only in dark mode; disabled for
-   reduced transparency so the surface stays flat and opaque. */
-.dark::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  mix-blend-mode: overlay;
 }
 
 /* ============================================================
@@ -1032,9 +922,6 @@
     background-color: var(--material-overlay);
   }
 
-  .dark::before {
-    display: none;
-  }
 }
 
 /* Increased contrast: harden the hairlines and lift secondary text
@@ -1126,16 +1013,16 @@ table {
 
 /* ---- Named type scale (Apple steps) ------------------------- */
 [data-fs-scope] .text-caption {
-  font-size: calc(11px * var(--fs-multiplier));
+  font-size: calc(12px * var(--fs-multiplier));
 }
 [data-fs-scope] .text-footnote {
   font-size: calc(12px * var(--fs-multiplier));
 }
 [data-fs-scope] .text-body {
-  font-size: calc(13px * var(--fs-multiplier));
+  font-size: calc(14px * var(--fs-multiplier));
 }
 [data-fs-scope] .text-title3 {
-  font-size: calc(17px * var(--fs-multiplier));
+  font-size: calc(16px * var(--fs-multiplier));
 }
 [data-fs-scope] .text-title2 {
   font-size: calc(20px * var(--fs-multiplier));

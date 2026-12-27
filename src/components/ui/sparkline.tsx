@@ -36,9 +36,9 @@ export interface SparklineProps {
 function toneColor(tone: "auto" | "up" | "down" | "flat" | "primary"): string {
   switch (tone) {
     case "up":
-      return "var(--accent-rose)";
+      return "var(--market-up)";
     case "down":
-      return "var(--accent-emerald)";
+      return "var(--market-down)";
     case "flat":
       return "var(--foreground-subtle)";
     case "primary":

@@ -4,10 +4,8 @@ import { cn } from "@/lib/utils";
 /**
  * Canonical empty / zero-data state.
  *
- * 空态是这个应用里出现频率最高的一种"页面"：发件箱、监控结果、
- * 筛选结果、404……它们原本各自用一段平铺的居中文字，密度不一。
- * 这里把空态收成一种材质：光晕底 + 拉丝图标牌 + 两行文案 + 可选动作，
- * 让"没有数据"也像一个被设计过的界面状态，而不是一块空白。
+ * v4：去掉环境光晕与图标牌，改用「浅灰圆角图标底 + 两行文案 + 可选动作」，
+ * 让空态更像一个被设计过的界面状态，而不是一块空白。
  */
 export function EmptyState({
   icon,
@@ -30,19 +28,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "ambient-halo relative grid place-items-center overflow-hidden px-6 text-center",
-        // v3: the empty states used to claim 200/280px of a 720px
-        // viewport, which turned "no data yet" into a full-screen
-        // void. The strip below now carries the real content, so the
-        // empty state only needs enough room to breathe.
-        size === "compact" && "py-6",
-        size === "default" && "min-h-[160px] py-8",
+        "grid place-items-center px-6 text-center",
+        size === "compact" && "py-5",
+        size === "default" && "min-h-[150px] py-7",
         size === "tall" && "min-h-[220px] py-10",
         className,
       )}
     >
-      <div className="relative flex flex-col items-center">
-        <span className="icon-plate grid h-10 w-10 place-items-center">
+      <div className="flex flex-col items-center">
+        <span className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-muted">
           <span
             className={cn(
               "grid place-items-center",
@@ -56,15 +50,13 @@ export function EmptyState({
             {icon}
           </span>
         </span>
-        <p className="mt-3.5 text-body font-semibold tracking-[-0.01em] text-foreground">
-          {title}
-        </p>
+        <p className="mt-3 text-body font-semibold text-foreground">{title}</p>
         {description ? (
-          <p className="mt-1.5 max-w-[400px] text-caption leading-5 text-foreground-muted">
+          <p className="mt-1 max-w-[420px] text-footnote leading-[18px] text-foreground-muted">
             {description}
           </p>
         ) : null}
-        {action ? <div className="mt-4 flex items-center gap-2">{action}</div> : null}
+        {action ? <div className="mt-3.5 flex items-center gap-2">{action}</div> : null}
       </div>
     </div>
   );
