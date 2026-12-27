@@ -53,7 +53,7 @@ test("smart stocks runs a screen and shows consensus table with per-model drawer
   await runScreen(page);
 
   // 新鲜度头：数据源 / 市场日期 / 抓取时间
-  await expect(page.getByText(/DATA eastmoney/)).toBeVisible();
+  await expect(page.getByText(/数据源 eastmoney/)).toBeVisible();
   await expect(page.getByText(/市场日期/).first()).toBeVisible();
   await expect(page.getByText(/抓取/).first()).toBeVisible();
 
@@ -109,7 +109,7 @@ test("smart stocks adds a result row to the watchlist and prevents duplicates", 
     .getByRole("navigation", { name: "主导航" })
     .getByRole("link", { name: "我的观察列表" })
     .click();
-  await expect(page.getByText(/5 ACTIVE \/ 5 TOTAL/)).toBeVisible();
+  await expect(page.getByText(/5 已启用 \/ 共 5/)).toBeVisible();
 });
 
 test("smart stocks history supports time dimension tabs", async ({ page }) => {

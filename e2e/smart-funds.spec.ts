@@ -54,7 +54,7 @@ test("smart funds runs a screen with NAV-basis disclosure and per-model drawer",
   await runFundScreen(page);
 
   // 新鲜度头：数据源 / 市场日期 / 抓取时间
-  await expect(page.getByText(/DATA eastmoney/)).toBeVisible();
+  await expect(page.getByText(/数据源 eastmoney/)).toBeVisible();
   await expect(page.getByText(/市场日期/).first()).toBeVisible();
   await expect(page.getByText(/抓取/).first()).toBeVisible();
 
@@ -111,7 +111,7 @@ test("smart funds adds a result to the watchlist keeping kind=fund and prevents 
     .getByRole("navigation", { name: "主导航" })
     .getByRole("link", { name: "我的观察列表" })
     .click();
-  await expect(page.getByText(/5 ACTIVE \/ 5 TOTAL/)).toBeVisible();
+  await expect(page.getByText(/5 已启用 \/ 共 5/)).toBeVisible();
   await expect(page.getByText("4/5", { exact: true })).toBeVisible();
 });
 
