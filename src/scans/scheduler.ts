@@ -1,3 +1,5 @@
+import { isTradingDay } from "@/market-session/phase";
+
 export interface ScanSchedule {
   enabled: boolean;
   time: string;
@@ -12,7 +14,6 @@ export interface DueScan {
 
 interface ZonedParts {
   date: string;
-  weekday: string;
   hour: number;
   minute: number;
 }
@@ -23,7 +24,6 @@ function getZonedParts(now: Date, timezone: string): ZonedParts {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-    weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -33,7 +33,6 @@ function getZonedParts(now: Date, timezone: string): ZonedParts {
   );
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: parts.weekday,
     hour: Number(parts.hour),
     minute: Number(parts.minute),
   };
@@ -49,10 +48,10 @@ export function getDueScan(
   }
 
   const parts = getZonedParts(now, schedule.timezone);
-  if (
-    schedule.weekdaysOnly &&
-    (parts.weekday === "Sat" || parts.weekday === "Sun")
-  ) {
+  // `weekdaysOnly` means "trading days only": weekends *and* verified exchange
+  // holidays are skipped. Dates outside the holiday table degrade to the
+  // weekend-only rule (design §6).
+  if (schedule.weekdaysOnly && !isTradingDay(parts.date)) {
     return null;
   }
 

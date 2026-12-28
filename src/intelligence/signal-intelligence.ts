@@ -4,6 +4,17 @@ import type {
   Recommendation,
   RecommendationSignal,
 } from "@/quant/types";
+import { buildTechnicalScore } from "@/quant/technical-score";
+import type {
+  DimensionScore,
+  TechnicalScore,
+} from "@/quant/technical-score";
+import { buildMultiTimeframeSnapshots } from "@/quant/multi-timeframe";
+import type { TimeframeSnapshot } from "@/quant/multi-timeframe";
+import { runSignalBacktest } from "@/quant/backtest-recommendation";
+import type { SignalBacktestResult } from "@/quant/backtest-recommendation";
+import { buildPositionSizing } from "@/quant/position-sizing";
+import type { PositionSizingPlan } from "@/quant/position-sizing";
 
 export type MarketRegime =
   | "trend_up"
@@ -38,6 +49,28 @@ export interface SignalIntelligence {
   upsideRoomPct: number;
   nextChecks: string[];
   uncertainties: string[];
+  /** 5 维技术评分（确定性，不调 AI）。 */
+  technicalScore: TechnicalScore;
+  /** 多时间框架对齐。 */
+  multiTimeframe: {
+    daily: TimeframeSnapshot;
+    weekly: TimeframeSnapshot;
+    monthly: TimeframeSnapshot;
+    alignment:
+      | "all_up"
+      | "all_down"
+      | "mixed"
+      | "weekly_up_only"
+      | "weekly_down_only";
+  };
+  /** 信号历史回测摘要（仅当 bars 足够时存在）。 */
+  backtest: SignalBacktestResult | null;
+  /** 仓位建议（仅当 bars 足够时存在）。 */
+  positionPlan: PositionSizingPlan | null;
+  /** 5 维中的强项（>= 70）。 */
+  technicalStrengths: DimensionScore[];
+  /** 5 维中的弱项（< 40）。 */
+  technicalWeaknesses: DimensionScore[];
 }
 
 function average(values: number[]): number {
@@ -198,6 +231,19 @@ export function buildSignalIntelligence(
   if (factorConsensus < 60) uncertainties.push("趋势、动量与风险因子分歧较大");
   if (signalStability < 60) uncertainties.push("近期滚动信号切换较频繁");
 
+  // 5 维技术评分：确定性模块，不调 AI
+  const technicalScore = buildTechnicalScore(sorted);
+  // 多时间框架对齐
+  const multiTimeframe = buildMultiTimeframeSnapshots(sorted);
+  // 历史回测与仓位建议（bars 充足时才有意义）
+  const backtest = sorted.length >= 22
+    ? runSignalBacktest(recommendation.instrument.id, sorted)
+    : null;
+  const positionPlan = buildPositionSizing({
+    bars: sorted,
+    currentPrice: recommendation.price,
+  });
+
   return {
     asOfDate: recommendation.asOfDate,
     confidence,
@@ -214,5 +260,11 @@ export function buildSignalIntelligence(
     upsideRoomPct,
     nextChecks,
     uncertainties,
+    technicalScore,
+    multiTimeframe,
+    backtest,
+    positionPlan,
+    technicalStrengths: technicalScore.strengths,
+    technicalWeaknesses: technicalScore.weaknesses,
   };
 }

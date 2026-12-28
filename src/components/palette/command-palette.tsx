@@ -2,15 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BellSimpleRinging,
-  Briefcase,
-  CalendarDots,
-  ChartLineUp,
-  ArrowBendDownLeft,
   Eraser,
-  GearSix,
-  ListChecks,
   MagnifyingGlass,
+  Moon,
+  Sun,
   type Icon,
 } from "@phosphor-icons/react";
 import {
@@ -19,76 +14,39 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { searchNavRoutes, type NavRoute } from "@/nav/nav-registry";
+import { useAppStore } from "@/store/app-store";
 
-interface WorkspaceCommand {
+interface PaletteCommand {
   id: string;
+  kind: "route" | "action";
   name: string;
   description: string;
   keywords: string[];
-  path: string;
   icon: Icon;
+  /** 路由命令：跳转目标；动作命令：执行函数。 */
+  path?: string;
+  run?: () => void;
 }
 
-const COMMANDS: WorkspaceCommand[] = [
-  {
-    id: "research",
-    name: "研究工作台",
-    description: "查看推荐排名、K 线和动态买点",
-    keywords: ["首页", "行情", "k线", "买点", "信号"],
-    path: "/",
-    icon: ChartLineUp,
-  },
-  {
-    id: "watchlist",
-    name: "监控中心",
-    description: "管理观察列表、备注和标签",
-    keywords: ["自选", "股票", "基金", "监控"],
-    path: "/watchlist",
-    icon: ListChecks,
-  },
-  {
-    id: "portfolio",
-    name: "持仓研究",
-    description: "复核成本、盈亏与退出风险",
-    keywords: ["持仓", "成本", "盈亏", "止损", "止盈", "风险"],
-    path: "/portfolio",
-    icon: Briefcase,
-  },
-  {
-    id: "scans",
-    name: "扫描调度",
-    description: "配置工作日扫描并查看运行历史",
-    keywords: ["自动", "定时", "扫描", "任务"],
-    path: "/scans",
-    icon: CalendarDots,
-  },
-  {
-    id: "alerts",
-    name: "提醒中心",
-    description: "配置提醒策略和本地发件箱",
-    keywords: ["短信", "通知", "webhook", "提醒"],
-    path: "/alerts",
-    icon: BellSimpleRinging,
-  },
-  {
-    id: "preferences",
-    name: "偏好设置",
-    description: "调整主题和内容密度",
-    keywords: ["设置", "主题", "边距", "外观"],
-    path: "/modules/preferences",
-    icon: GearSix,
-  },
-];
+function routeCommand(route: NavRoute): PaletteCommand {
+  return {
+    id: `route:${route.path}`,
+    kind: "route",
+    name: route.label,
+    description: route.description,
+    keywords: [route.path, route.shortLabel, ...route.keywords],
+    icon: route.icon,
+    path: route.path,
+  };
+}
 
-function matches(command: WorkspaceCommand, query: string) {
+function matchesAction(command: PaletteCommand, query: string) {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return true;
-  return [
-    command.id,
-    command.name,
-    command.description,
-    ...command.keywords,
-  ].some((value) => value.toLowerCase().includes(normalized));
+  return [command.name, command.description, ...command.keywords].some((value) =>
+    value.toLowerCase().includes(normalized),
+  );
 }
 
 export function CommandPalette() {
@@ -98,9 +56,50 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const recentRoutes = useAppStore((s) => s.recentRoutes);
+  const trackRecentRoute = useAppStore((s) => s.trackRecentRoute);
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const beginnerMode = useAppStore((s) => s.beginnerMode);
+  const setBeginnerMode = useAppStore((s) => s.setBeginnerMode);
+
+  // 动作命令：只放应用里真实存在的操作（真实 store 动作），不虚构功能。
+  // 目前没有「刷新行情」类全局事件，故不提供该命令。
+  const actions = useMemo<PaletteCommand[]>(() => {
+    const dark = theme === "dark";
+    return [
+      {
+        id: "action:toggle-theme",
+        kind: "action",
+        name: dark ? "切换为浅色主题" : "切换为深色主题",
+        description: "在浅色与深色界面之间切换",
+        keywords: ["theme", "dark", "light", "主题", "外观", "深浅"],
+        icon: dark ? Sun : Moon,
+        run: () => setTheme(dark ? "light" : "dark"),
+      },
+      {
+        id: "action:toggle-beginner",
+        kind: "action",
+        name: beginnerMode ? "关闭新手模式" : "开启新手模式",
+        description: "简洁解释模式：只影响说明文案，不改变量化计算",
+        keywords: ["beginner", "新手", "解释", "向导", "简单"],
+        icon: MagnifyingGlass,
+        run: () => setBeginnerMode(!beginnerMode),
+      },
+    ];
+  }, [beginnerMode, setBeginnerMode, setTheme, theme]);
+
+  const routeCommands = useMemo<PaletteCommand[]>(
+    () => searchNavRoutes(query, recentRoutes).map(routeCommand),
+    [query, recentRoutes],
+  );
+  const actionCommands = useMemo(
+    () => actions.filter((action) => matchesAction(action, query)),
+    [actions, query],
+  );
   const results = useMemo(
-    () => COMMANDS.filter((command) => matches(command, query)),
-    [query],
+    () => [...routeCommands, ...actionCommands],
+    [actionCommands, routeCommands],
   );
 
   useEffect(() => {
@@ -142,13 +141,18 @@ export function CommandPalette() {
     const command = results[index];
     if (!command) return;
     setOpen(false);
-    navigate(command.path);
+    if (command.path) {
+      trackRecentRoute(command.path);
+      navigate(command.path);
+      return;
+    }
+    command.run?.();
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
-        className="top-[14vh] max-w-[620px] overflow-hidden rounded-lg p-0"
+        className="max-h-[80vh] max-w-[620px] overflow-hidden rounded-lg p-0"
         hideClose
       >
         <DialogTitle className="sr-only">工作区命令</DialogTitle>
@@ -173,7 +177,8 @@ export function CommandPalette() {
                 commit(active);
               }
             }}
-            placeholder="搜索研究、持仓、扫描或提醒"
+            placeholder="搜索页面或命令"
+            aria-label="搜索页面或命令"
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-foreground-subtle"
             autoComplete="off"
             spellCheck={false}
@@ -188,7 +193,7 @@ export function CommandPalette() {
               <Eraser size={14} />
             </button>
           )}
-          <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
+          <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-caption text-foreground-subtle">
             ESC
           </kbd>
         </div>
@@ -199,7 +204,7 @@ export function CommandPalette() {
               <div>
                 <MagnifyingGlass size={22} className="mx-auto text-foreground-subtle" />
                 <p className="mt-2 text-xs font-medium">没有匹配的工作区</p>
-                <p className="mt-1 text-[10px] text-foreground-muted">
+                <p className="mt-1 text-caption text-foreground-muted">
                   尝试搜索“持仓”“K线”或“提醒”
                 </p>
               </div>
@@ -240,12 +245,12 @@ export function CommandPalette() {
                     </span>
                     <span className="relative min-w-0">
                       <span className="block truncate text-xs font-medium">{command.name}</span>
-                      <span className="mt-0.5 block truncate text-[10px] text-foreground-muted">
+                      <span className="mt-0.5 block truncate text-caption text-foreground-muted">
                         {command.description}
                       </span>
                     </span>
-                    <span className="relative font-mono text-[9px] text-foreground-subtle">
-                      /{command.id}
+                    <span className="relative font-mono text-caption text-foreground-subtle">
+                      {command.path ?? "动作"}
                     </span>
                   </motion.button>
                 );
@@ -254,16 +259,44 @@ export function CommandPalette() {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border bg-muted/25 px-4 py-2 font-mono text-[9px] text-foreground-subtle">
-          <span className="flex items-center gap-3">
-            <span>↑↓ 选择</span>
-            <span className="flex items-center gap-1">
-              <ArrowBendDownLeft size={11} /> 打开
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-border bg-muted/25 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-caption text-foreground-subtle">
+            <ShortcutHint keys={["⌘/Ctrl", "K"]} label="打开" />
+            <ShortcutHint keys={["↑", "↓"]} label="选择" />
+            <ShortcutHint keys={["Enter"]} label="运行" separator={false} />
+            <ShortcutHint keys={["Esc"]} label="关闭" separator={false} />
+          </div>
+          <span className="font-mono text-caption text-foreground-subtle">
+            {routeCommands.length} 个页面 · {actionCommands.length} 个动作
           </span>
-          <span>{results.length} 个工作区</span>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ShortcutHint({
+  keys,
+  label,
+  separator = true,
+}: {
+  keys: string[];
+  label: string;
+  separator?: boolean;
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      {keys.map((key, index) => (
+        <span key={key} className="flex items-center gap-1">
+          {index > 0 && separator && (
+            <span className="text-foreground-subtle/60">+</span>
+          )}
+          <kbd className="rounded border border-border bg-background-elevated px-1 py-0.5">
+            {key}
+          </kbd>
+        </span>
+      ))}
+      <span className="ml-0.5">{label}</span>
+    </span>
   );
 }

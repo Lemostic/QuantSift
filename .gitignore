@@ -1,12 +1,27 @@
 node_modules
+.pnpm-store
 dist
 dist-ssr
 *.local
 .vite-preview*.log
+debug.log
 .vscode/*
-!.vscode/extensions.json
 .idea
 .DS_Store
+# 本仓库不跟踪的点开头目录（按用户要求 untrack）
+.githooks/
+.trellis/
+.vscode/
+# AI 编码工具本地状态目录，不入仓库
+.agents/
+.claude/
+.codex/
+# 本机构建产物与工具缓存，不入仓库
+.claude-flow/
+prepared-media/
+sidecar/
+videos/
+src-tauri/binaries/
 *.suo
 *.ntvs*
 *.njsproj
@@ -14,3 +29,21 @@ dist-ssr
 *.sw?
 target
 gen/schemas
+__pycache__
+*.pyc
+.pytest_cache
+test-results
+playwright-report
+blob-report
+# Rust 编译用的工作区内 TEMP 目录（%TEMP% 不可写时的退路）
+.rust-tmp/
+
+# 密钥与凭据 —— 死命令：永不提交（只允许存在于本机 localStorage）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+secrets*.json
+credentials*

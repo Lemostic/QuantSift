@@ -9,11 +9,12 @@ import {
   NotePencil,
   PauseCircle,
   Plus,
+  Sparkle,
   Tag,
   Trash,
   Warning,
 } from "@phosphor-icons/react";
-import { recordedMarketDataProvider } from "@/data/recorded-provider";
+import { configuredProvider } from "@/data/provider-registry";
 import { loadRecommendations } from "@/data/recommendation-service";
 import type {
   Instrument,
@@ -25,6 +26,7 @@ import type { WatchlistEntry } from "@/watchlist/repository";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PAGE_CONTAINER_CLASS } from "@/lib/spacing";
+import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { MarketChartDialog } from "@/components/market-chart/market-chart-dialog";
 
@@ -34,7 +36,7 @@ const signalMeta: Record<
 > = {
   buy_watch: {
     label: "买入观察",
-    className: "border-accent-emerald/35 text-accent-emerald",
+    className: "border-market-up/35 bg-market-up-tint text-market-up-strong",
   },
   hold: {
     label: "继续观察",
@@ -42,13 +44,15 @@ const signalMeta: Record<
   },
   avoid: {
     label: "暂不交易",
-    className: "border-accent-rose/35 text-accent-rose",
+    className: "border-market-down/35 bg-market-down-tint text-market-down-strong",
   },
 };
 
 export function WatchlistPage() {
   const watchlist = useWatchlist();
   const [catalog, setCatalog] = useState<Instrument[]>([]);
+  const [searchResults, setSearchResults] = useState<Instrument[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [query, setQuery] = useState("");
   const [monitorQuery, setMonitorQuery] = useState("");
@@ -57,8 +61,42 @@ export function WatchlistPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
-    void recordedMarketDataProvider.listInstruments().then(setCatalog);
+    void configuredProvider().listInstruments().then(setCatalog).catch((cause) => {
+      setActionError(cause instanceof Error ? cause.message : String(cause));
+    });
   }, []);
+
+  // 实时全市场搜索（防抖 300ms）：空查询时回退默认目录。
+  useEffect(() => {
+    const keyword = query.trim();
+    if (!keyword) {
+      setSearchResults([]);
+      setSearchLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    const timer = window.setTimeout(() => {
+      const provider = configuredProvider();
+      const task = provider.searchInstruments
+        ? provider.searchInstruments(keyword)
+        : Promise.resolve([]);
+      task
+        .then((results) => {
+          if (!cancelled) setSearchResults(results);
+        })
+        .catch(() => {
+          if (!cancelled) setSearchResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchLoading(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   const entryIds = useMemo(
     () => new Set(watchlist.entries.map((entry) => entry.instrumentId)),
@@ -86,7 +124,7 @@ export function WatchlistPage() {
       return;
     }
     let cancelled = false;
-    void loadRecommendations(recordedMarketDataProvider, [...entryIds])
+    void loadRecommendations(configuredProvider(), [...entryIds])
       .then((next) => {
         if (!cancelled) setRecommendations(next);
       })
@@ -109,16 +147,10 @@ export function WatchlistPage() {
   }, [entryIdsKey, selectedId, watchlist.entries]);
 
   const candidates = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return catalog.filter((instrument) => {
-      if (entryIds.has(instrument.id)) return false;
-      if (!normalized) return true;
-      return (
-        instrument.name.toLowerCase().includes(normalized) ||
-        instrument.symbol.includes(normalized)
-      );
-    });
-  }, [catalog, entryIds, query]);
+    // 有输入时用实时搜索结果，否则展示默认目录。
+    const source = query.trim() ? searchResults : catalog;
+    return source.filter((instrument) => !entryIds.has(instrument.id));
+  }, [catalog, searchResults, entryIds, query]);
 
   const visibleEntries = useMemo(() => {
     const normalized = monitorQuery.trim().toLowerCase();
@@ -161,47 +193,40 @@ export function WatchlistPage() {
     <div
       className={cn(
         PAGE_CONTAINER_CLASS,
-        "h-auto min-h-full gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
+        "gap-4 px-4 py-4 sm:px-5 lg:px-7 lg:py-5",
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="font-mono text-[9px] font-semibold text-primary">
-            WATCHLIST / SIGNAL MONITOR
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold sm:text-2xl">监控中心</h1>
-            <p className="text-[11px] text-foreground-muted sm:text-xs">
-              管理观察范围并校准每个标的的研究上下文
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-[9px] text-foreground-subtle">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent-emerald" />
-          {activeCount} ACTIVE / {watchlist.entries.length} TOTAL
-        </div>
-      </header>
+      <PageHeader
+        title="监控中心"
+        description="管理观察范围并校准每个标的的研究上下文"
+        meta={
+          <span className="flex items-center gap-1.5 text-caption text-foreground-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent-emerald" />
+            {activeCount} 已启用 / 共 {watchlist.entries.length}
+          </span>
+        }
+      />
 
       {(watchlist.error || actionError) && (
-        <div className="flex items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
+        <div className="flex shrink-0 items-center gap-2 border-l-2 border-accent-rose bg-accent-rose/[0.05] px-4 py-3 text-xs text-accent-rose">
           <Warning size={16} weight="fill" />
           {watchlist.error ?? actionError}
         </div>
       )}
 
-      <section className="grid grid-cols-2 border-y border-border bg-background-elevated/30 lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
+      <section className="grid shrink-0 grid-cols-2 surface-inset lg:grid-cols-[0.8fr_0.8fr_0.8fr_1.4fr]">
         <Metric label="已启用" value={String(activeCount)} detail="参与每日扫描" />
         <Metric label="买入观察" value={String(buyWatchCount)} detail="等待人工复核" bordered />
         <Metric label="基金占比" value={`${fundCount}/${watchlist.entries.length}`} detail="股票与公募基金" bordered topOnMobile />
         <Metric label="数据模式" value="本地优先" detail="备注、标签与策略均保存在当前设备" bordered topOnMobile />
       </section>
 
-      <section className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.55fr)]">
-        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm">
-          <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.55fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden panel">
+          <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
             <div>
               <h2 className="text-sm font-semibold">监控队列</h2>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
+              <p className="mt-0.5 text-caption text-foreground-muted">
                 实时报价位、涨跌、评分与扫描状态
               </p>
             </div>
@@ -214,73 +239,75 @@ export function WatchlistPage() {
                 value={monitorQuery}
                 onChange={(event) => setMonitorQuery(event.target.value)}
                 placeholder="筛选名称、代码或标签"
-                className="h-8 w-full border border-input bg-background pl-8 pr-3 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-8 w-full border border-input bg-background pl-8 pr-3 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
           </div>
 
-          <div className="hidden grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-[8px] text-foreground-subtle lg:grid">
-            <span>ASSET</span>
-            <span className="text-right">PRICE</span>
-            <span>SIGNAL</span>
-            <span className="text-right">SCORE</span>
-            <span className="text-center">SCAN</span>
-            <span className="text-right">ACTIONS</span>
+          <div className="hidden shrink-0 grid-cols-[minmax(190px,1.5fr)_96px_90px_58px_74px_106px] gap-3 border-b border-border bg-muted/35 px-4 py-2 font-mono text-caption text-foreground-subtle lg:grid">
+            <span>标的</span>
+            <span className="text-right">价格</span>
+            <span>信号</span>
+            <span className="text-right">评分</span>
+            <span className="text-center">扫描</span>
+            <span className="text-right">操作</span>
           </div>
 
-          {!watchlist.ready ? (
-            <div className="space-y-px bg-border" aria-label="正在加载观察列表">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <div key={index} className="h-20 bg-muted/60 shimmer" />
-              ))}
-            </div>
-          ) : visibleEntries.length === 0 ? (
-            <div className="grid min-h-64 place-items-center p-6 text-center">
-              <div>
-                <MagnifyingGlass size={24} className="mx-auto text-foreground-subtle" />
-                <h3 className="mt-3 text-sm font-semibold">
-                  {watchlist.entries.length === 0 ? "还没有监控标的" : "没有匹配结果"}
-                </h3>
-                <p className="mt-1.5 text-xs text-foreground-muted">
-                  {watchlist.entries.length === 0
-                    ? "从右侧资产目录添加股票或基金。"
-                    : "换一个名称、代码或标签继续筛选。"}
-                </p>
+          <div className="min-h-0 flex-1 overflow-auto" data-scroll-region="list">
+            {!watchlist.ready ? (
+              <div className="space-y-px bg-border" aria-label="正在加载观察列表">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-20 bg-muted/60 shimmer" />
+                ))}
               </div>
-            </div>
-          ) : (
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.045 } } }}
-              className="divide-y divide-border/70"
-            >
-              {visibleEntries.map((entry) => {
-                const instrument = instrumentsById.get(entry.instrumentId);
-                if (!instrument) return null;
-                return (
-                  <WatchlistRow
-                    key={entry.instrumentId}
-                    entry={entry}
-                    instrument={instrument}
-                    recommendation={recommendationsById.get(entry.instrumentId)}
-                    selected={entry.instrumentId === selectedId}
-                    onSelect={() => setSelectedId(entry.instrumentId)}
-                    onUpdate={(value) =>
-                      runAction(() => watchlist.update(entry.instrumentId, value))
-                    }
-                    onRemove={() =>
-                      runAction(() => watchlist.remove(entry.instrumentId))
-                    }
-                    onShowChart={() => setChartInstrument(instrument)}
-                  />
-                );
-              })}
-            </motion.div>
-          )}
+            ) : visibleEntries.length === 0 ? (
+              <div className="grid min-h-64 place-items-center p-6 text-center">
+                <div>
+                  <MagnifyingGlass size={24} className="mx-auto text-foreground-subtle" />
+                  <h3 className="mt-3 text-sm font-semibold">
+                    {watchlist.entries.length === 0 ? "还没有监控标的" : "没有匹配结果"}
+                  </h3>
+                  <p className="mt-1.5 text-xs text-foreground-muted">
+                    {watchlist.entries.length === 0
+                      ? "从右侧资产目录添加股票或基金。"
+                      : "换一个名称、代码或标签继续筛选。"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.045 } } }}
+                className="divide-y divide-border/70"
+              >
+                {visibleEntries.map((entry) => {
+                  const instrument = instrumentsById.get(entry.instrumentId);
+                  if (!instrument) return null;
+                  return (
+                    <WatchlistRow
+                      key={entry.instrumentId}
+                      entry={entry}
+                      instrument={instrument}
+                      recommendation={recommendationsById.get(entry.instrumentId)}
+                      selected={entry.instrumentId === selectedId}
+                      onSelect={() => setSelectedId(entry.instrumentId)}
+                      onUpdate={(value) =>
+                        runAction(() => watchlist.update(entry.instrumentId, value))
+                      }
+                      onRemove={() =>
+                        runAction(() => watchlist.remove(entry.instrumentId))
+                      }
+                      onShowChart={() => setChartInstrument(instrument)}
+                    />
+                  );
+                })}
+              </motion.div>
+            )}
+          </div>
         </div>
 
-        <aside className="min-w-0 space-y-4 self-start">
+        <aside className="max-h-full min-h-0 min-w-0 space-y-4 self-start overflow-auto">
           {selectedEntry && selectedInstrument ? (
             <MonitorInspector
               entry={selectedEntry}
@@ -297,7 +324,7 @@ export function WatchlistPage() {
             </div>
           )}
 
-          <div className="overflow-hidden rounded-lg border border-border bg-background-elevated/50">
+          <div className="overflow-hidden panel">
             <div className="border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold">资产目录</h2>
               <div className="relative mt-2.5">
@@ -308,15 +335,21 @@ export function WatchlistPage() {
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="输入代码或名称"
-                  className="h-8 w-full border border-input bg-background pl-8 pr-3 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  placeholder="搜索全市场：代码或名称"
+                  className="h-8 w-full border border-input bg-background pl-8 pr-3 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
             </div>
             <div className="max-h-56 divide-y divide-border/70 overflow-y-auto">
-              {candidates.length === 0 ? (
-                <div className="px-4 py-7 text-center text-[11px] text-foreground-muted">
-                  没有可添加的匹配标的
+              {searchLoading ? (
+                <div className="px-4 py-7 text-center text-caption text-foreground-muted">
+                  正在搜索全市场…
+                </div>
+              ) : candidates.length === 0 ? (
+                <div className="px-4 py-7 text-center text-caption text-foreground-muted">
+                  {query.trim()
+                    ? "没有找到匹配的标的，试试输入代码（如 600519）或名称"
+                    : "输入代码或名称搜索全市场（A 股 / ETF / 场外基金）"}
                 </div>
               ) : (
                 candidates.map((instrument) => (
@@ -326,7 +359,7 @@ export function WatchlistPage() {
                   >
                     <div className="min-w-0">
                       <div className="truncate text-xs font-medium">{instrument.name}</div>
-                      <div className="mt-0.5 font-mono text-[9px] text-foreground-subtle">
+                      <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
                         {instrument.symbol} · {instrument.kind === "fund" ? "基金" : "A 股"}
                       </div>
                     </div>
@@ -378,9 +411,9 @@ function Metric({
         topOnMobile && "border-t border-border lg:border-t-0",
       )}
     >
-      <div className="text-[9px] text-foreground-muted sm:text-[10px]">{label}</div>
-      <div className="mt-1 truncate font-mono text-lg font-semibold sm:text-xl">{value}</div>
-      <div className="mt-0.5 truncate text-[8px] text-foreground-subtle sm:text-[9px]">{detail}</div>
+      <div className="text-caption text-foreground-muted">{label}</div>
+      <div className="numeric mt-1.5 truncate text-lg font-semibold leading-none sm:text-xl">{value}</div>
+      <div className="mt-0.5 truncate text-caption text-foreground-subtle">{detail}</div>
     </div>
   );
 }
@@ -400,7 +433,7 @@ function WatchlistRow({
   recommendation?: Recommendation;
   selected: boolean;
   onSelect: () => void;
-  onUpdate: (value: { enabled?: boolean }) => void;
+  onUpdate: (value: { enabled?: boolean; autoAnalyze?: boolean }) => void;
   onRemove: () => void;
   onShowChart: () => void;
 }) {
@@ -429,11 +462,11 @@ function WatchlistRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate text-xs font-semibold sm:text-sm">{instrument.name}</span>
-          <Badge variant="outline" className="h-5 px-1.5 text-[8px]">
+          <Badge variant="outline" className="h-5 px-1.5 text-caption">
             {instrument.kind === "fund" ? "基金" : "A 股"}
           </Badge>
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[9px] text-foreground-subtle">
+        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-caption text-foreground-subtle">
           <span>{instrument.symbol}</span>
           <span>{instrument.exchange}</span>
           {entry.tags.slice(0, 2).map((tag) => (
@@ -443,7 +476,7 @@ function WatchlistRow({
       </div>
 
       <div className="flex items-end justify-between lg:block lg:text-right">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">最新价</span>
+        <span className="text-caption text-foreground-subtle lg:hidden">最新价</span>
         <div>
           <div className="font-mono text-xs font-medium">
             {recommendation
@@ -453,8 +486,8 @@ function WatchlistRow({
           {recommendation && (
             <div
               className={cn(
-                "mt-0.5 flex items-center justify-end font-mono text-[9px]",
-                positive ? "text-accent-emerald" : "text-accent-rose",
+                "numeric mt-0.5 flex items-center justify-end text-caption",
+                positive ? "text-market-up-strong" : "text-market-down-strong",
               )}
             >
               {positive ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
@@ -465,13 +498,13 @@ function WatchlistRow({
       </div>
 
       <div className="flex items-center justify-between lg:block">
-        <span className="text-[9px] text-foreground-subtle lg:hidden">研究信号</span>
+        <span className="text-caption text-foreground-subtle lg:hidden">研究信号</span>
         {meta ? (
-          <Badge variant="outline" className={cn("text-[8px]", meta.className)}>
+          <Badge variant="outline" className={cn("text-caption", meta.className)}>
             {meta.label}
           </Badge>
         ) : (
-          <span className="font-mono text-[9px] text-foreground-subtle">计算中</span>
+          <span className="font-mono text-caption text-foreground-subtle">计算中</span>
         )}
       </div>
 
@@ -494,10 +527,17 @@ function WatchlistRow({
             label={entry.enabled ? "暂停扫描" : "恢复扫描"}
             onClick={() => onUpdate({ enabled: !entry.enabled })}
           />
-          <span className="text-[9px] text-foreground-muted">
+          <span className="text-caption text-foreground-muted">
             {entry.enabled ? "扫描已启用" : "扫描已暂停"}
           </span>
         </div>
+        <IconAction
+          label={entry.autoAnalyze ? "已参与智能分析，点击取消" : "参与智能分析（定时 AI 推荐）"}
+          onClick={() => onUpdate({ autoAnalyze: !entry.autoAnalyze })}
+          active={entry.autoAnalyze}
+        >
+          <Sparkle size={15} />
+        </IconAction>
         <IconAction label={`查看 ${instrument.name} K 线`} onClick={onShowChart}>
           <ChartLineUp size={15} />
         </IconAction>
@@ -538,10 +578,10 @@ function MonitorToggle({
     >
       <motion.span
         layout
-        animate={{ x: enabled ? 17 : 2 }}
+        animate={{ x: enabled ? 16 : 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 24 }}
         className={cn(
-          "absolute top-0.5 h-3.5 w-3.5 rounded-full",
+          "absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full",
           enabled ? "bg-primary" : "bg-foreground-subtle",
         )}
       />
@@ -552,18 +592,21 @@ function MonitorToggle({
 function IconAction({
   label,
   onClick,
-  danger,
+  danger = false,
+  active = false,
   children,
 }: {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  active?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       onClick={(event) => {
         event.stopPropagation();
@@ -572,6 +615,7 @@ function IconAction({
       className={cn(
         "grid h-8 w-8 place-items-center text-foreground-subtle transition-colors hover:bg-accent hover:text-foreground active:scale-[0.96]",
         danger && "hover:text-accent-rose",
+        active && "text-primary",
       )}
     >
       {children}
@@ -604,13 +648,12 @@ function MonitorInspector({
       initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: "spring", stiffness: 120, damping: 20 }}
-      className="overflow-hidden rounded-lg border border-border bg-background-elevated/50 shadow-diffusion-sm"
+      className="overflow-hidden panel"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <div className="font-mono text-[9px] text-primary">SELECTED MONITOR</div>
-          <h2 className="mt-1 truncate text-sm font-semibold">{instrument.name}</h2>
-          <div className="mt-0.5 font-mono text-[9px] text-foreground-subtle">
+          <h2 className="truncate text-sm font-semibold">{instrument.name}</h2>
+          <div className="mt-0.5 font-mono text-caption text-foreground-subtle">
             {instrument.symbol} · {instrument.exchange}
           </div>
         </div>
@@ -631,11 +674,11 @@ function MonitorInspector({
           <div>
             <Badge
               variant="outline"
-              className={cn("text-[8px]", signalMeta[recommendation.signal].className)}
+              className={cn("text-caption", signalMeta[recommendation.signal].className)}
             >
               {signalMeta[recommendation.signal].label}
             </Badge>
-            <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-foreground-muted">
+            <p className="mt-2 line-clamp-2 text-caption leading-4 text-foreground-muted">
               {recommendation.reasons[0]}
             </p>
           </div>
@@ -643,14 +686,14 @@ function MonitorInspector({
             <div className="font-mono text-2xl font-semibold text-primary">
               {recommendation.score}
             </div>
-            <div className="text-[8px] text-foreground-subtle">综合评分</div>
+            <div className="text-caption text-foreground-subtle">综合评分</div>
           </div>
         </div>
       )}
 
       <div className="space-y-3 px-4 py-4">
         <label className="block">
-          <span className="flex items-center gap-2 text-[10px] font-medium">
+          <span className="flex items-center gap-2 text-caption font-medium">
             <NotePencil size={13} className="text-primary" />
             观察备注
           </span>
@@ -660,11 +703,11 @@ function MonitorInspector({
             onBlur={() => note !== entry.note && onUpdate({ note })}
             placeholder="记录关注逻辑、等待条件或风险边界"
             rows={3}
-            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-[11px] leading-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="mt-1.5 w-full resize-none border border-input bg-background px-2.5 py-2 text-caption leading-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </label>
         <label className="block">
-          <span className="flex items-center gap-2 text-[10px] font-medium">
+          <span className="flex items-center gap-2 text-caption font-medium">
             <Tag size={13} className="text-primary" />
             研究标签
           </span>
@@ -676,10 +719,10 @@ function MonitorInspector({
               if (next.join(",") !== entry.tags.join(",")) onUpdate({ tags: next });
             }}
             placeholder="重点监控，AI主题"
-            className="mt-1.5 h-8 w-full border border-input bg-background px-2.5 text-[11px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="mt-1.5 h-8 w-full border border-input bg-background px-2.5 text-caption outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </label>
-        <div className="flex items-center gap-2 border-t border-border/70 pt-3 text-[9px] text-foreground-subtle">
+        <div className="flex items-center gap-2 border-t border-border/70 pt-3 text-caption text-foreground-subtle">
           {entry.enabled ? (
             <CheckCircle size={13} weight="fill" className="text-accent-emerald" />
           ) : (

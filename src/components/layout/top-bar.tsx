@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Command, Info, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLocation } from "react-router-dom";
 import {
@@ -6,6 +5,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { navTitleFor } from "@/nav/nav-registry";
 
 interface TopBarProps {
   appInfo: {
@@ -17,71 +17,60 @@ interface TopBarProps {
   error: string | null;
 }
 
-const PAGE_TITLE: Record<string, { section: string; title: string }> = {
-  "/": { section: "QUANTSIFT", title: "研究工作台" },
-  "/watchlist": { section: "MONITOR", title: "观察列表" },
-  "/portfolio": { section: "PORTFOLIO", title: "持仓研究" },
-  "/scans": { section: "AUTOMATION", title: "扫描调度" },
-  "/alerts": { section: "DELIVERY", title: "提醒中心" },
-  "/modules/preferences": { section: "SYSTEM", title: "偏好设置" },
-};
-
+/**
+ * 顶栏 —— 扁平 chrome 层（60px）：单行面包屑（分区 / 页面）+ 全局动作。
+ *
+ * 视觉规则（v4）：
+ * - 纯色面板 + 1px 边框，不做半透明 / 毛玻璃 / 环境光晕；
+ * - 页面标题已由 PageHeader 承担，顶栏只保留 14px 定位面包屑，避免双层标题；
+ * - 所有控件命中区 ≥ 32px（36px 搜索框 / 32px 状态胶囊 / 32px 关于按钮）。
+ */
 export function TopBar({ appInfo, error }: TopBarProps) {
   const location = useLocation();
-  const current = PAGE_TITLE[location.pathname] ?? {
-    section: "QUANTSIFT",
-    title: "研究工具",
-  };
+  // 分区与标题来自导航注册表（单一真源），未知路径回落到「研究工具」。
+  const current = navTitleFor(location.pathname);
   const online = !error && appInfo != null;
+  const showSection = Boolean(current.section) && current.section !== current.title;
 
   return (
-    <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-xl sm:px-6">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, x: -8 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ type: "spring", stiffness: 130, damping: 20 }}
-        className="min-w-0"
-      >
-        <div className="font-mono text-[9px] font-semibold text-primary">
-          {current.section} / 01
-        </div>
-        <div className="mt-1 truncate text-sm font-semibold text-foreground">
-          {current.title}
-        </div>
-      </motion.div>
+    <header
+      data-fs-area="topbar"
+      className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-border bg-background-elevated px-4 sm:px-7"
+    >
+      <div className="flex min-w-0 items-center gap-1.5 text-footnote">
+        {showSection && (
+          <>
+            <span className="truncate text-foreground-subtle">{current.section}</span>
+            <span aria-hidden className="text-foreground-subtle/70">
+              /
+            </span>
+          </>
+        )}
+        <span className="truncate font-medium text-foreground">{current.title}</span>
+      </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={() =>
             window.dispatchEvent(new Event("quantsift:open-command-palette"))
           }
-          className="hidden h-9 items-center gap-2 rounded-md border border-border bg-background-elevated/60 px-3 text-xs text-foreground-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.98] sm:flex"
+          className="hidden h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-footnote text-foreground-muted transition-colors hover:border-border-strong hover:text-foreground sm:flex"
         >
-          <MagnifyingGlass size={15} />
-          <span>搜索功能</span>
-          <kbd className="ml-3 flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[9px] text-foreground-subtle">
-            <Command size={10} /> K
+          <MagnifyingGlass size={14} />
+          <span>搜索或跳转</span>
+          <kbd className="ml-2 flex items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-caption leading-none text-foreground-subtle">
+            <Command size={11} /> K
           </kbd>
         </button>
 
-        <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-background-elevated/60 px-2.5 sm:px-3">
-          <span className="relative flex h-2 w-2">
-            {online && (
-              <motion.span
-                className="absolute inset-0 rounded-full bg-accent-emerald/50"
-                animate={{ scale: [1, 1.9, 1], opacity: [0.6, 0, 0.6] }}
-                transition={{ duration: 2.8, repeat: Infinity }}
-              />
-            )}
-            <span
-              className={`relative h-2 w-2 rounded-full ${
-                online ? "bg-accent-emerald" : "bg-accent-rose"
-              }`}
-            />
-          </span>
-          <span className="hidden font-mono text-[10px] text-foreground-muted sm:inline">
+        <div className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5">
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              online ? "bg-accent-emerald" : "bg-accent-rose"
+            }`}
+          />
+          <span className="hidden text-caption text-foreground-muted sm:inline">
             {online ? "本地引擎在线" : "后端离线"}
           </span>
         </div>
@@ -91,9 +80,9 @@ export function TopBar({ appInfo, error }: TopBarProps) {
             <button
               type="button"
               aria-label="关于 QuantSift"
-              className="grid h-9 w-9 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-accent hover:text-foreground active:scale-[0.96]"
+              className="grid h-8 w-8 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Info size={17} />
+              <Info size={16} />
             </button>
           </TooltipTrigger>
           <TooltipContent>

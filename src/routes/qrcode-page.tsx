@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { Check, Copy, Download, Sparkles, Wand2 } from "lucide-react";
+import { Check, Copy, Download, MagicWand, Sparkle } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -70,12 +70,13 @@ export function QRCodePage() {
 
   return (
     <div
-      className={cn(PAGE_CONTAINER_CLASS, "gap-8")}
+      data-scroll-region="page"
+      className={cn(PAGE_CONTAINER_CLASS, "gap-8 overflow-y-auto")}
       style={paddingToStyle(contentPadding)}
     >
       <ModuleHeader moduleId="qrcode" />
 
-      <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-2 xl:gap-6">
+      <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-2 xl:gap-6">
         {/* ── Left: input card ─────────────────────────────────────── */}
         <Card>
           <CardHeader>
@@ -92,7 +93,7 @@ export function QRCodePage() {
               <textarea
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                className="flex min-h-32 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-32 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm"
                 placeholder="https://velora.dev 或任意文本"
               />
             </div>
@@ -117,10 +118,10 @@ export function QRCodePage() {
                       )}
                       aria-pressed={active}
                     >
-                      <span className="font-mono text-[13px] tracking-tight">
+                      <span className="font-mono text-body tracking-tight">
                         {opt.label}
                       </span>
-                      <span className="font-mono text-[10px] opacity-70">
+                      <span className="font-mono text-caption opacity-70">
                         {opt.pct}
                       </span>
                     </button>
@@ -134,7 +135,7 @@ export function QRCodePage() {
               disabled={loading}
               className="w-full"
             >
-              <Wand2 className="h-4 w-4" />
+              <MagicWand size={16} />
               {loading ? "生成中…" : "生成二维码"}
             </Button>
 
@@ -177,7 +178,7 @@ export function QRCodePage() {
             ) : (
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
                 <span className="grid h-12 w-12 place-items-center rounded-full border border-dashed border-border/80">
-                  <Sparkles className="h-5 w-5 opacity-60" />
+                  <Sparkle size={20} className="opacity-60" />
                 </span>
                 <span className="text-sm">等待生成…</span>
               </div>
@@ -224,21 +225,21 @@ function PreviewActions({ dataUrl, path, text }: { dataUrl: string; path: string
       <button
         type="button"
         onClick={copy}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] text-foreground-muted transition-colors hover:border-primary/30 hover:text-foreground"
+        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-caption text-foreground-muted transition-colors hover:border-primary/30 hover:text-foreground"
       >
         {copied ? (
-          <Check className="h-3 w-3 text-accent-emerald" strokeWidth={2.25} />
+          <Check size={14} weight="bold" className="text-accent-emerald" />
         ) : (
-          <Copy className="h-3 w-3" strokeWidth={1.75} />
+          <Copy size={14} />
         )}
         复制文本
       </button>
       <button
         type="button"
         onClick={download}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] text-foreground-muted transition-colors hover:border-primary/30 hover:text-foreground"
+        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-caption text-foreground-muted transition-colors hover:border-primary/30 hover:text-foreground"
       >
-        <Download className="h-3 w-3" strokeWidth={1.75} />
+        <Download size={14} />
         下载 PNG
       </button>
     </div>

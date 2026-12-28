@@ -1,10 +1,12 @@
-import type { Recommendation } from "@/quant/types";
+import type { Recommendation, RecommendationSignal } from "@/quant/types";
 import type { ScanRun } from "@/scans/types";
-import { buildScanAlerts, isValidMainlandMobile } from "./alert-builder";
+import type { PushSettings } from "@/push/types";
+import { isValidBarkServer } from "@/push/types";
+import { useAppStore } from "@/store/app-store";
+import { buildScanAlerts } from "./alert-builder";
 import { AlertDispatcher } from "./dispatcher";
-import { SimulationSmsGateway, WebhookSmsGateway, type SmsGateway } from "./gateways";
+import { BarkAlertGateway, type AlertGateway } from "./gateways";
 import { LocalAlertRepository } from "./repository";
-import type { AlertSettings } from "./types";
 
 export const ALERTS_CHANGED_EVENT = "quantsift:alerts-changed";
 
@@ -21,82 +23,63 @@ export function announceAlertChange() {
   window.dispatchEvent(new Event(ALERTS_CHANGED_EVENT));
 }
 
-function gatewayFor(settings: AlertSettings): SmsGateway {
-  return settings.gateway.mode === "webhook"
-    ? new WebhookSmsGateway({
-        endpoint: settings.gateway.endpoint,
-        secret: settings.gateway.secret,
-        enabled: settings.gateway.webhookEnabled,
-      })
-    : new SimulationSmsGateway();
+function gatewayFor(settings: PushSettings): AlertGateway {
+  return new BarkAlertGateway({
+    server: settings.server,
+    deviceKey: settings.deviceKey,
+  });
 }
 
-function canDispatch(settings: AlertSettings): boolean {
+function canDispatch(settings: PushSettings): boolean {
   return (
-    settings.gateway.mode === "simulation" || settings.gateway.webhookEnabled
+    settings.deviceKey.trim().length > 0 &&
+    isValidBarkServer(settings.server)
   );
 }
 
 export async function processCompletedScanAlerts(
   run: ScanRun,
   recommendations: Recommendation[],
+  options: {
+    previousSignalFor?: (
+      instrumentId: string,
+      marketDate: string,
+      signal: RecommendationSignal,
+    ) => RecommendationSignal | null;
+  } = {},
 ): Promise<void> {
   const repository = getAlertRepository();
   const settings = await repository.getSettings();
-  if (!settings.policy.enabled || !isValidMainlandMobile(settings.phoneNumber)) return;
+  if (!settings.policy.enabled) return;
 
-  const dispatcher = new AlertDispatcher(repository, gatewayFor(settings));
+  const pushSettings = useAppStore.getState().pushSettings;
+  const dispatcher = new AlertDispatcher(repository, gatewayFor(pushSettings));
   const candidates = buildScanAlerts({
     recommendations,
     policy: settings.policy,
+    previousSignalFor: options.previousSignalFor,
   });
-  await dispatcher.enqueueForScan(run.id, settings.phoneNumber, candidates);
-  if (canDispatch(settings)) await dispatcher.dispatchDue();
+  await dispatcher.enqueueForScan(run.id, "Bark", candidates, {
+    cooldownDays: settings.policy.cooldownDays,
+  });
+  if (canDispatch(pushSettings)) await dispatcher.dispatchDue();
   announceAlertChange();
 }
 
 export async function dispatchQueuedAlerts(): Promise<void> {
   const repository = getAlertRepository();
-  const settings = await repository.getSettings();
-  if (!canDispatch(settings)) return;
-  await new AlertDispatcher(repository, gatewayFor(settings)).dispatchDue();
+  const pushSettings = useAppStore.getState().pushSettings;
+  if (!canDispatch(pushSettings)) return;
+  await new AlertDispatcher(repository, gatewayFor(pushSettings)).dispatchDue();
   announceAlertChange();
 }
 
 export async function retryAlert(jobId: string): Promise<void> {
   const repository = getAlertRepository();
-  const settings = await repository.getSettings();
-  if (!canDispatch(settings)) throw new Error("当前短信通道尚未启用");
-  await new AlertDispatcher(repository, gatewayFor(settings)).retry(jobId);
-  announceAlertChange();
-}
-
-export async function sendTestAlert(settings: AlertSettings): Promise<void> {
-  if (!isValidMainlandMobile(settings.phoneNumber)) {
-    throw new Error("请输入有效的中国大陆手机号码");
+  const pushSettings = useAppStore.getState().pushSettings;
+  if (!canDispatch(pushSettings)) {
+    throw new Error("请先在提醒中心配置 Bark 服务器地址和设备密钥");
   }
-  if (!canDispatch(settings)) throw new Error("请先明确启用 HTTPS Webhook");
-
-  const repository = getAlertRepository();
-  await repository.setSettings(settings);
-  const now = new Date();
-  const dispatcher = new AlertDispatcher(repository, gatewayFor(settings));
-  await dispatcher.enqueueForScan(
-    `test-${now.getTime()}`,
-    settings.phoneNumber,
-    [
-      {
-        instrumentId: "SYSTEM:TEST",
-        score: 0,
-        signal: "hold",
-        message: "[QuantSift] 测试提醒；短信通道配置有效；仅供个人研究",
-        marketDate: now.toISOString().slice(0, 10),
-        provider: "system-test",
-        fetchedAt: now.toISOString(),
-        scheduledFor: now.toISOString(),
-      },
-    ],
-  );
-  await dispatcher.dispatchDue();
+  await new AlertDispatcher(repository, gatewayFor(pushSettings)).retry(jobId);
   announceAlertChange();
 }

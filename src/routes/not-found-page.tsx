@@ -1,21 +1,56 @@
 import { Link } from "react-router-dom";
-import { Compass, Home } from "lucide-react";
+import { House, MagnifyingGlass } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 
 export function NotFoundPage() {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-20 text-center">
-      <Compass className="h-14 w-14 text-muted-foreground" />
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold">404</h1>
-        <p className="text-sm text-muted-foreground">这个页面不存在</p>
+    <div
+      data-scroll-region="page"
+      className="surface-hero relative flex h-full flex-col items-center justify-center overflow-y-auto px-6 py-16 text-center"
+    >
+      {/* 点阵底纹：只作为背景结构，不参与布局与可读性。 */}
+      <div
+        aria-hidden
+        className="surface-grid pointer-events-none absolute inset-0 opacity-25"
+      />
+      <div className="relative flex w-full max-w-sm flex-col items-center">
+        <div className="text-caption font-semibold text-primary">
+          信号丢失
+        </div>
+        <div className="numeric mt-3 text-5xl font-semibold leading-none text-foreground">
+          404
+        </div>
+        <p className="mt-4 text-body font-semibold text-foreground">
+          这个页面不存在
+        </p>
+        <p className="mt-1.5 text-caption leading-5 text-foreground-muted">
+          链接可能已失效，或该模块已被移出当前版本。回到工作台继续研究，
+          或用搜索直接跳转。
+        </p>
+        <div className="mt-6 flex items-center gap-2">
+          <Button asChild className="gap-2">
+            <Link to="/">
+              <House size={15} />
+              回到工作台
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            onClick={() =>
+              window.dispatchEvent(new Event("quantsift:open-command-palette"))
+            }
+          >
+            <MagnifyingGlass size={15} />
+            搜索
+          </Button>
+        </div>
+        <div className="mt-8 flex items-center gap-2 font-mono text-caption text-foreground-subtle">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary/60" />
+          QuantSift · 本地研究
+        </div>
       </div>
-      <Button asChild variant="ghost" size="sm">
-        <Link to="/">
-          <Home className="h-4 w-4" />
-          回到首页
-        </Link>
-      </Button>
     </div>
   );
 }

@@ -4,117 +4,242 @@
 @import "@fontsource-variable/geist-mono/index.css";
 
 /* ============================================================
-   Velora — High-end desktop toolkit, v2 design tokens
-   Palette: Cool neutral base (zinc-tinted), single electric blue
-            primary, three status accents (emerald / amber / rose).
-            Both light and dark variants share the same hue family
-            so the experience feels intentional, not "the dark
-            version is a degraded copy of the light one".
-   Type:    Geist Variable Sans + Geist Mono.
-   Units:   All sizes via Tailwind classes; the framework already
-            uses rem (0.25rem base) so the user gets free browser
-            font-size scaling without losing grid precision.
+   QuantSift design system — v4
+
+   v3 相对 v2 的目标：去掉「2020 年代量化终端模板味」。那次重构解决的是
+   **规范**（一套 token、四个材质级、三条动效曲线）；v3 解决的是
+   **层次**（等权区块 → 分级 elevation）与**密度**（一坨读数 → 分组）。
+
+   六个支柱：
+
+   1. Type scale   — `text-caption` 11 / `text-footnote` 12 /
+                     `text-body` 13 / `text-title3` 17 /
+                     `text-title2` 20 / `text-title1` 24 /
+                     `text-titleLarge` 28. Nothing below 11px is
+                     allowed in a text utility.
+   2. Elevation    — **five** surface levels now (`surface-0`…`surface-3`
+                     + `surface-inset`). v2 had four and every content
+                     panel shared one recipe, so the page read as a grid
+                     of equals. Elevation is expressed through **surface
+                     lightness + shadow strength together** — never by
+                     border width alone.
+   3. Eyebrow      — one `.eyebrow` utility replaces the scattered
+                     `font-mono uppercase` eyebrows. Wider tracking,
+                     semibold, never shouted in the accent colour.
+   4. Controls     — 12px cards (`rounded-lg`), 6px controls
+                     (`rounded-md`), 28x28 minimum hit area.
+   5. Motion       — three curves: standard 0.2s, emphasized
+                     0.3s, spring 0.42s. No global `*` transition;
+                     every element opts in explicitly.
+   6. A11y         — one baseline `:focus-visible` halo, plus
+                     prefers-reduced-motion / -transparency /
+                     -contrast fallbacks.
+
+   Palette: cool neutral base (zinc-tinted), one electric blue
+   primary, three status accents (emerald / amber / rose).
    ============================================================ */
 
-@custom-variant dark (&:is(.dark *));
-
 /* ----------------------------------------------------------------
-   Light mode — warm-tinted off-white, not a flat #ffffff
+   Light mode — cool off-white, not a flat #ffffff
    ---------------------------------------------------------------- */
 :root {
-  /* Three depth layers so cards and overlays have a real sense of
-     lift without relying on shadow alone. */
-  --background:          oklch(0.982 0.004 250);
-  --background-elevated: oklch(0.994 0.003 250);
-  --background-overlay:  oklch(1     0     0);   /* modal / popover */
-  --surface-hero:        oklch(0.99  0.004 250);
+  /* QuantSift design system v4 — Element Plus clarity with a modern
+     data-workbench surface. Three surface levels only:
+     canvas / panel / overlay. Light is the primary experience. */
+  --background:          #f5f7fa;   /* page canvas */
+  --background-elevated: #ffffff;   /* panel surface */
+  --background-overlay:  #ffffff;   /* modal / popover */
+  --surface-hero:        #ffffff;
 
-  --foreground:          oklch(0.18  0.015 250);
-  --foreground-muted:    oklch(0.42  0.012 250);
-  --foreground-subtle:   oklch(0.58  0.01  250);
+  --surface-panel:       #ffffff;
+  --surface-inset:       #f0f2f5;
+  --hairline-top:        rgba(255, 255, 255, 0.9);
+  --panel-shadow:
+    0 1px 2px 0 rgba(15, 23, 42, 0.04),
+    0 4px 12px -8px rgba(15, 23, 42, 0.08);
 
-  --border:        oklch(0.91 0.01 250);
-  --border-strong: oklch(0.82 0.014 250);
+  --elevated-shadow:
+    0 1px 2px 0 rgba(15, 23, 42, 0.05),
+    0 8px 20px -12px rgba(15, 23, 42, 0.12);
 
-  /* Single primary — electric blue, slightly deeper so it has body
-     on white. Saturation < 80% per the skill's colour rule. */
-  --primary:           oklch(0.50 0.20 250);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-glow:      oklch(0.50 0.20 250 / 0.32);
+  /* ---- Material ladder (3 levels, aliases kept for old call sites) ---- */
+  --material-canvas:        var(--background);
+  --material-sidebar:       #ffffff;
+  --material-sidebar-solid: #ffffff;
+  --material-panel:         var(--surface-panel);
+  --material-overlay:       var(--background-overlay);
+  --material-hairline:      var(--border);
+  --overlay-shadow:
+    0 2px 6px 0 rgba(15, 23, 42, 0.06),
+    0 16px 40px -16px rgba(15, 23, 42, 0.18);
 
-  /* Status accents — also single, never used as backgrounds. */
-  --accent-emerald: oklch(0.58 0.18 152);
-  --accent-amber:   oklch(0.65 0.18  75);
-  --accent-rose:    oklch(0.58 0.22  25);
+  --foreground:          #1f2329;
+  --foreground-muted:    #4e5969;
+  --foreground-subtle:   #667085;
 
-  /* Ambient gradient halos for hero / empty states. */
-  --ambient-blue:    oklch(0.50 0.20 250 / 0.08);
-  --ambient-emerald: oklch(0.58 0.18 152 / 0.06);
-  --ambient-amber:   oklch(0.65 0.18  75 / 0.05);
+  --border:        #e4e7ed;
+  --border-strong: #c9cdd4;
 
-  --muted:            oklch(0.96 0.005 250);
-  --muted-foreground: oklch(0.5  0.012 250);
-  --accent:           oklch(0.95 0.005 250);
-  --accent-foreground: oklch(0.18 0.015 250);
-  --destructive:          oklch(0.55 0.22  25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --input:  oklch(0.91 0.01 250);
-  --ring:   oklch(0.50 0.20 250);
+  /* Brand blue is Element Plus' #409EFF visually, but interactive
+     surfaces use a deeper step so white text clears 4.5:1. */
+  --primary:            #1d6fd0;
+  --primary-foreground: #ffffff;
+  --primary-glow:       rgba(64, 158, 255, 0.28);
+  --brand-blue:         #409eff;
+
+  /* System status accents: readable on white. */
+  --accent-emerald: #15803d;
+  --accent-amber:   #b45309;
+  --accent-rose:    #dc2626;
+
+  /* A-share market direction: red up / green down, shared by chart and
+     UI so "涨" never flips colour between two panels. */
+  --market-up:         #dc2626;
+  --market-up-strong:  #b91c1c;
+  --market-up-tint:    #fef2f2;
+  --market-down:       #15803d;
+  --market-down-strong:#166534;
+  --market-down-tint:  #f0fdf4;
+
+  /* No ambient gradient halos in v4. */
+  --ambient-blue:    transparent;
+  --ambient-emerald: transparent;
+  --ambient-amber:   transparent;
+
+  --muted:            #f0f2f5;
+  --muted-foreground: #606266;
+  --accent:           #eef4fb;
+  --accent-foreground:#1f2329;
+  --destructive:          #dc2626;
+  --destructive-foreground: #ffffff;
+  --input:  #d9dde5;
+  --ring:   #1d6fd0;
   --radius: 0.5rem;
+
+  --focus-halo: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 /* ----------------------------------------------------------------
-   Dark mode — cool charcoal, never #000, with three depth layers
-   and an emerald secondary accent for status surfaces.
+   Dark mode — cool charcoal, never #000, with five depth levels.
    ---------------------------------------------------------------- */
 .dark {
-  --background:          oklch(0.125 0.012 255);
-  --background-elevated: oklch(0.165 0.014 255);
-  --background-overlay:  oklch(0.205 0.016 255);
-  --surface-hero:        oklch(0.145 0.013 255);
+  --background:          #0f1115;
+  --background-elevated: #161a22;
+  --background-overlay:  #1e2430;
+  --surface-hero:        #12161d;
 
-  --foreground:          oklch(0.97  0.005 250);
-  --foreground-muted:    oklch(0.72  0.012 250);
-  --foreground-subtle:   oklch(0.55  0.012 250);
+  --surface-panel:       #161a22;
+  --surface-inset:       #11151c;
+  --hairline-top:        rgba(255, 255, 255, 0.05);
+  --panel-shadow:
+    0 1px 2px 0 rgba(0, 0, 0, 0.42),
+    0 10px 28px -22px rgba(0, 0, 0, 0.7);
 
-  --border:        oklch(0.27 0.018 255 / 0.88);
-  --border-strong: oklch(0.39 0.022 255);
+  --elevated-shadow:
+    0 1px 2px 0 rgba(0, 0, 0, 0.48),
+    0 14px 34px -22px rgba(0, 0, 0, 0.8);
 
-  --primary:           oklch(0.72 0.17 240);
-  --primary-foreground: oklch(0.14 0 0);
-  --primary-glow:      oklch(0.72 0.17 240 / 0.35);
+  --material-canvas:        var(--background);
+  --material-sidebar:       #12161d;
+  --material-sidebar-solid: #12161d;
+  --material-panel:         var(--surface-panel);
+  --material-overlay:       var(--background-overlay);
+  --material-hairline:      var(--border);
+  --overlay-shadow:
+    0 2px 8px 0 rgba(0, 0, 0, 0.5),
+    0 24px 56px -20px rgba(0, 0, 0, 0.72);
 
-  --accent-emerald: oklch(0.75 0.17 152);
-  --accent-amber:   oklch(0.82 0.16  75);
-  --accent-rose:    oklch(0.72 0.2   25);
+  --foreground:          #f2f4f7;
+  --foreground-muted:    #b8c0cc;
+  --foreground-subtle:   #8b95a5;
 
-  --ambient-blue:    oklch(0.55 0.20 240 / 0.16);
-  --ambient-emerald: oklch(0.55 0.18 152 / 0.12);
-  --ambient-amber:   oklch(0.65 0.18  75 / 0.10);
+  --border:        #2a3140;
+  --border-strong: #3d4658;
 
-  --muted:            oklch(0.22 0.01  250);
-  --muted-foreground: oklch(0.65 0.012 250);
-  --accent:           oklch(0.25 0.014 250);
-  --accent-foreground: oklch(0.97 0.005 250);
-  --destructive:          oklch(0.65 0.22  25);
-  --destructive-foreground: oklch(0.97 0     0);
-  --input:  oklch(0.30 0.014 250);
-  --ring:   oklch(0.72 0.17 240);
+  --primary:            #6bb6ff;
+  --primary-foreground: #08111f;
+  --primary-glow:       rgba(107, 182, 255, 0.28);
+  --brand-blue:         #409eff;
+
+  --accent-emerald: #4ade80;
+  --accent-amber:   #fbbf24;
+  --accent-rose:    #f87171;
+
+  --market-up:         #f87171;
+  --market-up-strong:  #fca5a5;
+  --market-up-tint:    #2a1719;
+  --market-down:       #4ade80;
+  --market-down-strong:#86efac;
+  --market-down-tint:  #0f2318;
+
+  --ambient-blue:    transparent;
+  --ambient-emerald: transparent;
+  --ambient-amber:   transparent;
+
+  --muted:            #1c222d;
+  --muted-foreground: #9aa4b2;
+  --accent:           #222a38;
+  --accent-foreground:#f2f4f7;
+  --destructive:          #f87171;
+  --destructive-foreground: #0b1220;
+  --input:  #343d4f;
+  --ring:   #6bb6ff;
+
+  --focus-halo: color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
 @theme inline {
+  /* SF-first stack: macOS resolves `-apple-system`, Windows 11
+     resolves "Segoe UI Variable", and the bundled Geist stays as
+     the cross-platform fallback (it is never tried first). */
   --font-sans:
-    "Geist Variable", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
+    "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     sans-serif;
   --font-mono:
-    "Geist Mono Variable", ui-monospace, "JetBrains Mono", "Cascadia Code",
-    "Fira Code", monospace;
+    ui-monospace, "SF Mono", "SFMono-Regular", "Geist Mono Variable",
+    "Cascadia Code", "JetBrains Mono", "Fira Code", monospace;
+
+  /* ---- Type scale (Apple HIG steps, px-locked) -------------- */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-footnote: 12px;
+  --text-footnote--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title3: 16px;
+  --text-title3--line-height: 22px;
+  --text-title2: 20px;
+  --text-title2--line-height: 25px;
+  --text-title1: 24px;
+  --text-title1--line-height: 30px;
+  --text-titleLarge: 28px;
+  --text-titleLarge--line-height: 34px;
+
+  /* ---- Motion curves --------------------------------------- */
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-apple-emphasized: cubic-bezier(0.24, 0.82, 0.16, 1);
+  --ease-apple-spring: cubic-bezier(0.34, 1.32, 0.5, 1);
 
   --color-background:          var(--background);
   --color-background-elevated: var(--background-elevated);
   --color-background-overlay:  var(--background-overlay);
   --color-surface-hero:        var(--surface-hero);
+  --color-surface-panel:       var(--surface-panel);
+  --color-surface-inset:       var(--surface-inset);
+  /* Elevation ladder (v3): surface-0 is the canvas, surface-3 the
+     floating overlay layer. */
+  --color-surface-0:           var(--background);
+  --color-surface-1:           var(--surface-panel);
+  --color-surface-2:           var(--background-elevated);
+  --color-surface-3:           var(--background-overlay);
+  --color-material-canvas:        var(--material-canvas);
+  --color-material-sidebar:       var(--material-sidebar);
+  --color-material-sidebar-solid: var(--material-sidebar-solid);
+  --color-material-panel:         var(--material-panel);
+  --color-material-overlay:       var(--material-overlay);
+  --color-material-hairline:      var(--material-hairline);
   --color-foreground:          var(--foreground);
   --color-foreground-muted:    var(--foreground-muted);
   --color-foreground-subtle:   var(--foreground-subtle);
@@ -123,9 +248,17 @@
   --color-primary:            var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-glow:       var(--primary-glow);
+  --color-focus-halo:         var(--focus-halo);
   --color-accent-emerald: var(--accent-emerald);
   --color-accent-amber:   var(--accent-amber);
   --color-accent-rose:    var(--accent-rose);
+  --color-brand-blue:     var(--brand-blue);
+  --color-market-up:      var(--market-up);
+  --color-market-up-strong: var(--market-up-strong);
+  --color-market-up-tint: var(--market-up-tint);
+  --color-market-down:    var(--market-down);
+  --color-market-down-strong: var(--market-down-strong);
+  --color-market-down-tint: var(--market-down-tint);
   --color-ambient-blue:    var(--ambient-blue);
   --color-ambient-emerald: var(--ambient-emerald);
   --color-ambient-amber:   var(--ambient-amber);
@@ -144,10 +277,11 @@
   --color-input:  var(--input);
   --color-ring:   var(--ring);
 
+  /* ---- Radii: card 12px, control 6px ----------------------- */
   --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-md: 0.375rem;  /* 6px  — controls */
+  --radius-lg: 0.625rem;  /* 10px — cards / panels */
+  --radius-xl: 0.75rem;   /* 12px — overlays */
   --radius-2xl: 1rem;
   --radius-3xl: 1.5rem;
 }
@@ -179,31 +313,97 @@
   }
 
   body {
-    background-color: var(--background);
+    background-color: var(--material-canvas);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv01", "cv11";
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "ss01", "cv01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
     text-rendering: optimizeLegibility;
-    background-image: none;
-    transition: background-color 200ms ease, color 200ms ease;
+    transition:
+      background-color 200ms var(--ease-apple),
+      color 200ms var(--ease-apple);
   }
 
   /* Form controls */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
+    border: 1px solid var(--input);
     border-radius: var(--radius-md);
     background-color: var(--background-elevated);
+    transition:
+      border-color 200ms var(--ease-apple),
+      background-color 200ms var(--ease-apple);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: color-mix(in oklab, var(--primary) 58%, var(--border));
   }
   input[type="checkbox"],
   input[type="radio"] {
     border-radius: 0.25rem;
+    accent-color: var(--primary);
   }
   button {
     border-radius: var(--radius-md);
+  }
+
+  /* ---- The one focus ring ----------------------------------
+     Every keyboard-reachable control gets the same 3px primary
+     halo. Components must NOT redefine their own ring; the rule
+     below is intentionally authoritative (see the `!important`
+     note) so a stray `outline-none` in a page cannot remove the
+     only affordance a keyboard user has. */
+  :where(
+      a[href],
+      area[href],
+      button,
+      input:not([type="hidden"]),
+      select,
+      textarea,
+      summary,
+      [role="button"],
+      [role="link"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"],
+      [role="checkbox"],
+      [role="switch"],
+      [role="combobox"],
+      [tabindex]:not([tabindex="-1"])
+    ):focus-visible {
+    outline: 3px solid var(--focus-halo) !important;
+    outline-offset: 2px;
+    /* Keep the halo inside narrow rails so it is never clipped. */
+    border-radius: inherit;
+  }
+  :where(
+      a[href],
+      button,
+      summary,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      [tabindex]:not([tabindex="-1"])
+    ):focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 
   /* Cursor states — explicit so WebView2 doesn't strip defaults. */
@@ -232,85 +432,386 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--border);
+    background: color-mix(in oklab, var(--border-strong) 55%, transparent);
     border-radius: 999px;
-    border: 2px solid var(--background);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 160ms var(--ease-apple);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--border-strong);
+    background: color-mix(in oklab, var(--border-strong) 85%, transparent);
+    background-clip: padding-box;
   }
-}
-
-/* Smooth theme transition for backgrounds and borders */
-*,
-*::before,
-*::after {
-  transition-property: background-color, border-color, color, fill, stroke;
-  transition-duration: 200ms;
-  transition-timing-function: ease;
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 /* ============================================================
-   Surface utilities — first-class design language, used in JSX
+   Global scroll contract (R29)
+   ------------------------------------------------------------
+   - The window frame never scrolls: <main> is overflow-hidden.
+   - Long-document pages scroll their body inside the page root.
+   - Panel pages scroll only their table / list region.
+
+   A flex column scroll container shrinks its children to fit
+   (flex-shrink defaults to 1), so the content never overflows and
+   the container never actually scrolls — panels collapse toward
+   zero height instead of spilling. Long-document pages therefore
+   pin their direct children to their natural height, and the page
+   body becomes the scroll region.
+   ============================================================ */
+[data-scroll-region="page"] > * {
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Nav rail metrics (R30)
+   ------------------------------------------------------------
+   紧凑轨只放图标，条目高度按窗口高度自适应：1280x800 用 36px，
+   更矮的窗口降到 32px；**28px 是可点击区域的下限（Apple HIG
+   的最小命中区）**，低于它就不再压缩，改为让轨道内部滚动。
+   滚动条隐藏，避免细窄轨道里出现一条粗滚动条。
+   ============================================================ */
+[data-nav-rail="compact"] {
+  --rail-item: 36px;
+}
+
+[data-nav-rail="expanded"] {
+  --rail-item-expanded: 32px;
+}
+
+@media (max-height: 780px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 32px;
+  }
+}
+
+/* 小窗口（≤740px 高，含 960x600 最小窗口）下把两条导航形态都压到一屏：
+   图标轨 30px、分组留白改为更细的分隔线；展开态保留菜单文字，
+   仅收起分组标题，避免底部工具入口被推出可视区。
+   条目高度不再低于 28px —— 命中区优先于「一屏排完」。 */
+@media (max-height: 740px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 30px;
+  }
+
+  [data-nav-rail="expanded"] {
+    --rail-item-expanded: 28px;
+  }
+
+  [data-nav-rail] [data-nav-scroll] {
+    gap: 0;
+    padding-block: 4px;
+  }
+
+  [data-nav-rail] [data-nav-group] {
+    gap: 0;
+  }
+
+  [data-nav-rail] [data-nav-footer] {
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-group-gap] {
+    height: 2px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-divider] {
+    height: 2px;
+  }
+
+  [data-nav-rail="compact"] [data-nav-divider] > span {
+    width: 12px;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] {
+    height: 3px;
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] > span:first-child {
+    display: none;
+  }
+
+  [data-nav-rail="expanded"] [data-nav-divider] > span:last-child {
+    width: 100%;
+  }
+}
+
+/* 更矮的窗口（≤640px 高）：28px 已是下限，不再继续压缩；
+   轨道内部滚动（滚动条隐藏），保证命中区不被牺牲。
+
+   一级入口增加到 17 个后，960x600 下 17×28 = 476px 已经超过导航区
+   可用高度，仅靠压缩条目排不下。这里改为收紧三处「非交互」的留白：
+   轨道头部（只放 logo）、导航上下内边距、底栏内边距 —— 交互区域
+   （条目命中区、底栏按钮）尺寸一律不动。 */
+@media (max-height: 640px) {
+  [data-nav-rail="compact"] {
+    --rail-item: 28px;
+  }
+
+  [data-nav-rail="expanded"] {
+    --rail-item-expanded: 28px;
+  }
+
+  /* 轨道头部只承载 logo：矮窗口下收窄，腾出导航空间。 */
+  [data-nav-rail] > div:first-child {
+    height: 48px;
+  }
+
+  /* 导航区上下不再留白：17 个条目必须一屏排完。 */
+  [data-nav-rail] [data-nav-scroll] {
+    padding-block: 0;
+  }
+
+  [data-nav-rail] [data-nav-footer] {
+    padding-block: 2px;
+  }
+}
+
+[data-nav-scroll] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+[data-nav-scroll]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 指标、价格、代码统一等宽数字，滚动时列宽不跳动。 */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   Motion — three curves, opted into explicitly.
+
+   There is deliberately NO global transition rule applied to every
+   element: a transition on everything repaints the whole window
+   during scroll and theme switches. Components declare motion with
+   `transition-standard` / `transition-emphasized` /
+   `transition-spring` (or a Tailwind `transition-*` + `ease-apple`).
+   ============================================================ */
+@utility transition-standard {
+  transition-property:
+    background-color, border-color, color, fill, stroke, opacity, box-shadow,
+    transform, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-apple);
+}
+
+@utility transition-emphasized {
+  transition-property:
+    background-color, border-color, color, opacity, box-shadow, transform,
+    filter;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-apple-emphasized);
+}
+
+@utility transition-spring {
+  transition-property: transform, opacity, box-shadow;
+  transition-duration: 420ms;
+  transition-timing-function: var(--ease-apple-spring);
+}
+
+/* ============================================================
+   Materials (5 levels) — the only surface recipes in the app.
+
+   v3 introduced a real elevation ladder. v2 had four levels and every
+   content panel used the same recipe, so a page read as a grid of
+   equals. The ladder is expressed through **surface lightness and
+   shadow strength together** — a border alone never carries depth.
    ============================================================ */
 
-/* Diffusion shadow: tinted to the bg hue, layered + inset 1px
-   highlight for a physical beveled edge. */
-@utility shadow-diffusion {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.05) inset,
-    0 0 0 1px oklch(1 0 0 / 0.03),
-    0 24px 48px -20px oklch(0 0 0 / 0.18),
-    0 8px 16px -8px oklch(0 0 0 / 0.08);
-}
-.dark .shadow-diffusion,
-.dark [class*="shadow-diffusion"] {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.06) inset,
-    0 0 0 1px oklch(0 0 0 / 0.4),
-    0 24px 48px -20px oklch(0 0 0 / 0.6),
-    0 8px 16px -8px oklch(0 0 0 / 0.4);
+/* Level 0 — the page floor. */
+@utility material-canvas {
+  background-color: var(--material-canvas);
 }
 
-@utility shadow-diffusion-sm {
-  box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.04) inset,
-    0 4px 12px -4px oklch(0 0 0 / 0.1);
+/* Level 1 — navigation chrome (sidebar rail, top bar). Translucent +
+   blurred, with a solid fallback for reduced-transparency users
+   (below). The separating hairline is declared by the element itself
+   (`border-r` / `border-b`) because it sits on different sides. */
+@utility material-sidebar {
+  background-color: var(--material-sidebar);
 }
-.dark .shadow-diffusion-sm,
-.dark [class*="shadow-diffusion-sm"] {
+
+[data-nav-rail] {
+  background-color: var(--material-sidebar);
+}
+
+/* Level 2 — content panels: the default card recipe. */
+@utility material-panel {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+  box-shadow: var(--panel-shadow);
+}
+
+/* Level 3 — raised blocks: metric strips, selected rows, hovered
+   cards. One shadow step above a panel so the hierarchy reads even
+   in a dense table. */
+@utility material-elevated {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+  box-shadow: var(--elevated-shadow);
+}
+
+/* Level 4 — overlays: modals, menus, popovers, tooltips. */
+@utility material-overlay {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-xl);
+  background-color: var(--material-overlay);
+  box-shadow: var(--overlay-shadow);
+}
+
+/* Same overlay material at the control radius (6px) — tooltips, toasts
+   and menu rows are controls, not cards. Not a fifth surface: the
+   colour, hairline and shadow are identical to `material-overlay`. */
+@utility material-overlay-sm {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-md);
+  background-color: var(--material-overlay);
+  box-shadow: var(--overlay-shadow);
+}
+
+/* ---- Aliases of the levels, kept so existing pages do not
+   invent a fifth grey. Do not add new near-duplicate surfaces. ---- */
+
+/* `panel` == material-panel (historical name, 37 call sites). */
+@utility panel {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+  box-shadow: var(--panel-shadow);
+}
+
+/* `panel-flat` == material-panel without the lift, for nested strips. */
+@utility panel-flat {
+  border: 1px solid var(--material-hairline);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+  box-shadow: none;
+}
+
+/* Sunken field: search inputs, code boxes, timeline wells. */
+@utility surface-inset {
+  background-color: var(--surface-inset);
+}
+.dark .surface-inset,
+.dark [class*="surface-inset"] {
   box-shadow:
-    0 1px 0 0 oklch(1 0 0 / 0.05) inset,
-    0 4px 12px -4px oklch(0 0 0 / 0.4);
+    inset 0 1px 2px 0 oklch(0 0 0 / 0.5),
+    inset 0 0 0 1px oklch(1 0 0 / 0.03);
+}
+
+/* Legacy names, re-pointed at the material ladder. */
+@utility shadow-diffusion {
+  box-shadow: var(--overlay-shadow);
+}
+@utility shadow-diffusion-sm {
+  box-shadow: var(--panel-shadow);
 }
 
 @utility shadow-glow {
-  box-shadow:
-    0 0 0 1px var(--primary-glow),
-    0 0 24px -4px var(--primary-glow);
+  box-shadow: none;
 }
 
-/* Glass edge: 1px inner border simulating light refraction on a
-   frosted surface. Pair with `backdrop-blur` for true glass. */
+/* Glass edge / metallic border: both are the same 1px bevel of the
+   panel material, kept as aliases for the older call sites. */
 @utility glass-edge {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.1),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.15);
+  box-shadow: none;
 }
-.dark .glass-edge,
-.dark [class*="glass-edge"] {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.1),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.4);
+@utility border-metallic {
+  box-shadow: none;
 }
 
-/* Metallic border: 1px gradient via two stacked box-shadows
-   (top lighter, bottom darker) so the edge reads like brushed
-   metal instead of a flat stroke. */
-@utility border-metallic {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.12),
-    inset 0 -1px 0 0 oklch(0 0 0 / 0.08);
+/* ============================================================
+   Typographic helpers
+   ============================================================ */
+
+/* Display numerals: tabular + tight tracking so 04 / 89 / 4.470 line
+   up in a column and read as drawn figures, not terminal output. */
+@utility numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "ss01", "cv01", "tnum";
+  letter-spacing: -0.02em;
+}
+
+/* Eyebrow (v3): the small label that sits above a title or beside a
+   section heading.
+
+   v2 spelled these as `font-mono text-caption uppercase` in the
+   accent colour — the scattered English strings ("MARKET MONITOR /
+   DAILY RESEARCH") were the single strongest "2019 quant terminal"
+   signal in the whole UI. v3 keeps the *role* (a quiet structural
+   label) but drops the shout: wider tracking, semibold, subtle
+   foreground, and no monospace unless the caller asks for it.
+
+   Abbreviations stay uppercase ("AI / ANALYSIS"), prose does not. */
+@utility eyebrow {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground-muted);
+}
+
+/* Eyebrow in the primary accent — only for the one label that names
+   the current section, never for every label on the page. */
+@utility eyebrow-accent {
+  color: var(--primary);
+}
+
+/* Section heading: the title paired with an eyebrow. Tighter tracking
+   than a default `text-title*` so it reads as a heading rather than a
+   shouted banner. */
+@utility heading-tight {
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+/* Fading rule: separators that dissolve at both ends instead of
+   running edge to edge. Used under page headers and above footers. */
+@utility rule-fade {
+  background-image: none;
+}
+
+/* ============================================================
+   Decorative surfaces (all inherit the material tokens)
+   ============================================================ */
+
+/* Icon plate for empty states / headers: a small machined square
+   that catches the light on its top edge. */
+@utility icon-plate {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--material-panel);
+}
+
+/* Ambient halo: a quiet wash behind empty-state content so the
+   panel does not read as a blank rectangle. */
+@utility ambient-halo {
+  background-image: none;
+}
+
+/* Selected navigation item: a directional wash (strong at the edge
+   that meets the indicator, fading out) plus one hairline of light,
+   so the current page reads as a lit slot rather than a grey block. */
+@utility nav-active {
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  box-shadow: none;
+}
+.dark .nav-active,
+.dark [class*="nav-active"] {
+  background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: none;
 }
 
 /* Hero ambient surface: a multi-stop radial mesh that's heavily
@@ -318,44 +819,13 @@
    "this is a hero, not a regular card" work without a single flat
    colour. */
 @utility surface-hero {
-  background-image:
-    radial-gradient(
-      1200px 600px at 0% 0%,
-      var(--ambient-blue),
-      transparent 60%
-    ),
-    radial-gradient(
-      800px 400px at 100% 100%,
-      var(--ambient-emerald),
-      transparent 50%
-    ),
-    radial-gradient(
-      600px 300px at 50% 50%,
-      var(--ambient-amber),
-      transparent 60%
-    );
+  background-image: none;
 }
 
 /* Subtle dot grid for hero / empty-state backdrop. Masked so the
    pattern fades at the edges instead of looking like wallpaper. */
 @utility surface-grid {
-  background-image:
-    linear-gradient(
-      to right,
-      var(--border) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      var(--border) 1px,
-      transparent 1px
-    );
-  background-size: 32px 32px;
-  mask-image: radial-gradient(
-    ellipse 80% 60% at 50% 0%,
-    black 30%,
-    transparent 80%
-  );
+  background-image: none;
 }
 
 /* Shimmer keyframe for skeleton loaders */
@@ -394,18 +864,215 @@
 }
 
 /* ============================================================
-   Fixed-position film-grain overlay (hardware accelerated, never
-   repaints the scroll layer). Apply once on <body> for a subtle
-   premium texture. Turned off in light mode to keep the white
-   theme crisp.
+   Accessibility switches
    ============================================================ */
-.dark::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  mix-blend-mode: overlay;
+
+/* Reduced motion: kill shimmer / pulse / float outright, collapse
+   decorative transitions to an instant state change. Position
+   animations driven by framer-motion are disabled separately by
+   <MotionConfig reducedMotion="user"> in the app shell. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .shimmer,
+  [class*="shimmer"] {
+    animation: none !important;
+    background-image: none;
+    background-color: var(--muted);
+  }
+
+  .pulse-ring,
+  [class*="pulse-ring"],
+  .float,
+  [class*="float"] {
+    animation: none !important;
+  }
+
+  /* Press feedback is decorative displacement — drop it entirely. */
+  button:active,
+  [role="button"]:active,
+  a:active {
+    transform: none !important;
+  }
+}
+
+/* Reduced transparency: the sidebar / overlay materials become
+   opaque, and every backdrop blur is switched off. */
+@media (prefers-reduced-transparency: reduce) {
+  .material-sidebar,
+  [data-nav-rail],
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .material-sidebar,
+  [data-nav-rail] {
+    background-color: var(--material-sidebar-solid);
+  }
+
+  .material-overlay {
+    background-color: var(--material-overlay);
+  }
+
+}
+
+/* Increased contrast: harden the hairlines and lift secondary text
+   so 11px captions stay legible for low-vision users. */
+@media (prefers-contrast: more) {
+  :root {
+    --foreground-muted:  oklch(0.32 0.014 250);
+    --foreground-subtle: oklch(0.40 0.012 250);
+    --border:            oklch(0.72 0.012 250);
+    --border-strong:     oklch(0.55 0.016 250);
+    --material-hairline: oklch(0.72 0.012 250);
+    --focus-halo:        var(--primary);
+  }
+
+  .dark {
+    --foreground-muted:  oklch(0.82 0.012 250);
+    --foreground-subtle: oklch(0.70 0.012 250);
+    --border:            oklch(0.48 0.018 255);
+    --border-strong:     oklch(0.64 0.02  255);
+    --material-hairline: oklch(0.48 0.018 255);
+  }
+
+  .material-panel,
+  .panel,
+  .panel-flat,
+  .material-overlay {
+    border-color: var(--material-hairline);
+  }
+}
+
+/* ============================================================
+   Font scale (R28) — per-area, user-adjustable type size.
+
+   How it works:
+   - `--fs-scale-*` hold the four area multipliers (body / nav /
+     data / title) and are written by `applyFontScale()`.
+   - `--fs-multiplier` is the *effective* multiplier. It inherits,
+     so a region only has to redeclare it to switch scale.
+   - The rules below re-map the named type scale AND Tailwind's
+     font-size utilities to `calc(base × multiplier)`. Components
+     keep using `text-body` / `text-caption` and stay unaware of
+     the feature.
+
+   Everything is gated behind `[data-fs-scope]`: without the marker
+   the app renders exactly as before (multiplier 1).
+   ============================================================ */
+
+:root {
+  --fs-scale-body: 1;
+  --fs-scale-nav: 1;
+  --fs-scale-data: 1;
+  --fs-scale-title: 1;
+  --fs-multiplier: var(--fs-scale-body);
+}
+
+[data-fs-scope] {
+  --fs-multiplier: var(--fs-scale-body);
+}
+
+/* 左侧导航与顶部栏 */
+[data-fs-area="nav"],
+[data-fs-area="topbar"] {
+  --fs-multiplier: var(--fs-scale-nav);
+}
+
+/* 页面标题、看板数值 */
+h1,
+h2,
+h3,
+h4,
+.font-mono.text-lg,
+.font-mono.text-xl,
+.font-mono.text-2xl,
+.font-mono.text-title3,
+.font-mono.text-title2,
+.font-mono.text-title1,
+.font-mono.text-titleLarge,
+.text-title1,
+.text-title2,
+.text-titleLarge {
+  --fs-multiplier: var(--fs-scale-title);
+}
+
+/* 表格与数据密度高的区域 */
+[data-fs-area="data"],
+table {
+  --fs-multiplier: var(--fs-scale-data);
+}
+
+/* ---- Named type scale (Apple steps) ------------------------- */
+[data-fs-scope] .text-caption {
+  font-size: calc(12px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-footnote {
+  font-size: calc(12px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-body {
+  font-size: calc(14px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-title3 {
+  font-size: calc(16px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-title2 {
+  font-size: calc(20px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-title1 {
+  font-size: calc(24px * var(--fs-multiplier));
+}
+[data-fs-scope] .text-titleLarge {
+  font-size: calc(28px * var(--fs-multiplier));
+}
+
+/* ---- Tailwind's own font-size utilities (still used by the
+   un-migrated pages). The named Apple scale above is the target;
+   these stay only until every page has been converted. */
+[data-fs-scope] .text-xs {
+  font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-sm {
+  font-size: calc(var(--text-sm, 0.875rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-base {
+  font-size: calc(var(--text-base, 1rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-lg {
+  font-size: calc(var(--text-lg, 1.125rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-xl {
+  font-size: calc(var(--text-xl, 1.25rem) * var(--fs-multiplier));
+}
+[data-fs-scope] .text-2xl {
+  font-size: calc(var(--text-2xl, 1.5rem) * var(--fs-multiplier));
+}
+
+@media (min-width: 40rem) {
+  [data-fs-scope] .sm\:text-xs {
+    font-size: calc(var(--text-xs, 0.75rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-sm {
+    font-size: calc(var(--text-sm, 0.875rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-base {
+    font-size: calc(var(--text-base, 1rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-lg {
+    font-size: calc(var(--text-lg, 1.125rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-xl {
+    font-size: calc(var(--text-xl, 1.25rem) * var(--fs-multiplier));
+  }
+  [data-fs-scope] .sm\:text-2xl {
+    font-size: calc(var(--text-2xl, 1.5rem) * var(--fs-multiplier));
+  }
 }

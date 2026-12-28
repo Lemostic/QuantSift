@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildScanAlerts, maskPhoneNumber } from "./alert-builder";
+import { buildScanAlerts } from "./alert-builder";
 import { AlertDispatcher } from "./dispatcher";
-import type { SmsGateway, SmsSendRequest } from "./gateways";
+import {
+  BarkAlertGateway,
+  type AlertGateway,
+  type AlertSendRequest,
+} from "./gateways";
 import type { AlertOutboxStore } from "./repository";
 import { DEFAULT_ALERT_SETTINGS, type AlertJob } from "./types";
-import type { Recommendation } from "@/quant/types";
+import type { Recommendation, RecommendationSignal } from "@/quant/types";
+import type { BarkSendPayload } from "@/push/bark-client";
 
 function recommendation(
   symbol: string,
@@ -45,6 +50,26 @@ class MemoryOutbox implements AlertOutboxStore {
   async findByDedupeKey(dedupeKey: string) {
     return this.jobs.find((job) => job.dedupeKey === dedupeKey) ?? null;
   }
+  async findLatestSentBySignal(
+    instrumentId: string,
+    signalType: string,
+    strategyVersion: string,
+  ) {
+    const matches = this.jobs.filter(
+      (job) =>
+        job.instrumentId === instrumentId &&
+        (job.buySignal ?? job.signal) === signalType &&
+        (job.strategyVersion ?? "") === strategyVersion &&
+        job.status === "sent",
+    );
+    if (matches.length === 0) return null;
+    return matches.reduce((latest, job) =>
+      Date.parse(job.sentAt ?? job.createdAt) >
+      Date.parse(latest.sentAt ?? latest.createdAt)
+        ? job
+        : latest,
+    );
+  }
   async saveJob(job: AlertJob) {
     const index = this.jobs.findIndex((item) => item.id === job.id);
     if (index === -1) this.jobs.unshift(job);
@@ -52,11 +77,11 @@ class MemoryOutbox implements AlertOutboxStore {
   }
 }
 
-class RecordingGateway implements SmsGateway {
+class RecordingGateway implements AlertGateway {
   readonly id = "recording";
-  requests: SmsSendRequest[] = [];
+  requests: AlertSendRequest[] = [];
 
-  async send(request: SmsSendRequest) {
+  async send(request: AlertSendRequest) {
     this.requests.push(request);
     return { messageId: `message-${this.requests.length}` };
   }
@@ -89,7 +114,6 @@ describe("buildScanAlerts", () => {
     ]);
     expect(alerts[0].scheduledFor).toBe("2026-08-12T00:00:00.000Z");
     expect(alerts[0].message).toContain("仅供个人研究");
-    expect(maskPhoneNumber("+86 13812345678")).toBe("138 **** 5678");
   });
 });
 
@@ -109,8 +133,8 @@ describe("AlertDispatcher", () => {
       now: now(),
     });
 
-    await dispatcher.enqueueForScan("scan-1", "13812345678", candidates);
-    await dispatcher.enqueueForScan("scan-1", "13812345678", candidates);
+    await dispatcher.enqueueForScan("scan-1", "Bark", candidates);
+    await dispatcher.enqueueForScan("scan-1", "Bark", candidates);
     const result = await dispatcher.dispatchDue();
 
     expect(outbox.jobs).toHaveLength(1);
@@ -120,5 +144,244 @@ describe("AlertDispatcher", () => {
       attemptCount: 1,
       providerMessageId: "message-1",
     });
+  });
+});
+
+describe("AlertDispatcher transition dedupe", () => {
+  const policy = {
+    ...DEFAULT_ALERT_SETTINGS.policy,
+    enabled: true,
+    minimumScore: 80,
+    signals: ["buy_watch", "hold"] as RecommendationSignal[],
+    quietHours: { enabled: false, start: "22:00", end: "08:00" },
+  };
+  const now = () => new Date("2026-08-11T16:00:00+08:00");
+
+  function alerts(
+    signal: RecommendationSignal,
+    previousSignal?: RecommendationSignal,
+  ) {
+    return buildScanAlerts({
+      recommendations: [recommendation("600001", 90, signal)],
+      policy,
+      now: now(),
+      previousSignalFor:
+        previousSignal === undefined ? undefined : () => previousSignal,
+    });
+  }
+
+  function dispatcherFor(outbox: MemoryOutbox) {
+    let index = 0;
+    return new AlertDispatcher(
+      outbox,
+      new RecordingGateway(),
+      now,
+      () => `job-${(index += 1)}`,
+    );
+  }
+
+  it("keys a repeated scan of one conclusion once, across scan ids", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.enqueueForScan("scan-2", "Bark", alerts("buy_watch"));
+
+    expect(outbox.jobs).toHaveLength(1);
+    expect(outbox.jobs[0].dedupeKey).toBe(
+      "CN:600001:2026-08-11:buy_watch::initial",
+    );
+  });
+
+  it("keeps one job when repeated scans confirm the same conclusion", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("hold"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "Bark",
+      alerts("hold", "hold"),
+    );
+
+    expect(outbox.jobs).toHaveLength(1);
+    expect(outbox.jobs[0].dedupeKey).toBe("CN:600001:2026-08-11:hold::initial");
+  });
+
+  it("creates a new job when the conclusion flips, and only once", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("hold"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "Bark",
+      alerts("buy_watch", "hold"),
+    );
+    await dispatcher.enqueueForScan(
+      "scan-3",
+      "Bark",
+      alerts("buy_watch", "hold"),
+    );
+
+    expect(outbox.jobs).toHaveLength(2);
+    expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
+      "CN:600001:2026-08-11:buy_watch::flip:hold>buy_watch",
+      "CN:600001:2026-08-11:hold::initial",
+    ]);
+  });
+
+  it("treats a missing previous signal as the first conclusion of the day", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.enqueueForScan(
+      "scan-2",
+      "Bark",
+      alerts("buy_watch", "hold"),
+    );
+
+    expect(outbox.jobs.map((job) => job.dedupeKey).sort()).toEqual([
+      "CN:600001:2026-08-11:buy_watch::flip:hold>buy_watch",
+      "CN:600001:2026-08-11:buy_watch::initial",
+    ]);
+  });
+
+  it("keeps the same signal quiet during the cooldown window", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.dispatchDue();
+
+    // 冷却期内换一个交易日，同一信号不再提醒。
+    const nextDay = alerts("buy_watch").map((candidate) => ({
+      ...candidate,
+      marketDate: "2026-08-12",
+    }));
+    await dispatcher.enqueueForScan("scan-2", "Bark", nextDay, {
+      cooldownDays: 3,
+    });
+
+    expect(outbox.jobs).toHaveLength(1);
+  });
+
+  it("allows the same signal again once the cooldown has passed", async () => {
+    const outbox = new MemoryOutbox();
+    // 时钟往前推：冷却期按「上次发送的时刻」算，不是按行情日期。
+    let clock = new Date("2026-08-11T16:00:00+08:00");
+    const dispatcher = new AlertDispatcher(
+      outbox,
+      new RecordingGateway(),
+      () => clock,
+      (() => {
+        let index = 0;
+        return () => `job-${(index += 1)}`;
+      })(),
+    );
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", alerts("buy_watch"));
+    await dispatcher.dispatchDue();
+
+    const later = alerts("buy_watch").map((candidate) => ({
+      ...candidate,
+      marketDate: "2026-08-20",
+    }));
+    // 冷却期内仍然不提醒。
+    await dispatcher.enqueueForScan("scan-2", "Bark", later, { cooldownDays: 3 });
+    expect(outbox.jobs).toHaveLength(1);
+
+    // 冷却期过后再提醒一次。
+    clock = new Date("2026-08-20T16:00:00+08:00");
+    await dispatcher.enqueueForScan("scan-3", "Bark", later, { cooldownDays: 3 });
+    expect(outbox.jobs).toHaveLength(2);
+  });
+
+  it("separates buy signals from research signals in the dedupe key", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+
+    await dispatcher.enqueueForScan("scan-1", "Bark", [
+      { ...alerts("buy_watch")[0], buySignal: "BUY_CANDIDATE", strategyVersion: "v1.0.0" },
+    ]);
+    await dispatcher.enqueueForScan("scan-2", "Bark", [
+      { ...alerts("buy_watch")[0], strategyVersion: "v1.0.0" },
+    ]);
+
+    // 买入信号与研究信号是两条独立的提醒，不会互相顶掉。
+    expect(outbox.jobs).toHaveLength(2);
+    const keys = outbox.jobs.map((job) => job.dedupeKey);
+    expect(keys.some((key) => key.includes("BUY_CANDIDATE"))).toBe(true);
+    expect(keys.some((key) => key.includes(":buy_watch:"))).toBe(true);
+  });
+
+  it("records the transition on the alert candidate", () => {
+    expect(alerts("buy_watch")[0].previousSignal).toBeNull();
+    expect(alerts("buy_watch", "avoid")[0].previousSignal).toBe("avoid");
+  });
+
+  it("honors an explicit transition override for non-scan candidates", async () => {
+    const outbox = new MemoryOutbox();
+    const dispatcher = dispatcherFor(outbox);
+    const candidate = alerts("hold")[0];
+
+    await dispatcher.enqueueForScan("test-1", "Bark", [
+      { ...candidate, transition: "test:1" },
+    ]);
+    await dispatcher.enqueueForScan("test-2", "Bark", [
+      { ...candidate, transition: "test:2" },
+    ]);
+
+    expect(outbox.jobs).toHaveLength(2);
+    expect(outbox.jobs[0].dedupeKey).toBe(
+      "CN:600001:2026-08-11:hold::test:2",
+    );
+  });
+});
+
+describe("BarkAlertGateway", () => {
+  it("sends alert text through the configured Bark server", async () => {
+    const requests: BarkSendPayload[] = [];
+    const gateway = new BarkAlertGateway(
+      {
+        server: "https://bark.example.com",
+        deviceKey: "test-device-key",
+      },
+      async (payload) => {
+        requests.push(payload);
+        return { ok: true, code: 200, message: "success" };
+      },
+    );
+
+    const result = await gateway.send({
+      message: "[QuantSift] 示例科技 买入观察 88分",
+      idempotencyKey: "alert-1",
+    });
+
+    expect(requests).toEqual([
+      expect.objectContaining({
+        server: "https://bark.example.com",
+        deviceKey: "test-device-key",
+        title: "QuantSift 提醒",
+        body: "[QuantSift] 示例科技 买入观察 88分",
+        group: "QuantSift",
+      }),
+    ]);
+    expect(result.messageId).toBe("bark-200");
+  });
+
+  it("surfaces a Bark rejection as a failed alert", async () => {
+    const gateway = new BarkAlertGateway(
+      {
+        server: "https://bark.example.com",
+        deviceKey: "bad-key",
+      },
+      async () => ({ ok: false, code: 400, message: "invalid device key" }),
+    );
+
+    await expect(
+      gateway.send({ message: "提醒", idempotencyKey: "alert-2" }),
+    ).rejects.toThrow("Bark 拒绝了提醒");
   });
 });

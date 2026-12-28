@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, ChartLineUp, Crosshair, Info, TrendUp } from "@phosphor-icons/react";
-import { recordedMarketDataProvider } from "@/data/recorded-provider";
+import { configuredProvider } from "@/data/provider-registry";
 import { buildRecommendation } from "@/quant/recommendation";
-import { buildBuyTimingMarkers } from "@/quant/buy-timing";
+import { buildBuyTimingMarkers, buildSellTimingMarkers } from "@/quant/buy-timing";
 import { buildSignalIntelligence } from "@/intelligence/signal-intelligence";
 import type { DailyBar, Instrument, RecommendationSignal } from "@/quant/types";
-import { ProfessionalMarketChart } from "./professional-market-chart";
+import {
+  ProfessionalMarketChart,
+  type MarketChartHandle,
+} from "./professional-market-chart";
+import { sourceLabel } from "@/data/source-labels";
+import { buildKeyPoints } from "@/quant/key-points";
+import { buildBeginnerSignal } from "@/quant/beginner-signal";
+import { BeginnerSignalCard } from "./beginner-signal-card";
+import { buildTradingHeader } from "@/quant/trading-header";
+import { TradingHeaderCard } from "./trading-header-card";
+import { useAppStore } from "@/store/app-store";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -21,7 +31,7 @@ const signalMeta: Record<
 > = {
   buy_watch: {
     label: "买入观察",
-    className: "border-accent-emerald/40 text-accent-emerald",
+    className: "border-market-up/40 bg-market-up-tint text-market-up-strong",
   },
   hold: {
     label: "继续观察",
@@ -29,7 +39,7 @@ const signalMeta: Record<
   },
   avoid: {
     label: "暂不交易",
-    className: "border-accent-rose/40 text-accent-rose",
+    className: "border-market-down/40 bg-market-down-tint text-market-down-strong",
   },
 };
 
@@ -43,17 +53,20 @@ export function MarketChartDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [bars, setBars] = useState<DailyBar[]>([]);
-  const [range, setRange] = useState<20 | 30>(30);
+  const [range, setRange] = useState<7 | 20 | 30 | 60 | 120>(120);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const keyPointSetting = useAppStore((state) => state.chartKeyPointAnalysis);
+  /** 图表句柄：买点条目点击后把图定位到那一天。 */
+  const chartRef = useRef<MarketChartHandle>(null);
 
   useEffect(() => {
     if (!open || !instrument) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
-    void recordedMarketDataProvider
-      .getDailyBars(instrument.id, 30)
+    void configuredProvider()
+      .getDailyBars(instrument.id, 120)
       .then((next) => {
         if (!cancelled) setBars(next);
       })
@@ -78,6 +91,25 @@ export function MarketChartDialog({
     [bars, instrument],
   );
   const markers = useMemo(() => buildBuyTimingMarkers(bars), [bars]);
+  const sellMarkers = useMemo(() => buildSellTimingMarkers(bars), [bars]);
+  const keyPoints = useMemo(
+    () => (keyPointSetting.enabled ? buildKeyPoints(bars) : []),
+    [bars, keyPointSetting.enabled],
+  );
+  const beginnerSignal = useMemo(
+    () =>
+      instrument && recommendation
+        ? buildBeginnerSignal({
+            instrument,
+            bars,
+            recommendation,
+            buyMarkers: markers,
+            sellMarkers,
+            keyPoints,
+          })
+        : null,
+    [instrument, recommendation, bars, markers, keyPoints],
+  );
   const intelligence = useMemo(
     () =>
       recommendation && bars.length >= 21
@@ -85,15 +117,31 @@ export function MarketChartDialog({
         : null,
     [bars, recommendation],
   );
+  const tradingHeader = useMemo(
+    () =>
+      instrument && recommendation && beginnerSignal
+        ? buildTradingHeader({
+            instrument,
+            bars,
+            recommendation,
+            intelligence,
+            beginnerSignal,
+          })
+        : null,
+    [instrument, bars, recommendation, intelligence, beginnerSignal],
+  );
   const visibleBars = bars.slice(-range);
   const visibleDates = new Set(visibleBars.map((bar) => bar.tradeDate));
   const visibleMarkers = markers.filter((marker) =>
     visibleDates.has(marker.tradeDate),
   );
+  const visibleSellMarkers = sellMarkers.filter((marker) =>
+    visibleDates.has(marker.tradeDate),
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[4vh] max-h-[92vh] max-w-[1180px] overflow-hidden rounded-lg p-0">
+      <DialogContent className="max-h-[92vh] max-w-[1180px] overflow-hidden rounded-lg p-0">
         <header className="flex flex-col gap-4 border-b border-border/70 bg-background-elevated/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex min-w-0 items-center gap-3 pr-8">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-primary/25 bg-primary/[0.08] text-primary">
@@ -103,8 +151,22 @@ export function MarketChartDialog({
               <DialogTitle className="truncate text-base">
                 {instrument?.name ?? "K 线研究"}
               </DialogTitle>
-              <DialogDescription className="mt-1 font-mono text-[10px]">
-                {instrument?.symbol} · {instrument?.exchange} · {bars.at(-1)?.provider ?? ""}
+              <DialogDescription className="mt-1 font-mono text-caption">
+                {instrument?.symbol} · {instrument?.exchange} ·{" "}
+                {bars.length > 0 ? (
+                  <span className="text-primary">{sourceLabel(bars.at(-1)?.provider)}</span>
+                ) : (
+                  "加载中"
+                )}
+                {bars.at(-1)?.fetchedAt && (
+                  <span className="text-foreground-subtle">
+                    {" "}
+                    · 更新 {new Date(bars.at(-1)!.fetchedAt).toLocaleTimeString("zh-CN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                )}
               </DialogDescription>
             </div>
           </div>
@@ -114,7 +176,7 @@ export function MarketChartDialog({
               <Badge
                 variant="outline"
                 className={cn(
-                  "h-7 rounded-md font-mono text-[10px]",
+                  "h-7 rounded-md font-mono text-caption",
                   signalMeta[recommendation.signal].className,
                 )}
               >
@@ -122,14 +184,14 @@ export function MarketChartDialog({
               </Badge>
             )}
             <div className="flex rounded-md border border-border bg-background p-0.5">
-              {([20, 30] as const).map((value) => (
+              {([7, 20, 30, 60, 120] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setRange(value)}
                   aria-pressed={range === value}
                   className={cn(
-                    "h-7 rounded px-3 font-mono text-[10px] transition-colors active:scale-[0.98]",
+                    "h-7 rounded px-3 font-mono text-caption transition-colors active:scale-[0.98]",
                     range === value
                       ? "bg-primary text-primary-foreground"
                       : "text-foreground-muted hover:text-foreground",
@@ -155,11 +217,26 @@ export function MarketChartDialog({
             </div>
           ) : visibleBars.length > 0 ? (
             <>
+              {/* 弹窗的主角是 K 线：图表排在最前，决策卡片紧随其后。
+                  否则 1280×720 下用户打开「全屏查看 K 线」先看到的是 HUD，
+                  要滚动很久才看得到图表本身。 */}
               <ProfessionalMarketChart
+                ref={chartRef}
                 bars={visibleBars}
                 markers={visibleMarkers}
-                height={460}
+                sellMarkers={visibleSellMarkers}
+                keyPoints={keyPoints}
+                instrument={instrument}
+                aiDeepEnabled={keyPointSetting.aiDeep}
+                height={520}
               />
+
+              {tradingHeader && (
+                <TradingHeaderCard view={tradingHeader} />
+              )}
+              {beginnerSignal && (
+                <BeginnerSignalCard signal={beginnerSignal} />
+              )}
 
               <div className="grid border-t border-border/70 xl:grid-cols-[1.05fr_0.75fr_0.75fr]">
                 <section className="border-b border-border/70 px-5 py-4 xl:border-b-0 xl:border-r xl:px-6">
@@ -168,8 +245,8 @@ export function MarketChartDialog({
                       <Crosshair size={15} className="text-primary" />
                       历史买点轨道
                     </h3>
-                    <span className="font-mono text-[9px] text-foreground-subtle">
-                      {visibleMarkers.length} SIGNALS
+                    <span className="font-mono text-caption text-foreground-subtle">
+                      {visibleMarkers.length} 个信号
                     </span>
                   </div>
                   {visibleMarkers.length > 0 ? (
@@ -178,22 +255,25 @@ export function MarketChartDialog({
                         .slice(-4)
                         .reverse()
                         .map((marker) => (
-                          <div
+                          <button
                             key={marker.tradeDate}
-                            className="bg-background-elevated px-3 py-3"
+                            type="button"
+                            title={`定位到 ${marker.tradeDate} 的 K 线`}
+                            onClick={() => chartRef.current?.focusDate(marker.tradeDate)}
+                            className="bg-background-elevated px-3 py-3 text-left transition-colors hover:bg-primary/[0.06]"
                           >
                             <div className="flex items-center justify-between gap-3">
-                              <span className="font-mono text-[10px] text-foreground-muted">
+                              <span className="font-mono text-caption text-foreground-muted">
                                 {marker.tradeDate}
                               </span>
-                              <span className="text-[10px] font-medium text-accent-emerald">
+                              <span className="text-caption font-medium text-market-up-strong">
                                 {marker.label}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-4 text-foreground-subtle">
+                            <p className="mt-1.5 text-caption leading-4 text-foreground-subtle">
                               {marker.detail}
                             </p>
-                          </div>
+                          </button>
                         ))}
                     </div>
                   ) : (
@@ -214,26 +294,26 @@ export function MarketChartDialog({
                         <div>
                           <div className="font-mono text-2xl font-semibold text-primary">
                             {intelligence.confidence}
-                            <span className="ml-1 text-[9px] font-normal text-foreground-subtle">/100</span>
+                            <span className="ml-1 text-caption font-normal text-foreground-subtle">/100</span>
                           </div>
-                          <div className="mt-0.5 text-[9px] text-foreground-muted">
+                          <div className="mt-0.5 text-caption text-foreground-muted">
                             研究一致性 · {intelligence.regimeLabel}
                           </div>
                         </div>
-                        <div className="text-right font-mono text-[8px] text-foreground-subtle">
+                        <div className="text-right font-mono text-caption text-foreground-subtle">
                           <div>支撑 {intelligence.support}</div>
                           <div className="mt-1">压力 {intelligence.resistance}</div>
                         </div>
                       </div>
                       <div className="mt-3 border-l-2 border-primary bg-primary/[0.035] px-3 py-2">
-                        <div className="text-[10px] font-semibold">{intelligence.actionTitle}</div>
-                        <p className="mt-1 text-[9px] leading-4 text-foreground-muted">
+                        <div className="text-caption font-semibold">{intelligence.actionTitle}</div>
+                        <p className="mt-1 text-caption leading-4 text-foreground-muted">
                           {intelligence.actionSummary}
                         </p>
                       </div>
                       <div className="mt-3 space-y-1.5">
                         {intelligence.nextChecks.slice(0, 3).map((item) => (
-                          <div key={item} className="flex gap-2 text-[9px] leading-4 text-foreground-muted">
+                          <div key={item} className="flex gap-2 text-caption leading-4 text-foreground-muted">
                             <Crosshair size={11} className="mt-0.5 shrink-0 text-primary" />
                             {item}
                           </div>
@@ -253,13 +333,13 @@ export function MarketChartDialog({
                       {recommendation.reasons.map((reason) => (
                         <div
                           key={reason}
-                          className="flex gap-2 text-[11px] leading-4 text-foreground-muted"
+                          className="flex gap-2 text-caption leading-4 text-foreground-muted"
                         >
                           <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-emerald" />
                           {reason}
                         </div>
                       ))}
-                      <div className="mt-3 flex gap-2 border-t border-border/70 pt-3 text-[10px] leading-4 text-foreground-subtle">
+                      <div className="mt-3 flex gap-2 border-t border-border/70 pt-3 text-caption leading-4 text-foreground-subtle">
                         <Info size={13} className="mt-0.5 shrink-0 text-accent-amber" />
                         {intelligence?.uncertainties[0] ??
                           "买点由 MA5/MA20、近 10 日突破和回踩确认生成，仅用于历史研究。"}
@@ -284,7 +364,7 @@ function ChartSkeleton() {
   return (
     <div className="p-5" aria-label="正在加载 K 线">
       <div className="h-9 border-b border-border bg-muted shimmer" />
-      <div className="h-[460px] bg-muted/60 shimmer" />
+      <div className="h-[520px] bg-muted/60 shimmer" />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="h-24 rounded-md bg-muted shimmer" />
         <div className="h-24 rounded-md bg-muted shimmer" />

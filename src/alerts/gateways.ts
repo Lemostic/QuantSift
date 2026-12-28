@@ -1,64 +1,64 @@
-export interface SmsSendRequest {
-  recipient: string;
+import {
+  sendBarkPush,
+  type BarkSendPayload,
+  type BarkSendResult,
+} from "@/push/bark-client";
+
+export interface AlertSendRequest {
   message: string;
   idempotencyKey: string;
+  /** 标题（缺省「QuantSift 提醒」）。 */
+  title?: string;
+  /** 点击通知后打开的链接。 */
+  url?: string;
+  /** 提示音。 */
+  sound?: string;
+  /** Bark 优先级。 */
+  level?: string;
+  /** Bark 分组。 */
+  group?: string;
 }
 
-export interface SmsSendResult {
+export interface AlertSendResult {
   messageId: string;
 }
 
-export interface SmsGateway {
+export interface AlertGateway {
   readonly id: string;
-  send(request: SmsSendRequest): Promise<SmsSendResult>;
+  send(request: AlertSendRequest): Promise<AlertSendResult>;
 }
 
-export class SimulationSmsGateway implements SmsGateway {
-  readonly id = "simulation";
+type BarkSender = (payload: BarkSendPayload) => Promise<BarkSendResult>;
 
-  constructor(private readonly createId: () => string = () => crypto.randomUUID()) {}
-
-  async send(): Promise<SmsSendResult> {
-    return { messageId: `sim-${this.createId()}` };
-  }
-}
-
-export class WebhookSmsGateway implements SmsGateway {
-  readonly id = "https-webhook";
+export class BarkAlertGateway implements AlertGateway {
+  readonly id = "bark";
 
   constructor(
     private readonly config: {
-      endpoint: string;
-      secret: string;
-      enabled: boolean;
+      server: string;
+      deviceKey: string;
     },
-    private readonly request: typeof fetch = fetch,
+    private readonly sender: BarkSender = (payload) => sendBarkPush(payload),
   ) {}
 
-  async send(payload: SmsSendRequest): Promise<SmsSendResult> {
-    if (!this.config.enabled) throw new Error("HTTPS Webhook 尚未明确启用");
-
-    const endpoint = new URL(this.config.endpoint);
-    if (endpoint.protocol !== "https:") throw new Error("Webhook 地址必须使用 HTTPS");
-
-    const response = await this.request(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(this.config.secret
-          ? { Authorization: `Bearer ${this.config.secret}` }
-          : {}),
-      },
-      body: JSON.stringify(payload),
+  async send(request: AlertSendRequest): Promise<AlertSendResult> {
+    const result = await this.sender({
+      deviceKey: this.config.deviceKey,
+      server: this.config.server,
+      title: request.title ?? "QuantSift 提醒",
+      body: request.message,
+      group: request.group ?? "QuantSift",
+      level: request.level ?? "active",
+      isCritical: false,
+      url: request.url,
+      sound: request.sound,
+      idempotencyKey: request.idempotencyKey,
     });
-    if (!response.ok) throw new Error(`Webhook 返回 HTTP ${response.status}`);
-
-    const body = (await response.json().catch(() => ({}))) as { messageId?: unknown };
-    return {
-      messageId:
-        typeof body.messageId === "string"
-          ? body.messageId
-          : `webhook-${payload.idempotencyKey}`,
-    };
+    if (!result.ok) {
+      throw new Error(
+        `Bark 拒绝了提醒（code ${result.code}）：${result.message}`,
+      );
+    }
+    return { messageId: `bark-${result.code}` };
   }
 }
